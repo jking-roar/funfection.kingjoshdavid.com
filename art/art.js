@@ -503,14 +503,28 @@
             circle(0, 0, 8);
             break;
           }
-          case 'tangle':
-            path(
-              'M-55 0C-60 -85 85 -40 10 30C-65 100 -20 -100 30 -20C90 70 -75 55 -55 0',
-              'none',
-              'currentColor',
-              3,
-            );
+          case 'tangle': {
+            // Seeded interwoven cord with smooth joins and fixed attachment endpoints.
+            const loops = Math.floor(n(3, 7));
+            const anchors = [[-50, 0], [48, 10]];
+            for (let k = 2; k < loops; k++) {
+              const a = n(0, Math.PI * 2), radius = n(18, 45);
+              anchors.push([Math.cos(a) * radius, Math.sin(a) * radius]);
+            }
+            const tangents = anchors.map(([x, y]) => {
+              const a = n(0, Math.PI * 2), length = n(28, 65);
+              return [Math.cos(a) * length, Math.sin(a) * length];
+            });
+            let d = 'M' + anchors[0].map(fmt).join(' ');
+            for (let k = 0; k < anchors.length; k++) {
+              const j = (k + 1) % anchors.length;
+              const [x, y] = anchors[k], [u, v] = anchors[j];
+              const [dx, dy] = tangents[k], [du, dv] = tangents[j];
+              d += 'C' + [x + dx, y + dy, u - du, v - dv, u, v].map(fmt).join(' ');
+            }
+            path(d + 'Z', 'none', 'currentColor', 3);
             break;
+          }
           case 'strata':
             for (let k = 0; k < 6; k++)
               path(
