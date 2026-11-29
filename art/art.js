@@ -773,9 +773,13 @@
             break;
           }
           case 'uvula': {
-            const drop = n(-8,13);
-            path('M-45 30Q-45 -60 0 -50Q45 -60 45 30', 'none', 'currentColor', 5);
-            path(`M-8 -45L-10 ${drop}Q0 ${drop+22} 10 ${drop}L8 -45Z`, 'currentColor', 'none', 1, 0.6);
+            const width = n(38, 52), height = n(43, 60);
+            const shoulder = n(5, 20), curvature = n(6, 19);
+            const neck = n(5, 10), bulb = n(9, 17);
+            const drop = n(-8, 13), roundness = n(15, 29);
+            const lean = n(-9, 9);
+            path(`M-${width} 30Q-${width + curvature} -${height + shoulder} 0 -${height}Q${width + curvature} -${height + shoulder} ${width} 30`, 'none', 'currentColor', 5);
+            path(`M-${neck} -${height - 4}C-${neck} -20 ${lean-bulb} ${drop-12} ${lean-bulb} ${drop}Q${lean} ${drop+roundness} ${lean+bulb} ${drop}C${lean+bulb} ${drop-12} ${neck} -20 ${neck} -${height-4}Z`, 'currentColor', 'none', 1, 0.6);
             break;
           }
           case 'cube':
