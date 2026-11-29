@@ -789,7 +789,7 @@
     const soft = ['nap', 'haze', 'mist', 'murk', 'quiet'].includes(kind);
     const count = kind === 'quiet' ? 8 : kind === 'noise' ? 80 : soft ? 12 : 24;
     bits.push(
-      `<g data-layer="prefix" data-trait="${esc(name)}" stroke-linecap="round" stroke-linejoin="round" opacity="${kind === 'quiet' ? 0.6 : soft ? 0.07 : 0.12}">`,
+      `<g data-layer="prefix" data-trait="${esc(name)}" stroke-linecap="round" stroke-linejoin="round" opacity="${kind === 'quiet' ? 0.65 : kind === 'craters' ? 0.85 : soft ? 0.38 : 0.48}">`,
     );
     for (let i = 0; i < count; i++) {
       const x = n(30, 770),
@@ -805,6 +805,8 @@
           circle(0, 0, r, 'none', 'currentColor', 1);
           break;
         case 'nap':
+          for (let k = 0; k < 7; k++) path(`M${k * 3 - 9} 9q-5 -8 0 -20`, 'none', 'currentColor', 1, 0.85);
+          break;
         case 'fur':
           for (let k = 0; k < 9; k++)
             path(
@@ -856,8 +858,12 @@
           if (kind === 'skip') circle(-7, 3, 2, 'currentColor');
           break;
         case 'curls':
-        case 'spiral':
+          path('M-18 12C-28 -18 12 -25 12 -5S-12 9 -8 -4', 'none', 'currentColor', 2);
+          break;
         case 'vortex':
+          for (let k = 0; k < 3; k++) { bits.push(`<g transform="rotate(${k * 120})">`); path('M0 0Q25 -8 20 -30', 'none', 'currentColor', 2); bits.push('</g>'); }
+          break;
+        case 'spiral':
           spiral(r, kind === 'vortex' ? 2.6 : 1.5, kind === 'curls' ? 1 : 2);
           break;
         case 'lightning':
@@ -875,9 +881,13 @@
             bits.push('</g>');
           }
           break;
-        case 'foil':
         case 'pepper':
+          path('M-12 -8L12 -3 3 8 -8 5Z', 'currentColor', 'none');
+          break;
         case 'pigment':
+          for (let k = 0; k < 6; k++) rect(n(-r,r), n(-r,r), n(2,5), n(2,5));
+          break;
+        case 'foil':
           path(
             `M-${r} 0L0 -${r} ${r} 5 2 ${r / 2}Z`,
             'currentColor',
@@ -886,8 +896,10 @@
             kind === 'foil' ? 0.8 : 0.5,
           );
           break;
-        case 'haze':
         case 'murk':
+          path('M-35 0Q-25 -40 10 -25T35 15Q0 40 -35 0Z', 'currentColor', 'none', 1, 0.55);
+          break;
+        case 'haze':
           circle(0, 0, r * 4, 'currentColor', 'none', 1, 0.3);
           circle(r, -r, r * 3, 'currentColor', 'none', 1, 0.2);
           break;
@@ -903,15 +915,20 @@
           path('M-12 12L12 -12 4 2Z', 'currentColor', 'none');
           break;
         case 'craters':
-          circle(0, 0, r, 'none', 'currentColor', 2, 0.85);
-          circle(-2, 2, r * 0.7, 'none', 'currentColor', 1.5, 0.65);
+          circle(0, 0, r * 1.35, '#172844', 'none', 1, 0.65);
+          path(`M-${r * 1.35} 0 A${r * 1.35} ${r * 1.35} 0 0 1 ${r * 1.35} 0`, 'none', '#e1e7ff', 2, 0.85);
+          path(`M-${r * 1.35} 0 A${r * 1.35} ${r * 1.35} 0 0 0 ${r * 1.35} 0`, 'none', '#101b35', 2, 0.9);
           break;
         case 'mist':
           path('M-65 0Q0 -10 65 0', 'none', 'currentColor', 12, 0.5);
           break;
-        case 'odd':
         case 'quirks':
+          path('M-12 8Q-20 -15 0 -12T8 4', 'none', 'currentColor', 2); circle(10, 8, 3, 'currentColor', 'none');
+          break;
         case 'whimsy':
+          path('M-15 0Q-15 -18 0 -5Q15 -18 15 0L0 15Z', 'none', 'currentColor', 2);
+          break;
+        case 'odd':
           if (i % 3 === 0) spiral(r, 1);
           else if (i % 3 === 1) {
             circle(0, 0, r);
@@ -972,6 +989,8 @@
           circle(r, 0, r * 0.6, 'currentColor', 'none', 1, 0.35);
           break;
         case 'grain':
+          for (let k = 0; k < 5; k++) line(-20, k * 4, 20, k * 4 - 6);
+          break;
         case 'wood':
           for (let k = 0; k < 4; k++)
             path(`M-25 ${k * 5}q25 ${-r} 50 0`, 'none', 'currentColor', kind === 'grain' ? 0.6 : 1);
@@ -994,6 +1013,8 @@
           circle(r + 6, 5, 2, 'currentColor', 'none');
           break;
         case 'knots':
+          circle(0, 0, r, 'none', 'currentColor', 2); circle(0, 0, r * 0.4, 'currentColor', 'none');
+          break;
         case 'nubs':
           circle(0, 0, kind === 'nubs' ? 4 : r, 'currentColor', 'none', 1, 0.4);
           circle(4, -3, 2, 'currentColor', 'none');
@@ -1470,7 +1491,7 @@
         const weight = thumbnail
           ? 1
           : category === 'prefix'
-            ? 0.85
+            ? Math.max(1.15, Math.min(width, 3))
             : category === 'suffix'
               ? 1.5
               : width >= 4
