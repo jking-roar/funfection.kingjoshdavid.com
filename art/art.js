@@ -789,7 +789,7 @@
     const soft = ['nap', 'haze', 'mist', 'murk', 'quiet'].includes(kind);
     const count = kind === 'quiet' ? 8 : kind === 'noise' ? 80 : soft ? 12 : 24;
     bits.push(
-      `<g data-layer="prefix" data-trait="${esc(name)}" stroke-linecap="round" stroke-linejoin="round" opacity="${kind === 'quiet' ? 0.6 : kind === 'craters' ? 0.32 : soft ? 0.20 : 0.28}">`,
+      `<g data-layer="prefix" data-trait="${esc(name)}" stroke-linecap="round" stroke-linejoin="round" opacity="${kind === 'quiet' ? 0.6 : kind === 'craters' ? 0.32 : kind === 'nap' ? 0.34 : soft ? 0.20 : 0.28}">`,
     );
     for (let i = 0; i < count; i++) {
       const x = n(30, 770),
