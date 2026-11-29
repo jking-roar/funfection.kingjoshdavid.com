@@ -574,11 +574,24 @@
             break;
           }
           case 'wood': {
-            const bend = n(9,14);
-            for (let k = 1; k <= 6; k++)
-              path(
-                `M${-k * 8} 0C${-k * 12} ${-k * bend} ${k * 12} ${-k * 9} ${k * 9} 0C${k * 12} ${k * 10} ${-k * 11} ${k * 12} ${-k * 8} 0Z`,
-              );
+            const rings = Math.floor(n(5, 10)), aspect = n(0.72, 1.12);
+            const cx = n(-10, 10), cy = n(-8, 8);
+            const phase = n(0, Math.PI * 2), phase2 = n(0, Math.PI * 2);
+            const warp = n(0.06, 0.16), warp2 = n(0.025, 0.07);
+            const spacing = Array.from({length: rings}, () => n(0.65, 1.4));
+            const total = spacing.reduce((a,b) => a+b, 0);
+            let radius = 0;
+            for (let k = 0; k < rings; k++) {
+              radius += 53 * spacing[k] / total;
+              let d = '';
+              for (let j = 0; j < 96; j++) {
+                const a = j * Math.PI * 2 / 96;
+                const r = radius * (1 + warp * Math.sin(3*a+phase) + warp2*Math.cos(5*a+phase2));
+                const drift = 1-radius/53;
+                d += (j ? 'L' : 'M') + fmt(cx*drift+r*Math.cos(a)) + ' ' + fmt(cy*drift+aspect*r*Math.sin(a));
+              }
+              path(d+'Z', 'none', 'currentColor', n(1.2, 2.5));
+            }
             break;
           }
           case 'horizon': {
@@ -825,15 +838,22 @@
             break;
           }
           case 'yolk': {
-            path(
-              'M-50 -5Q-40 -58 -2 -40Q46 -55 53 -4Q55 48 1 42Q-59 53 -50 -5Z',
-              '#ffffff',
-              'currentColor',
-              2,
-            );
-            const yolkX = n(-8,12), yolkY = n(-8,8);
-            circle(yolkX, yolkY, n(19,27), '#f4be20', 'none');
-            circle(yolkX-7, yolkY-8, 6, '#ffe98a', 'none');
+            const rx = n(46, 58), ry = n(40, 53);
+            const lobes = Math.floor(n(3, 7)), phase = n(0, Math.PI*2);
+            const phase2 = n(0, Math.PI*2), spread = n(0.07, 0.17);
+            let d = '';
+            for (let k = 0; k < 100; k++) {
+              const a = k*Math.PI*2/100;
+              const r = 1 + spread*Math.sin(lobes*a+phase) + 0.045*Math.cos(2*a+phase2);
+              d += (k ? 'L' : 'M') + fmt(rx*r*Math.cos(a)) + ' ' + fmt(ry*r*Math.sin(a));
+            }
+            path(d+'Z', '#ffffff', 'currentColor', 2);
+            const yolkR = n(18, 27);
+            const clearance = Math.max(0, Math.min(rx,ry)*(1-spread-0.045)-yolkR-3);
+            const angle = n(0, Math.PI*2), offset = n(0, Math.min(13,clearance));
+            const yolkX = Math.cos(angle)*offset, yolkY = Math.sin(angle)*offset;
+            circle(yolkX, yolkY, yolkR, '#f4be20', 'none');
+            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), '#ffe98a', 'none');
             break;
           }
           case 'ferment':
