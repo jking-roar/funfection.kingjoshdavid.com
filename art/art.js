@@ -308,52 +308,59 @@
         bits.push(`<g data-family-body="0" transform="${transform}" color="${color}">`);
         switch (kind) {
           case 'spark':
-            star(45, param, 0.17);
-            for (let k = 0; k < 3; k++) line(0, -30, k * 13 - 12, -54);
+            star(n(40,50), param + Math.floor(n(-1,2)), n(0.12,0.28));
+            for (let k = 0; k < 3; k++) line(0, -30, k * 13 - 12 + n(-4,4), n(-60,-45));
             break;
-          case 'echo':
-            for (let k = 0; k < 5; k++)
-              circle(k * 5, 0, 10 + k * 10, 'none', 'currentColor', 2, 1 - k * 0.15);
+          case 'echo': {
+            const rings = Math.floor(n(4,7)), spacing = n(8,11), offset = n(2,7);
+            for (let k = 0; k < rings; k++)
+              circle(k * offset, 0, 10 + k * spacing, 'none', 'currentColor', 2, 1 - k * 0.15);
             break;
+          }
           case 'face':
             circle(0, 0, 40, 'currentColor', 'none', 1, 0.18);
-            path('M-25 -10q10 -13 20 0M8 -10q10 -13 20 0M-22 8Q0 49 25 8Z', 'currentColor');
+            path(`M-25 -10q10 ${n(-19,-7)} 20 0M8 -10q10 ${n(-19,-7)} 20 0M-22 8Q0 ${n(30,55)} 25 8Z`, 'currentColor');
             break;
           case 'glitch':
             for (let k = 0; k < 6; k++)
               rect(n(-45, 20), k * 12 - 35, n(15, 70), n(3, 9), 'currentColor', n(0.3, 0.9));
             line(-45, -40, 25, -40);
             break;
-          case 'flower':
-            for (let k = 0; k < param; k++) {
-              bits.push(`<g transform="rotate(${(k * 360) / param})">`);
-              path('M0 0C-45 -26 -27 -76 0 -49C27 -76 45 -26 0 0', 'currentColor', 'none', 1, 0.5);
+          case 'flower': {
+            const petals = param + Math.floor(n(-2,3)), width = n(32,49), length = n(65,80);
+            for (let k = 0; k < petals; k++) {
+              bits.push(`<g transform="rotate(${(k * 360) / petals})">`);
+              path(`M0 0C-${width} -26 -27 -${length} 0 -49C27 -${length} ${width} -26 0 0`, 'currentColor', 'none', 1, 0.5);
               bits.push('</g>');
             }
             circle(0, 0, 10, 'currentColor');
             break;
+          }
           case 'pulse':
             for (let k = 0; k < 3; k++)
               circle(0, 0, 20 + k * 15, 'none', 'currentColor', 2, 0.7 - k * 0.2);
-            path('M-60 0h22l9 -14 10 34 11 -56 12 50 9 -14h47', 'none', 'currentColor', 4);
+            path(`M-60 0L-38 0 -29 ${n(-22,-10)} -19 ${n(12,25)} -8 ${n(-48,-28)} 4 ${n(12,30)} 13 0 60 0`, 'none', 'currentColor', 4);
             break;
-          case 'ribbon':
+          case 'ribbon': {
+            const bend = n(-75,-45);
             path(
-              'M-65 20C-20 -90 20 90 65 -20C20 55 -20 -55 -65 20Z',
+              `M-65 20C-20 ${bend-20} 20 ${-bend+20} 65 -20C20 ${-bend-15} -20 ${bend+15} -65 20Z`,
               'currentColor',
               'none',
               1,
               0.25,
             );
-            path('M-60 20C-20 -60 20 60 60 -20', 'none', 'currentColor', 1);
+            path(`M-60 20C-20 ${bend} 20 ${-bend} 60 -20`, 'none', 'currentColor', 1);
             break;
-          case 'branch':
+          }
+          case 'branch': {
             path('M-50 48Q-5 5 40 -50M-5 5l-40 -12M10 -12l35 7', 'none', 'currentColor', 4);
             for (let k = 0; k < 7; k++) {
               const t = k * 12 - 40;
-              path(`M${t} ${-t}l-12 -15 20 6Z`, 'currentColor');
+              path(`M${t} ${-t}l${n(-18,-7)} ${n(-22,-9)} ${n(15,24)} ${n(3,10)}Z`, 'currentColor');
             }
             break;
+          }
           case 'ember':
             path(
               'M-23 -30L8 -43 32 -8 16 33 -17 39 -36 5Z',
@@ -366,8 +373,8 @@
             for (let k = 0; k < 4; k++) circle(n(-35, 35), n(-65, -40), 2, 'currentColor');
             break;
           case 'rain':
-            path('M0 -40l-10 65', 'none', 'currentColor', 2);
-            circle(-13, 34, 3, 'currentColor');
+            path(`M0 -40Q${n(-18,8)} -5 -10 25`, 'none', 'currentColor', 2);
+            circle(-13, 34, n(2,5), 'currentColor');
             break;
           case 'book':
             path(
@@ -377,18 +384,18 @@
               3,
             );
             line(0, -22, 0, 42);
-            path('M-38 -12l25 4M-38 0l25 4M13 -8l25 -4M13 4l25 -4');
+            path(`M-38 -12l${n(15,25)} 4M-38 0l${n(15,25)} 4M13 -8l${n(15,25)} -4M13 4l${n(15,25)} -4`);
             bits.push('<g transform="translate(23 -45) scale(.25)">');
             star();
             bits.push('</g>');
             break;
           case 'glint':
-            star(45, param, 0.09);
-            circle(0, 0, 8, 'currentColor', 'none', 1, 0.3);
+            star(n(40,50), param, n(0.06,0.19));
+            circle(0, 0, n(5,11), 'currentColor', 'none', 1, 0.3);
             break;
           case 'hollow':
             path(
-              'M-42 -8Q-47 -48 -4 -43Q50 -56 45 1Q56 40 9 47Q-45 45 -42 -8Z',
+              `M-42 -8Q-47 ${n(-58,-38)} -4 -43Q${n(40,60)} -56 45 1Q56 ${n(30,50)} 9 47Q-45 45 -42 -8Z`,
               'none',
               'currentColor',
               6,
@@ -396,7 +403,7 @@
             path('M-24 0Q-25 -28 2 -28', 'none', 'currentColor', 1);
             break;
           case 'icicle':
-            path('M-24 -45L-13 20 0 65 12 5 22 -45Z', 'currentColor', 'currentColor', 2, 0.25);
+            path(`M-24 -45L${n(-19,-8)} ${n(10,30)} 0 65 ${n(8,18)} ${n(-5,15)} 22 -45Z`, 'currentColor', 'currentColor', 2, 0.25);
             path('M0 -42V62M-20 -35L0 5 17 -28');
             break;
           case 'jumble': {
@@ -436,7 +443,7 @@
           }
           case 'flame':
             path(
-              'M0 50C-62 17 -26 -12 -10 -21C-4 -3 4 -20 1 -57C64 -8 49 27 0 50Z',
+              `M0 50C${n(-70,-45)} 17 -26 -12 -10 -21C-4 -3 4 -20 ${n(-12,12)} ${n(-65,-45)}C${n(48,70)} -8 49 27 0 50Z`,
               'currentColor',
               'none',
               1,
@@ -444,19 +451,21 @@
             );
             path('M0 42Q-18 13 7 -9Q33 21 0 42Z', palette[(i + 1) % palette.length], 'none');
             break;
-          case 'murmur':
+          case 'murmur': {
+            const bend = n(35,55);
             for (let k = 0; k < 4; k++)
               path(
-                `M-45 ${k * 10 - 20}Q0 ${k * 10 - 45} 45 ${k * 10 - 20}`,
+                `M-45 ${k * 10 - 20}Q0 ${k * 10 - bend} 45 ${k * 10 - 20}`,
                 'none',
                 'currentColor',
                 1,
                 0.7 - k * 0.12,
               );
             break;
+          }
           case 'cloud':
             path(
-              'M-42 25C-80 12 -56 -22 -34 -12C-32 -52 16 -55 25 -24C61 -41 80 7 48 26Z',
+              `M-42 25C-80 12 -56 ${n(-32,-15)} -34 -12C-32 ${n(-65,-40)} 16 ${n(-65,-40)} 25 -24C61 ${n(-50,-30)} 80 7 48 26Z`,
               'currentColor',
               'none',
               1,
@@ -464,42 +473,51 @@
             );
             path('M-40 34H40', 'none', 'currentColor', 2, 0.6);
             break;
-          case 'eye':
-            path('M-55 0Q0 -53 55 0Q0 53 -55 0Z');
-            circle(0, 0, 18);
-            circle(0, 0, 7, 'currentColor');
+          case 'eye': {
+            const height = n(40,62), pupil = n(-8,8);
+            path(`M-55 0Q0 -${height} 55 0Q0 ${height} -55 0Z`);
+            circle(pupil, 0, 18);
+            circle(pupil, 0, n(5,9), 'currentColor');
             circle(0, 0, 60, 'none', 'currentColor', 1, 0.35);
             for (let k = 0; k < 4; k++) line(-30 + k * 20, -35, -35 + k * 23, -48);
             break;
-          case 'pollen':
+          }
+          case 'pollen': {
             circle(0, 0, 28, 'currentColor', 'none', 1, 0.25);
-            for (let k = 0; k < 12; k++) {
-              let a = (k * Math.PI) / 6;
-              line(Math.cos(a) * 25, Math.sin(a) * 25, Math.cos(a) * 40, Math.sin(a) * 40);
-              circle(Math.cos(a) * 40, Math.sin(a) * 40, 3, 'currentColor');
+            const spines = Math.floor(n(9,16));
+            for (let k = 0; k < spines; k++) {
+              let a = (k * Math.PI * 2) / spines, tip = n(35,44);
+              line(Math.cos(a) * 25, Math.sin(a) * 25, Math.cos(a) * tip, Math.sin(a) * 40);
+              circle(Math.cos(a) * 40, Math.sin(a) * 40, n(2,4), 'currentColor');
             }
             circle(-7, -4, 4, 'currentColor');
             circle(10, 9, 3, 'currentColor');
             break;
-          case 'quiver':
-            path('M-35 35L0 -35 35 35M-25 37L10 -33 45 37', 'none', 'currentColor', 3);
+          }
+          case 'quiver': {
+            const height = n(24,45);
+            path(`M-35 35L0 -${height} 35 35M-25 37L10 -${height-2} 45 37`, 'none', 'currentColor', 3);
             path('M-50 -18l-5 20M50 -18l5 20', 'none', 'currentColor', 1);
             break;
-          case 'ripple':
-            for (let k = 1; k <= 5; k++)
+          }
+          case 'ripple': {
+            const rings = Math.floor(n(4,7)), aspect = n(5,10);
+            for (let k = 1; k <= rings; k++)
               bits.push(
-                `<ellipse cx="0" cy="0" rx="${k * 13}" ry="${k * 7}" fill="none" stroke="currentColor" opacity="${1 - k * 0.13}"/>`,
+                `<ellipse cx="0" cy="0" rx="${k * 13}" ry="${k * aspect}" fill="none" stroke="currentColor" opacity="${1 - k * 0.13}"/>`,
               );
             break;
+          }
           case 'gear': {
+            const teeth = param + Math.floor(n(-3,4)), root = n(32,41);
             let d = '';
-            for (let k = 0; k < param * 4; k++) {
-              const a = (k * Math.PI * 2) / (param * 4),
-                r = k % 4 < 2 ? 48 : 38;
+            for (let k = 0; k < teeth * 4; k++) {
+              const a = (k * Math.PI * 2) / (teeth * 4),
+                r = k % 4 < 2 ? 48 : root;
               d += (k ? 'L' : 'M') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
             }
             path(d + 'Z', 'currentColor', 'none', 1, 0.65);
-            circle(0, 0, 21, palette[(i + 1) % palette.length]);
+            circle(0, 0, n(17,24), palette[(i + 1) % palette.length]);
             circle(0, 0, 8);
             break;
           }
@@ -537,7 +555,7 @@
           case 'tuft':
             for (let k = 0; k < 15; k++)
               path(
-                `M0 45Q${k * 6 - 42} -5 ${k * 7 - 49} ${-45 + Math.abs(k - 7) * 3}`,
+                `M0 45Q${k * 6 - 42} ${n(-15,5)} ${k * 7 - 49} ${-45 + Math.abs(k - 7) * 3 + n(-8,8)}`,
                 'none',
                 'currentColor',
                 1.5,
@@ -545,59 +563,70 @@
               );
             break;
           case 'blob': {
+            const lobes = param + Math.floor(n(-2,3)), amplitude = n(6,13), phase = n(0,6.28);
             let d = '';
             for (let k = 0; k <= 80; k++) {
               const a = (k * Math.PI) / 40,
-                r = 36 + 10 * Math.sin(a * param) + 4 * Math.cos(a * 3);
+                r = 36 + amplitude * Math.sin(a * lobes + phase) + 4 * Math.cos(a * 3);
               d += (k ? 'L' : 'M') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
             }
             path(d + 'Z', 'currentColor', 'none', 1, 0.55);
             break;
           }
-          case 'wood':
+          case 'wood': {
+            const bend = n(9,14);
             for (let k = 1; k <= 6; k++)
               path(
-                `M${-k * 8} 0C${-k * 12} ${-k * 12} ${k * 12} ${-k * 9} ${k * 9} 0C${k * 12} ${k * 10} ${-k * 11} ${k * 12} ${-k * 8} 0Z`,
+                `M${-k * 8} 0C${-k * 12} ${-k * bend} ${k * 12} ${-k * 9} ${k * 9} 0C${k * 12} ${k * 10} ${-k * 11} ${k * 12} ${-k * 8} 0Z`,
               );
             break;
-          case 'horizon':
+          }
+          case 'horizon': {
+            const bend = n(-45,-25);
             for (let k = 0; k < 4; k++)
               path(
-                `M-70 ${k * 18 - 25}q35 ${-35 + k * 6} 70 0t70 0`,
+                `M-70 ${k * 18 - 25}q35 ${bend + k * 6} 70 0t70 0`,
                 'none',
                 'currentColor',
                 3,
                 1 - k * 0.2,
               );
-            circle(20, -45, 10, 'currentColor', 'none', 1, 0.5);
+            circle(n(5,35), -45, n(7,13), 'currentColor', 'none', 1, 0.5);
             break;
-          case 'wind':
+          }
+          case 'wind': {
+            const curl = n(32,58);
             path(
-              'M-65 0H25C65 0 65 -45 35 -35C15 -28 35 -10 40 -20M-45 15H5C45 15 45 55 20 40',
+              `M-65 0H25C65 0 65 -${curl} 35 -35C15 -28 35 -10 40 -20M-45 15H5C45 15 45 ${curl+10} 20 40`,
               'none',
               'currentColor',
               2,
             );
             break;
-          case 'neuron':
+          }
+          case 'neuron': {
+            const arms = Math.floor(n(5,10));
             circle(0, 0, 15, 'currentColor', 'none', 1, 0.5);
-            for (let k = 0; k < 7; k++) {
-              bits.push(`<g transform="rotate(${(k * 360) / 7})">`);
-              path('M0 0L8 -30 -5 -55M8 -30L28 -42M-5 -55L-18 -63M-5 -55L3 -70');
+            for (let k = 0; k < arms; k++) {
+              bits.push(`<g transform="rotate(${(k * 360) / arms})">`);
+              path(`M0 0L8 -30 -5 -55M8 -30L${n(18,35)} -42M-5 -55L-18 -${n(58,70)}M-5 -55L3 -${n(62,75)}`);
               bits.push('</g>');
             }
             break;
-          case 'road':
-            path('M-55 55Q-28 15 -5 10T30 -50M-5 10Q30 17 55 -15', 'none', 'currentColor', 7, 0.35);
-            path('M-55 55Q-28 15 -5 10T30 -50', 'none', 'currentColor', 1);
+          }
+          case 'road': {
+            const bend = n(-42,-15);
+            path(`M-55 55Q${bend} 15 -5 10T30 -50M-5 10Q30 17 55 -15`, 'none', 'currentColor', 7, 0.35);
+            path(`M-55 55Q${bend} 15 -5 10T30 -50`, 'none', 'currentColor', 1);
             break;
+          }
           case 'valley':
-            path('M-65 -42L-35 -15 -20 -30 0 35 23 -22 40 -7 65 -42M-45 -10Q0 65 48 -10');
+            path(`M-65 -42L-35 ${n(-25,-8)} -20 ${n(-40,-20)} 0 35 23 ${n(-35,-15)} 40 ${n(-15,0)} 65 -42M-45 -10Q0 65 48 -10`);
             path('M-10 35Q0 23 12 35');
             break;
           case 'spirit':
             path(
-              'M-35 -20C-45 -67 46 -65 35 -15C27 15 14 28 35 55C-4 38 -45 17 -35 -20Z',
+              `M-35 -20C-45 -67 46 -65 35 -15C27 15 ${n(0,25)} 28 35 55C-4 38 ${n(-55,-35)} 17 -35 -20Z`,
               'currentColor',
               'none',
               1,
@@ -608,35 +637,38 @@
             path('M0 10q-27 30 12 45');
             break;
           case 'eddy':
-            spiral(50, 2.7, 3);
+            spiral(50, n(1.8,3.4), n(2,4));
             path('M35 -30l20 5 -10 -18');
             break;
           case 'fjord':
             path(
-              'M-55 -55L-20 -30 -35 -5 -5 20 -20 55M55 -55L15 -25 30 0 6 30 20 55',
+              `M-55 -55L${n(-30,-15)} -30 ${n(-42,-25)} -5 -5 20 -20 55M55 -55L${n(12,25)} -25 ${n(25,40)} 0 6 30 20 55`,
               'none',
               'currentColor',
               7,
             );
             path('M0 -55q-17 30 0 55t0 55', 'none', 'currentColor', 1);
             break;
-          case 'dumpling':
+          case 'dumpling': {
             path('M-53 5Q0 -65 53 5Q0 60 -53 5Z', 'currentColor', 'currentColor', 2, 0.3);
-            for (let k = 0; k < param; k++)
-              path(`M${-38 + k * 13} ${-10 - Math.sin((k / 6) * Math.PI) * 20}l4 22`);
+            const pleats = param + Math.floor(n(-2,2));
+            for (let k = 0; k < pleats; k++)
+              path(`M${-38 + k * 76 / (pleats - 1)} ${-10 - Math.sin((k / (pleats - 1)) * Math.PI) * 20}l4 22`);
             break;
+          }
           case 'hyrax':
-            path('M-40 25Q-55 -30 -12 -32Q40 -48 45 12L28 35Z', 'currentColor', 'none', 1, 0.35);
-            circle(-19, -31, 10, 'currentColor');
-            circle(17, -34, 10, 'currentColor');
+            path(`M-40 25Q-55 ${n(-40,-20)} -12 -32Q40 ${n(-55,-38)} 45 12L28 35Z`, 'currentColor', 'none', 1, 0.35);
+            circle(-19, -31, n(7,13), 'currentColor');
+            circle(17, -34, n(7,13), 'currentColor');
             circle(29, -5, 4, 'currentColor');
             line(-25, 29, -25, 43, 5);
             line(21, 29, 21, 43, 5);
             break;
-          case 'ibex':
+          case 'ibex': {
+            const horn = n(52,78);
             path('M-19 -10L0 35 20 -10 8 -23 -10 -23Z', 'currentColor', 'none', 1, 0.45);
             path(
-              'M-10 -20C-67 -48 -30 -90 -15 -67M10 -20C67 -48 30 -90 15 -67',
+              `M-10 -20C-${horn} -48 -30 -90 -15 -67M10 -20C${horn} -48 30 -90 15 -67`,
               'none',
               'currentColor',
               6,
@@ -644,9 +676,10 @@
             line(-17, -5, -35, -15);
             line(17, -5, 35, -15);
             break;
+          }
           case 'jowl':
             path(
-              'M0 -35C-65 -45 -58 52 -18 48Q0 40 0 -35ZM0 -35C65 -45 58 52 18 48Q0 40 0 -35Z',
+              `M0 -35C-${n(50,72)} -45 -58 52 -18 48Q0 40 0 -35ZM0 -35C${n(50,72)} -45 58 52 18 48Q0 40 0 -35Z`,
               'currentColor',
               'none',
               1,
@@ -655,38 +688,45 @@
             path('M-12 -7Q0 8 12 -7');
             break;
           case 'snake': {
+            const amplitude = n(17,32), waves = n(2.5,3.5), bands = param + Math.floor(n(-2,3));
             let d = '';
             for (let k = 0; k <= 50; k++) {
               const t = k / 50;
-              d += (k ? 'L' : 'M') + fmt(t * 120 - 60) + ' ' + fmt(Math.sin(t * Math.PI * 3) * 25);
+              d += (k ? 'L' : 'M') + fmt(t * 120 - 60) + ' ' + fmt(Math.sin(t * Math.PI * waves) * amplitude);
             }
             path(d, 'none', 'currentColor', 12);
-            for (let k = 0; k < param; k++)
+            for (let k = 0; k < bands; k++)
               circle(
-                (k * 120) / param - 60,
-                Math.sin((k / param) * Math.PI * 3) * 25,
+                (k * 120) / bands - 60,
+                Math.sin((k / bands) * Math.PI * waves) * amplitude,
                 5,
                 palette[(i + 1) % palette.length],
                 'none',
               );
-            circle(62, 0, 10, 'currentColor');
+            circle(60, Math.sin(Math.PI * waves) * amplitude, 10, 'currentColor');
             break;
           }
-          case 'notes':
+          case 'notes': {
+            const lift = n(-12,12);
             circle(-25, 25, 11, 'currentColor');
             line(-15, 25, -15, -35, 3);
-            line(-15, -35, 28, -45, 5);
-            line(28, -45, 28, 15, 3);
-            circle(18, 15, 11, 'currentColor');
+            line(-15, -35, 28, -45 + lift + lift, 5);
+            line(28, -45, 28, 15 + lift, 3);
+            circle(18, 15 + lift, 11, 'currentColor');
             break;
-          case 'resin':
-            path('M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z', 'currentColor', 'none', 1, 0.45);
-            path('M0 -50L5 5 -25 30M5 5L35 15M5 5L25 -19');
+          }
+          case 'resin': {
+            const x = n(-10,15), y = n(-10,15);
+            path(`M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z`, 'currentColor', 'none', 1, 0.45);
+            path(`M0 -50L${x} ${y} -25 30M${x} ${y}L35 15M${x} ${y}L25 -19`);
             break;
-          case 'oxbow':
-            path('M-40 48C-85 -65 83 -67 40 48', 'none', 'currentColor', 14, 0.35);
-            path('M-40 48C-85 -65 83 -67 40 48', 'none', 'currentColor', 2);
+          }
+          case 'oxbow': {
+            const bend = `M-40 48C-${n(65,95)} -65 ${n(65,95)} -67 40 48`;
+            path(bend, 'none', 'currentColor', 14, 0.35);
+            path(bend, 'none', 'currentColor', 2);
             break;
+          }
           case 'tower':
             path(
               'M-36 55L0 -55 36 55ZM-25 20H25M-15 -10H15M-25 20L15 -10M25 20L-15 -10M-25 20L36 55M25 20L-36 55',
@@ -695,25 +735,30 @@
               3,
             );
             line(-40, -17, 40, -17);
+            line(-n(8,18), n(28,42), n(8,18), n(28,42));
             break;
-          case 'atom':
-            for (let k = 0; k < param; k++)
+          case 'atom': {
+            const orbits = param + Math.floor(n(0,3)), minor = n(12,23);
+            for (let k = 0; k < orbits; k++)
               bits.push(
-                `<ellipse rx="52" ry="18" fill="none" stroke="currentColor" transform="rotate(${k * 60})"/>`,
+                `<ellipse rx="52" ry="${minor}" fill="none" stroke="currentColor" transform="rotate(${k * 180 / orbits})"/>`,
               );
             circle(0, 0, 8, 'currentColor');
             circle(40, 10, 5, 'currentColor');
             break;
+          }
           case 'pairs':
-            circle(-22, 0, 22, 'currentColor', 'none', 1, 0.45);
-            circle(28, 0, 22, 'none', 'currentColor', 3);
+            circle(-22, 0, n(17,25), 'currentColor', 'none', 1, 0.45);
+            circle(28, 0, n(17,25), 'none', 'currentColor', 3);
             path('M-22 32Q3 52 28 32');
             break;
-          case 'harp':
+          case 'harp': {
             path('M-40 -45Q-10 -68 40 -25L-20 50ZM-40 -45L-20 50', 'none', 'currentColor', 5);
-            for (let k = 0; k < param; k++)
-              line(-30 + k * 9, -39 + k * 2, -20 + k * 3, 36 - k * 9, 1);
+            const strings = param + Math.floor(n(-2,2));
+            for (let k = 0; k < strings; k++)
+              line(-30 + k * 54 / (strings - 1), -39 + k * 2, -20 + k * 3, 36 - k * 9, 1);
             break;
+          }
           case 'burst': {
             const spikes = Math.max(7, param + Math.floor(n(-3, 4)));
             const step = Math.PI / spikes;
@@ -727,37 +772,43 @@
             circle(n(-5, 5), n(-5, 5), n(12, 21), palette[(i + 1) % palette.length], 'none');
             break;
           }
-          case 'uvula':
+          case 'uvula': {
+            const drop = n(-8,13);
             path('M-45 30Q-45 -60 0 -50Q45 -60 45 30', 'none', 'currentColor', 5);
-            path('M-8 -45L-10 3Q0 25 10 3L8 -45Z', 'currentColor', 'none', 1, 0.6);
+            path(`M-8 -45L-10 ${drop}Q0 ${drop+22} 10 ${drop}L8 -45Z`, 'currentColor', 'none', 1, 0.6);
             break;
+          }
           case 'cube':
             path('M0 -40L35 -20 35 20 0 40 -35 20 -35 -20Z', 'currentColor', 'none', 1, 0.35);
             path('M-35 -20L0 0 35 -20M0 0V40M0 -40V0');
+            if (n(0,1) > 0.5) path('M-35 0L0 20 35 0M-17.5 -30V30M17.5 -30V30', 'none', 'currentColor', 1, 0.5);
             break;
           case 'wreck':
-            path('M-45 -40L-8 -7 -19 3 22 44M-40 40L-5 16 8 25 42 -32', 'none', 'currentColor', 6);
+            path(`M-45 -40L${n(-18,2)} -7 -19 3 22 44M-40 40L-5 ${n(8,24)} 8 25 42 -32`, 'none', 'currentColor', 6);
             path('M-40 5L-13 2 -26 26ZM10 -40L37 -15 20 -5Z', 'currentColor', 'none', 1, 0.4);
             break;
-          case 'ship':
+          case 'ship': {
             path('M-62 24H62L40 48H-35Z', 'currentColor', 'none', 1, 0.6);
             for (let k = 0; k < param; k++) {
-              const x = k * 35 - 35;
-              line(x, 24, x, -55 + k * 8);
-              path(`M${x} ${-50 + k * 8}l30 63h-30Z`, 'currentColor', 'currentColor', 1, 0.25);
+              const x = k * 35 - 35, height = n(-65,-45);
+              line(x, 24, x, height + k * 8);
+              path(`M${x} ${height + 5 + k * 8}l30 ${19-height-k*8}h-30Z`, 'currentColor', 'currentColor', 1, 0.25);
             }
             path('M-65 57q15 -8 30 0t30 0t30 0t30 0');
             break;
-          case 'yolk':
+          }
+          case 'yolk': {
             path(
               'M-50 -5Q-40 -58 -2 -40Q46 -55 53 -4Q55 48 1 42Q-59 53 -50 -5Z',
               '#ffffff',
               'currentColor',
               2,
             );
-            circle(4, 0, 24, '#f4be20', 'none');
-            circle(-3, -8, 6, '#ffe98a', 'none');
+            const yolkX = n(-8,12), yolkY = n(-8,8);
+            circle(yolkX, yolkY, n(19,27), '#f4be20', 'none');
+            circle(yolkX-7, yolkY-8, 6, '#ffe98a', 'none');
             break;
+          }
           case 'ferment':
             circle(0, 0, 27, 'currentColor', 'none', 1, 0.25);
             circle(24, -18, 15, 'currentColor', 'none', 1, 0.45);
