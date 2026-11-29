@@ -903,8 +903,8 @@
           path('M-12 12L12 -12 4 2Z', 'currentColor', 'none');
           break;
         case 'craters':
-          circle(0, 0, r, 'none', 'currentColor', 1, 0.5);
-          circle(-2, 2, r * 0.7, 'none', 'currentColor', 1, 0.3);
+          circle(0, 0, r, 'none', 'currentColor', 2, 0.85);
+          circle(-2, 2, r * 0.7, 'none', 'currentColor', 1.5, 0.65);
           break;
         case 'mist':
           path('M-65 0Q0 -10 65 0', 'none', 'currentColor', 12, 0.5);
