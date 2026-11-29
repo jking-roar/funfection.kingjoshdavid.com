@@ -714,10 +714,19 @@
             for (let k = 0; k < param; k++)
               line(-30 + k * 9, -39 + k * 2, -20 + k * 3, 36 - k * 9, 1);
             break;
-          case 'burst':
-            star(50, param, 0.6);
-            circle(0, 0, 17, palette[(i + 1) % palette.length], 'none');
+          case 'burst': {
+            const spikes = Math.max(7, param + Math.floor(n(-3, 4)));
+            const step = Math.PI / spikes;
+            let d = '';
+            for (let k = 0; k < spikes * 2; k++) {
+              const a = k * step + n(-0.22, 0.22) * step;
+              const r = k % 2 === 0 ? n(43, 58) : n(19, 35);
+              d += (k === 0 ? 'M' : 'L') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
+            }
+            path(d + 'Z', 'currentColor', 'none');
+            circle(n(-5, 5), n(-5, 5), n(12, 21), palette[(i + 1) % palette.length], 'none');
             break;
+          }
           case 'uvula':
             path('M-45 30Q-45 -60 0 -50Q45 -60 45 30', 'none', 'currentColor', 5);
             path('M-8 -45L-10 3Q0 25 10 3L8 -45Z', 'currentColor', 'none', 1, 0.6);
