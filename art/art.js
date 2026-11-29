@@ -792,13 +792,36 @@
             path('M-40 5L-13 2 -26 26ZM10 -40L37 -15 20 -5Z', 'currentColor', 'none', 1, 0.4);
             break;
           case 'ship': {
-            path('M-62 24H62L40 48H-35Z', 'currentColor', 'none', 1, 0.6);
-            for (let k = 0; k < param; k++) {
-              const x = k * 35 - 35, height = n(-65,-45);
-              line(x, 24, x, height + k * 8);
-              path(`M${x} ${height + 5 + k * 8}l30 ${19-height-k*8}h-30Z`, 'currentColor', 'currentColor', 1, 0.25);
+            const masts = Math.floor(n(2, 5));
+            const half = n(53, 65), deck = 24, depth = n(17, 28);
+            const bow = n(12, 25), stern = n(14, 27);
+            path(`M-${half} ${deck}H${half}L${half-bow} ${deck+depth}H${-half+stern}Z`, 'currentColor', 'none', 1, 0.6);
+            const rigging = n(0, 1) < 0.55;
+            const flags = n(0, 1) < 0.45;
+            const spacing = (2 * half - 42) / (masts - 1);
+            for (let k = 0; k < masts; k++) {
+              const x = -half + 10 + k * spacing;
+              const top = n(-65, -43) + k * 3;
+              const sailWidth = Math.min(n(20, 36), spacing * 0.95);
+              const lean = n(-5, 7), curve = n(-5, 9);
+              const foot = deck - n(4, 12);
+              line(x, deck, x, top);
+              path(`M${x} ${top+5}Q${x+sailWidth*0.5+curve} ${(top+foot)/2} ${x+sailWidth} ${foot}L${x+lean} ${foot}Q${x+curve} ${(top+foot)/2} ${x} ${top+5}Z`, 'currentColor', 'currentColor', 1, 0.25);
+              if (rigging) {
+                line(x, top+8, Math.max(-half, x-spacing*0.65), deck, 0.8);
+                line(x-3, foot, x+sailWidth, foot, 1);
+              }
+              if (flags && n(0, 1) < 0.7) {
+                const length = n(9, 17);
+                path(`M${x} ${top}l${length} 4 -${length} 5Z`, 'currentColor', 'none');
+              }
             }
-            path('M-65 57q15 -8 30 0t30 0t30 0t30 0');
+            const waves = Math.floor(n(3, 6)), waveWidth = 2 * half / waves;
+            const amplitude = n(5, 11), water = deck + depth + 7;
+            let wave = `M-${half} ${water}`;
+            for (let k = 0; k < waves; k++)
+              wave += `q${waveWidth/4} -${amplitude} ${waveWidth/2} 0t${waveWidth/2} 0`;
+            path(wave);
             break;
           }
           case 'yolk': {
