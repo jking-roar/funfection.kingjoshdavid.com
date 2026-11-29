@@ -361,17 +361,40 @@
             }
             break;
           }
-          case 'ember':
-            path(
-              'M-23 -30L8 -43 32 -8 16 33 -17 39 -36 5Z',
-              'currentColor',
-              'none',
-              1,
-              param ? 0.65 : 0.25,
-            );
-            circle(0, 0, 13, 'currentColor', 'none', 1, param ? 0.3 : 0.9);
-            for (let k = 0; k < 4; k++) circle(n(-35, 35), n(-65, -40), 2, 'currentColor');
+          case 'ember': {
+            const charred = !!param;
+            const count = Math.floor(n(charred ? 5 : 7, charred ? 9 : 12));
+            const phase = n(0, Math.PI*2), rx = n(29,39), ry = n(34,44);
+            const points = Array.from({length:count}, (_,k) => {
+              const a = phase + k*Math.PI*2/count + n(-0.16,0.16);
+              const r = n(charred ? 0.68 : 0.86,1.12);
+              return [rx*r*Math.cos(a),ry*r*Math.sin(a)];
+            });
+            let d = points.map(([x,y],k) => (k?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' ')+'Z';
+            if (!charred) {
+              const mid = (p,q) => [(p[0]+q[0])/2,(p[1]+q[1])/2];
+              const first = mid(points[count-1],points[0]);
+              d = 'M'+first.join(' ');
+              for(let k=0;k<count;k++) d += 'Q'+points[k].join(' ')+' '+mid(points[k],points[(k+1)%count]).join(' ');
+              d += 'Z';
+            }
+            path(d,'currentColor','none',1,charred?n(0.55,0.78):n(0.18,0.35));
+            const cx=n(-7,7), cy=n(-7,7), core=n(charred?7:12,charred?14:21);
+            circle(cx,cy,core,'currentColor','none',1,charred?n(0.18,0.38):n(0.75,0.95));
+            if(charred) {
+              const cracks=Math.floor(n(2,5));
+              for(let k=0;k<cracks;k++) {
+                const a=phase+k*Math.PI*2/cracks+n(-0.3,0.3);
+                const r=n(15,23);
+                path(`M${cx} ${cy}L${cx+Math.cos(a+0.3)*r*0.55} ${cy+Math.sin(a+0.3)*r*0.55}L${cx+Math.cos(a)*r} ${cy+Math.sin(a)*r}`,'none','currentColor',n(0.8,1.8),0.65);
+              }
+            } else {
+              circle(cx,cy,core*n(0.35,0.65),'currentColor','none',1,0.85);
+            }
+            const sparks=Math.floor(n(charred?1:3,charred?5:9));
+            for(let k=0;k<sparks;k++) circle(n(-35,35),n(-70,-40),n(1,3.5),'currentColor','none',1,n(0.4,0.95));
             break;
+          }
           case 'rain':
             path(`M0 -40Q${n(-18,8)} -5 -10 25`, 'none', 'currentColor', 2);
             circle(-13, 34, n(2,5), 'currentColor');
