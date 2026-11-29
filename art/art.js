@@ -399,19 +399,36 @@
             path(`M0 -40Q${n(-18,8)} -5 -10 25`, 'none', 'currentColor', 2);
             circle(-13, 34, n(2,5), 'currentColor');
             break;
-          case 'book':
-            path(
-              'M0 -22Q-25 -42 -48 -30v66Q-22 24 0 42Q25 24 48 36v-66Q24 -42 0 -22Z',
-              'none',
-              'currentColor',
-              3,
-            );
-            line(0, -22, 0, 42);
-            path(`M-38 -12l${n(15,25)} 4M-38 0l${n(15,25)} 4M13 -8l${n(15,25)} -4M13 4l${n(15,25)} -4`);
-            bits.push('<g transform="translate(23 -45) scale(.25)">');
-            star();
-            bits.push('</g>');
+          case 'book': {
+            const height = n(54,72), opening = n(0.76,1);
+            const left = n(44,54)*opening, right = n(44,54)*opening;
+            const top = n(-27,-18), bottom = top+height;
+            const rise = n(8,17), leftBow = n(9,20), rightBow = n(9,20);
+            const layers = Math.floor(n(1,4));
+            for(let k=layers-1;k>=0;k--) {
+              const offset=k*3;
+              path(`M0 ${top+offset}Q${-left/2} ${top-leftBow+offset} ${-left} ${top-rise+offset}V${bottom-rise+offset}Q${-left/2} ${bottom-leftBow+offset} 0 ${bottom+offset}Q${right/2} ${bottom-rightBow+offset} ${right} ${bottom-rise+offset}V${top-rise+offset}Q${right/2} ${top-rightBow+offset} 0 ${top+offset}Z`,'none','currentColor',k?1:3);
+            }
+            line(0,top,0,bottom);
+            for(const side of [-1,1]) {
+              const width=side<0?left:right, rows=Math.floor(n(2,5));
+              const spacing=(height-24)/rows;
+              for(let k=0;k<rows;k++) {
+                const indent=n(7,13), length=n(0.48,0.78)*(width-indent-4);
+                const x=side<0?-width+indent:indent;
+                const y=top+10+k*spacing-rise*(side<0?0.7:0.25);
+                path(`M${x} ${y}q${length/2} ${n(-3,1)} ${length} ${side<0?n(2,6):n(-6,-2)}`);
+              }
+            }
+            const stars=Math.floor(n(1,4));
+            for(let k=0;k<stars;k++) {
+              const x=stars===1?n(12,30): -30+k*60/(stars-1)+n(-4,4);
+              bits.push(`<g transform="translate(${x} ${top-rise-n(8,16)}) rotate(${n(-35,35)}) scale(${n(0.13,0.26)})">`);
+              star();
+              bits.push('</g>');
+            }
             break;
+          }
           case 'glint':
             star(n(40,50), param, n(0.06,0.19));
             circle(0, 0, n(5,11), 'currentColor', 'none', 1, 0.3);
