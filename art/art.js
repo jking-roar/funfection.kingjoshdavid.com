@@ -856,12 +856,27 @@
             circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), '#ffe98a', 'none');
             break;
           }
-          case 'ferment':
-            circle(0, 0, 27, 'currentColor', 'none', 1, 0.25);
-            circle(24, -18, 15, 'currentColor', 'none', 1, 0.45);
-            circle(-8, 6, 5, 'currentColor');
-            for (let k = 0; k < 4; k++) circle(n(-30, 30), n(-70, -35), n(2, 7));
+          case 'ferment': {
+            const radius = n(23, 32), aspect = n(0.82, 1.15);
+            const buds = Math.floor(n(1, 4)), phase = n(0, Math.PI*2);
+            bits.push(`<ellipse rx="${fmt(radius)}" ry="${fmt(radius*aspect)}" fill="currentColor" opacity="0.25"/>`);
+            for (let k = 0; k < buds; k++) {
+              const a = phase + k*Math.PI*2/buds + n(-0.25,0.25);
+              const r = n(10, 17), distance = radius + r*n(0.05,0.45);
+              const x = Math.cos(a)*distance, y = Math.sin(a)*distance*aspect;
+              circle(x, y, r, 'currentColor', 'none', 1, n(0.3,0.55));
+              if (n(0,1)<0.5) circle(x, y, r*n(0.18,0.3), 'currentColor', 'none');
+            }
+            const granules = Math.floor(n(2,6));
+            for (let k = 0; k < granules; k++) {
+              const a = n(0,Math.PI*2), r = radius*n(0.1,0.6);
+              circle(Math.cos(a)*r, Math.sin(a)*r*aspect, n(2,5), 'currentColor', 'none');
+            }
+            const bubbles = Math.floor(n(3,8));
+            for (let k = 0; k < bubbles; k++)
+              circle(n(-32,32), n(-72,-radius-8), n(2,7), 'none', 'currentColor', n(1,2), n(0.45,0.9));
             break;
+          }
           default:
             throw Error('Unimplemented family ' + kind);
         }
