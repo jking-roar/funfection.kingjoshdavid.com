@@ -1285,7 +1285,7 @@
     return [0.95, 0.86, 0.8, 0.75, 0.71, 0.68, 0.65, 0.62, 0.6][count - 1];
   }
   // Suffix details use the recorded family coordinate frames, never canvas positions.
-  function suffixLayer(name, seed, palette, family, sceneScale = 1) {
+  function suffixLayer(name, seed, palette, family, sceneScale, shapeSeed, crowded) {
     const [kind] = traits.suffixes[name],
       iconSize = iconScale('suffix', name),
       { bits, n } = layer('suffix:' + name + ':' + seed),
@@ -1320,30 +1320,85 @@
       bits.push(
         `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
       );
+      // Replay the strain's shape parameters for each attachment. The instance
+      // stream supplies small local differences independently of placement.
+      const shapeRng = random(shapeSeed);
+      const between = (min, max) => min + shapeRng() * (max - min);
       switch (kind) {
-        case 'sneeze':
-          for (let k = 0; k < 11; k++) {
-            const a = n(-0.65, 0.65),
-              r = n(8, 50);
-            circle(Math.cos(a) * r, Math.sin(a) * r, n(1, 3), 'currentColor', 'none');
+        case 'sneeze': {
+          const spread = between(0.24, 0.83);
+          const reach = between(34, 49);
+          const falloff = between(-1.7, 1.7);
+          const count = crowded ? 6 : 10;
+          for (let k = 0; k < count; k++) {
+            const progress = (k + 1) / count;
+            const angle = n(-spread, spread);
+            const distance = 7 + (reach - 7) * progress + n(-2, 2);
+            const radius = 2.7 - spread + falloff * (progress - 0.5);
+            circle(
+              Math.cos(angle) * distance,
+              Math.sin(angle) * distance,
+              radius,
+              'currentColor',
+              'none',
+            );
           }
           path('M-8 -6L0 0 -8 6');
           break;
-        case 'wave':
-          path('M-45 0q12 -25 24 0t24 0t24 0');
+        }
+        case 'wave': {
+          const waves = Math.floor(between(1, 4));
+          const height = between(11, 26) + n(-1.5, 1.5);
+          const taper = between(0.2, 0.88);
+          const halfWaves = waves * 2;
+          const step = 84 / halfWaves;
+          let d = 'M-42 0';
+          for (let k = 0; k < halfWaves; k++) {
+            const amplitude = height * (1 - (taper * k) / (halfWaves - 1));
+            const direction = k % 2 === 0 ? -1 : 1;
+            d += `q${fmt(step / 2)} ${fmt(direction * amplitude * 2)} ${fmt(step)} 0`;
+          }
+          path(d);
           break;
+        }
         case 'giggle':
           path('M-24 -6q8 10 16 0M7 -6q8 10 16 0M-15 8q15 25 30 0', 'none', 'currentColor', 3);
           break;
-        case 'whisper':
-          path('M-45 0Q0 -12 45 0', 'none', 'currentColor', 0.7, 0.4);
-          path('M-30 8Q0 0 25 8', 'none', 'currentColor', 0.7, 0.2);
+        case 'whisper': {
+          const bow = between(7, 25) + n(-1, 1);
+          const gap = between(7, 15);
+          const echo = between(17, 37);
+          path(`M-43 0Q0 ${fmt(-bow)} 43 0`, 'none', 'currentColor', 2, 0.9);
+          path(
+            `M${fmt(43 - echo * 2)} ${fmt(gap)}q${fmt(echo)} ${fmt(-bow * 0.55)} ${fmt(echo * 2)} 0`,
+            'none',
+            'currentColor',
+            2,
+            0.85,
+          );
           break;
-        case 'bounce':
-          path('M-45 20q18 -65 36 0q12 -40 24 0');
-          circle(22, 15, 7, 'currentColor', 'none');
-          line(-40, 24, 36, 24, 1);
+        }
+        case 'bounce': {
+          const firstHeight = between(23, 44);
+          const retention = between(0.42, 0.76);
+          const ballProgress = between(0.1, 0.94) + n(-0.025, 0.025);
+          const baseline = 20;
+          let x = -41;
+          for (let k = 0; k < 3; k++) {
+            const width = [37, 26, 16][k];
+            const height = firstHeight * retention ** k;
+            path(`M${x} ${baseline}q${width / 2} ${fmt(-2 * height)} ${width} 0`);
+            const start = (x + 41) / 79;
+            const end = start + width / 79;
+            if (ballProgress >= start && ballProgress < end) {
+              const t = (ballProgress - start) / (end - start);
+              circle(x + width * t, baseline - 4 * height * t * (1 - t), 6, 'currentColor', 'none');
+            }
+            x += width;
+          }
+          line(-42, 27, 40, 27);
           break;
+        }
         case 'fizzle':
           for (let k = 0; k < 7; k++) {
             const r = 6 - k * 0.7;
@@ -1354,15 +1409,42 @@
           path('M-40 20C-60 -40 35 -35 8 5C-20 45 -10 -35 40 -12');
           circle(42, -12, 4, 'currentColor');
           break;
-        case 'crack':
-          path('M-40 -25L-12 -10 -23 3 5 9 13 32M-12 -10L2 -28 25 -22M5 9L35 2');
+        case 'crack': {
+          const forkCount = Math.floor(between(1, 4));
+          const forkPosition = between(0.19, 0.73);
+          const forkAngle = between(0.42, 1.12);
+          const kink = between(6, 13);
+          const forks = crowded ? Math.min(forkCount, 2) : forkCount;
+          let d = 'M-39 0';
+          for (let k = 0; k < forks; k++) {
+            const x = -39 + 78 * (forkPosition + (k - (forks - 1) / 2) * 0.16) + n(-2, 2);
+            const side = k % 2 === 0 ? -1 : 1;
+            const y = side * kink;
+            d += `L${fmt(x - 7)} ${fmt(-y * 0.55)} ${fmt(x)} ${fmt(y)}`;
+            const reach = 23 - k * 2;
+            path(
+              `M${fmt(x)} ${fmt(y)}l${fmt(Math.cos(forkAngle) * reach * 0.55)} ${fmt(side * Math.sin(forkAngle) * reach * 0.8)} ${fmt(Math.cos(forkAngle) * reach * 0.45)} ${fmt(side * 4)}`,
+            );
+          }
+          path(d + 'L39 5');
           break;
+        }
         case 'doodle':
           path('M-40 0C-35 -45 30 -35 15 0S-35 30 -15 -5S45 -10 40 20');
           break;
-        case 'flutter':
-          path('M0 15C-52 -10 -30 -45 0 -10C30 -45 52 -10 0 15M0 -10V25');
+        case 'flutter': {
+          const opening = between(16, 33);
+          const roundness = between(14, 34);
+          const asymmetry = between(0.83, 1.16) + n(-0.035, 0.035);
+          for (const side of [-1, 1]) {
+            const span = opening * (side === 1 ? asymmetry : 1);
+            path(
+              `M0 16C${fmt(side * span * 1.65)} 2 ${fmt(side * span)} ${fmt(-roundness - 14)} 0 -10`,
+            );
+          }
+          line(0, -10, 0, 24);
           break;
+        }
         case 'glimpse':
           path('M-30 0Q0 -15 30 0');
           circle(0, -2, 4, 'currentColor', 'none');
@@ -1394,17 +1476,42 @@
           path('M-30 -20Q10 0 -10 25M30 -20Q-10 0 10 25', 'none', 'currentColor', 4);
           circle(0, 2, 2, 'currentColor');
           break;
-        case 'puffin':
-          path('M-13 29C-32 -2 -12 -36 8 -22C30 -10 22 15 14 30Z', 'currentColor', 'none', 1, 0.35);
-          path('M12 -14L34 -5 14 1Z', 'currentColor');
-          circle(7, -12, 3, 'currentColor');
-          path('M-8 25l-10 12M8 25l10 12');
+        case 'puffin': {
+          const beak = between(13, 25);
+          const tilt = between(-18, 17) + n(-2, 2);
+          const chest = between(17, 30);
+          path(
+            `M-13 24C-28 1 -19 -25 -3 -16C${fmt(chest)} -14 ${fmt(chest)} 12 13 25Z`,
+            'currentColor',
+            'none',
+            1,
+            0.42,
+          );
+          bits.push(`<g transform="rotate(${fmt(tilt)} 0 -10)">`);
+          path('M-12 -9Q-14 -29 3 -27Q16 -27 16 -10Q6 1 -12 -9Z', 'currentColor', 'none', 1, 0.65);
+          path(`M13 -19L${fmt(13 + beak)} -11 13 -6Z`, 'currentColor', 'none');
+          circle(6, -18, 3.2, 'currentColor', 'none');
+          bits.push('</g>');
+          path('M-8 23l-8 10M8 23l8 10');
           break;
-        case 'quibble':
-          bubble(-20, 0, 16);
-          bubble(20, 0, 16);
-          path('M-13 0h-12M14 0h12');
+        }
+        case 'quibble': {
+          const left = between(13, 19);
+          const right = between(28, 33) - left;
+          const gap = between(4, 11);
+          const tailAngle = between(0.84, 1.28) + n(-0.06, 0.06);
+          for (const side of [-1, 1]) {
+            const radius = side === -1 ? left : right;
+            const x = side * (radius + gap / 2);
+            const y = side * 4;
+            circle(x, y, radius);
+            const tailX = x - side * radius * Math.cos(tailAngle);
+            const tailY = y + radius * Math.sin(tailAngle);
+            path(`M${fmt(tailX - side * 3)} ${fmt(tailY - 2)}l${-side * 6} 9 ${side * 11} -7`);
+            line(x - radius * 0.32, y, x + radius * 0.32, y);
+          }
           break;
+        }
         case 'razzle':
           star(25, 5, 0.3);
           path('M30 -35q25 12 0 25t0 25');
@@ -1427,11 +1534,24 @@
         case 'vizzle':
           path('M-35 -20L-15 20 5 -20M-12 -20L8 20 28 -20M12 -20L32 20 52 -20');
           break;
-        case 'wobble':
-          path(
-            'M-40 0C-30 -45 0 -10 15 -35C60 -20 25 12 40 28C0 50 -10 10 -30 25C-48 20 -45 8 -40 0Z',
-          );
+        case 'wobble': {
+          const width = between(14, 24);
+          const height = between(13, 28);
+          const tilt = between(7, 40) + n(-3, 3);
+          const separation = between(10, 28);
+          for (const side of [-1, 1]) {
+            const x = (side * separation) / 2;
+            const y = side * 4;
+            const rx = width * (side === 1 ? 0.72 : 1);
+            const ry = height * (side === 1 ? 0.8 : 1);
+            bits.push(`<g transform="translate(${fmt(x)} ${y}) rotate(${fmt(side * tilt)})">`);
+            path(
+              `M${fmt(-rx)} 0C${fmt(-rx)} ${fmt(-ry)} ${fmt(rx)} ${fmt(-ry * 1.25)} ${fmt(rx)} 0C${fmt(rx)} ${fmt(ry)} ${fmt(-rx * 0.85)} ${fmt(ry * 1.1)} ${fmt(-rx)} 0Z`,
+            );
+            bits.push('</g>');
+          }
           break;
+        }
         case 'xizzle':
           for (let k = 0; k < 3; k++) {
             const x = k * 18 - 18;
@@ -1455,10 +1575,19 @@
         case 'chirp':
           path('M-20 12Q-14 -10 0 -8M-3 17Q8 -4 22 1');
           break;
-        case 'doink':
-          circle(0, 0, 14);
-          path('M0 -17l-12 -9 21 -7 -13 -9M-28 17H28');
+        case 'doink': {
+          const height = between(19, 41);
+          const bend = between(-14, 14) + n(-2, 2);
+          const width = between(10, 23);
+          path(
+            `M${fmt(-width)} 15a${fmt(width)} 6 0 1 0 ${fmt(2 * width)} 0a${fmt(width)} 6 0 1 0 ${fmt(-2 * width)} 0Z`,
+          );
+          path(
+            `M0 12L${fmt(-10 + bend * 0.25)} ${fmt(12 - height * 0.28)} ${fmt(10 + bend * 0.52)} ${fmt(12 - height * 0.52)} ${fmt(-8 + bend * 0.76)} ${fmt(12 - height * 0.76)} ${fmt(bend)} ${fmt(12 - height)}`,
+          );
+          line(-width - 5, 25, width + 5, 25);
           break;
+        }
         case 'flump':
           path(
             'M-45 15Q-45 -4 -22 5Q0 -13 22 5Q45 -4 45 15Q0 32 -45 15Z',
@@ -1521,23 +1650,38 @@
           rect(-18, -12, 36, 32, 'currentColor', 0.5);
           path('M-35 28H35M-27 10l-12 -8M27 10l12 -8', 'none', 'currentColor', 3);
           break;
-        case 'zipper':
-          path('M-35 -35L-8 0V40M35 -35L8 0V40');
-          for (let k = 0; k < 6; k++) {
-            rect(-14, k * 7 - 2, 11, 3);
-            rect(3, k * 7 + 1, 11, 3);
+        case 'zipper': {
+          const opening = between(15, 38);
+          const split = between(-11, 14) + n(-2, 2);
+          const pairs = Math.floor(between(3, 6)) - Number(crowded);
+          for (const side of [-1, 1]) {
+            path(`M${fmt(side * opening)} -32L${side * 5} ${fmt(split)}V32`);
+            for (let k = 0; k < pairs; k++) {
+              const y = -26 + (k * 50) / (pairs - 1);
+              const spread = Math.max(0, (split - y) / (split + 32));
+              const x = side * (5 + (opening - 5) * spread);
+              rect(side === -1 ? x - 2 : x - 6, y + side * 1.5, 8, 4);
+            }
           }
           break;
-        case 'vroom':
-          for (let k = 0; k < 4; k++)
+        }
+        case 'vroom': {
+          const trails = Math.floor(between(2, 5));
+          const stagger = between(2, 11);
+          const curve = between(-18, 18) + n(-1, 1);
+          for (let k = 0; k < trails; k++) {
+            const y = (k - (trails - 1) / 2) * 10;
+            const x = -45 + k * stagger;
             path(
-              `M${-50 + k * 7} ${k * 10 - 15}h${80 - k * 12}`,
+              `M${fmt(x)} ${y}Q${fmt((x + 31) / 2)} ${fmt(y + curve)} ${31 - k * 5} ${y}`,
               'none',
               'currentColor',
-              3 - k * 0.5,
+              3 - k * 0.3,
             );
-          path('M25 -25l20 25 -20 25');
+          }
+          path('M31 -21l15 21 -15 21');
           break;
+        }
         case 'whomp':
           path(
             'M-40 15Q-66 -12 -35 -17Q-32 -53 -5 -32Q22 -55 32 -24Q65 -21 42 12Q20 46 0 25Q-22 43 -40 15Z',
@@ -1695,6 +1839,8 @@
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, family, suffix].join(' ');
     const instances = instanceLayout(seed);
+    const shapeSeed = JSON.stringify(['suffix-shape:v1', suffix, seed]);
+    const crowded = instances.length >= 7;
     const specimenArt = instances
       .map((instance, index) => {
         const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
@@ -1703,7 +1849,10 @@
         const scale =
           instance.scale * (['lattice', 'network'].includes(application.kind) ? 0.65 : 1);
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
-        return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(suffixLayer(suffix, instanceSeed, palette, application, Number(fmt(scale))), 'suffix', thumbnail)}</g>`;
+        const adornments = suffixLayer(
+          suffix, instanceSeed, palette, application, Number(fmt(scale)), shapeSeed, crowded,
+        );
+        return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
       .join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.families[family][4])}; ${esc(traits.suffixes[suffix][3])}.</desc><defs><clipPath id="art-crop"><path d="${cropPath(seed)}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}</g></svg>`;
