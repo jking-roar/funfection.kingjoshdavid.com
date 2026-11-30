@@ -470,6 +470,43 @@ test('suffix details reuse recorded family frames for every family and suffix', 
   }
 });
 
+test('parameterized suffixes vary native geometry across seeds and survive thumbnails', () => {
+  const suffixes = [
+    'Wiggle',
+    'Wobble',
+    'Bouncer',
+    'Crackle',
+    'Sneezle',
+    'Whisper',
+    'Flitter',
+    'Quibble',
+    'Doink',
+    'Unzip',
+    'Puffin',
+    'Vroom',
+  ];
+  const geometry = (svg) => {
+    const layer = svg.split('<g data-layer="suffix"')[1];
+    const attachment = layer.split('data-adornment-radius=')[1].split('</g></g>')[0];
+    return [...attachment.matchAll(/<(?:path|circle|rect)\b ([^>]+)\/>/g)].map(
+      ([, attributes]) => attributes.split(' fill=')[0],
+    );
+  };
+  for (const suffix of suffixes) {
+    const variants = new Set();
+    for (let i = 0; i < 12; i++) {
+      const recipe = { ...base, suffix, seed: 'suffix-shape-' + i };
+      const full = render(recipe, catalog);
+      assert.equal(full, render(recipe, catalog));
+      const shape = geometry(full);
+      assert.ok(shape.length > 0, suffix);
+      assert.deepEqual(geometry(render(recipe, catalog, { thumbnail: true })), shape, suffix);
+      variants.add(shape.join('|'));
+    }
+    assert.ok(variants.size >= 8, suffix);
+  }
+});
+
 test('every family defines SVG landmarks and its own adornment size', () => {
   const { traits, familyApplication } = globalThis.FunfectionArt;
   assert.deepEqual(Object.keys(traits.adornments).sort(), [...catalog.family].sort());
