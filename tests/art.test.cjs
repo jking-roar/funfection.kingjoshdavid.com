@@ -648,7 +648,7 @@ test('native glyph measurement handles relative paths, curves and local transfor
   assert.equal(radius('<circle cx="3" cy="4" r="2"/>'),7);
   assert.equal(radius('<g transform="translate(3 4)"><circle r="2"/></g>'),7);
   assert.ok(Math.abs(radius('<g transform="rotate(90)"><path d="M0 0h3v4"/></g>')-5)<1e-9);
-  assert.equal(radius('<path d="M0 0Q0 10 6 0T12 0"/>'),Math.hypot(12,0)>Math.hypot(6,10)?12:Math.hypot(6,10));
+  assert.equal(radius('<path d="M0 0Q0 10 6 0T12 0"/>'),Math.hypot(12,10));
   assert.ok(radius('<path d="M-10 0a10 6 0 1 0 20 0a10 6 0 1 0 -20 0Z"/>')>=10);
 });
 test('every suffix has positive, seed-dependent measured native radii', () => {
