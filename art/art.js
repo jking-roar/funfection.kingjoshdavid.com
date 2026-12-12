@@ -1335,14 +1335,14 @@
       const { attachment, rotation, outward, tangent, scale: variation } = placements[i];
       const glyphBits = [];
       const { path, circle, line, rect, star, spiral } = tools(glyphBits);
-    const bubble = (x = 0, y = 0, r = 17) => {
-      circle(x, y, r, 'none', 'currentColor', 1.5);
-      path(`M${x - r / 2} ${y + r * 0.8}l-5 10 13 -7`);
-    };
-    const sound = (r = 20, count = 3, spacing = 9) => {
-      for (let k = 0; k < count; k++)
-        path(`M${k * spacing} -${r + k * 5}Q${r + k * spacing * 2} 0 ${k * spacing} ${r + k * 5}`);
-    };
+      const bubble = (x = 0, y = 0, r = 17) => {
+        circle(x, y, r, 'none', 'currentColor', 1.5);
+        path(`M${x - r / 2} ${y + r * 0.8}l-5 10 13 -7`);
+      };
+      const sound = (r = 20, count = 3, spacing = 9) => {
+        for (let k = 0; k < count; k++)
+          path(`M${k * spacing} -${r + k * 5}Q${r + k * spacing * 2} 0 ${k * spacing} ${r + k * 5}`);
+      };
       // Each specimen and family landmark gets its own reproducible geometry.
       // Keep the shape stream separate from placement and local jitter.
       const shapeRng = random(JSON.stringify(['suffix-shape:v2', name, seed, attachment.id]));
