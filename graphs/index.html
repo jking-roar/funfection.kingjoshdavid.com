@@ -37,7 +37,11 @@ document.getElementById('export-json').onclick=()=>{const layouts=graphs.map(g=>
 const springToggle=document.getElementById('spring-toggle');
 function updateSpringToggle(){springToggle.textContent=`Spring drag: ${springEnabled?'On':'Off'}`;springToggle.setAttribute('aria-pressed',String(springEnabled));document.getElementById('interaction').textContent=springEnabled?'Spring drag is on. Drag nodes to pull their neighbors along.':'Spring drag is off. Drag nodes independently.'}
 springToggle.onclick=()=>{springEnabled=!springEnabled;if(!springEnabled)stopSprings();updateSpringToggle()};
-document.getElementById('randomize').onclick=()=>{stopSprings();const nodes=graphs[current].nodes,slots=nodes.map(n=>({x:n.lx,y:n.ly}));for(let i=slots.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[slots[i],slots[j]]=[slots[j],slots[i]]}nodes.forEach((n,i)=>{n.lx=slots[i].x;n.ly=slots[i].y});for(const v of velocities[current]){v.x=0;v.y=0}active=null;fitNeeded=true;fit()};
+function randomizeLayout(nodes,random=Math.random){
+ const radius=180*Math.sqrt(nodes.length/Math.PI)*1.35, placed=[];
+ for(const n of nodes){let best=null,bestDistance=-1;for(let attempt=0;attempt<80;attempt++){const angle=random()*Math.PI*2,r=radius*Math.sqrt(random()),p={x:Math.cos(angle)*r,y:Math.sin(angle)*r};const d=placed.reduce((min,q)=>Math.min(min,Math.hypot(p.x-q.x,p.y-q.y)),Infinity);if(d>bestDistance){best=p;bestDistance=d}if(d>=145)break}placed.push(best);n.lx=best.x;n.ly=best.y}
+}
+document.getElementById('randomize').onclick=()=>{stopSprings();randomizeLayout(graphs[current].nodes);active=null;fit();updateSpringToggle()};
 
 function optimizeLayout(g, iterations=24000, random=Math.random){
  const p=g.nodes.map(n=>({x:n.lx,y:n.ly})), index=new Map(g.nodes.map((n,i)=>[n.id,i]));
@@ -62,7 +66,8 @@ function optimizeLayout(g, iterations=24000, random=Math.random){
  const delta=local(i,j)-old;if(delta<=0||random()<Math.exp(-delta/temp)){score+=delta;if(score<best){best=score;bestPoints=p.map(n=>({...n}))}}else{p[i]=a;if(j>=0)p[j]=b}}
  return step/iterations}
  function finish(){bestPoints.forEach((n,i)=>p[i]=n);const verified=full();if(verified>initial+1e-7)throw new Error('Optimizer score regression');g.nodes.forEach((n,i)=>{n.lx=p[i].x;n.ly=p[i].y});return {initial,best:verified,before,after:metrics()}}
- return {advance,finish}
+ function preview(){g.nodes.forEach((n,i)=>{n.lx=p[i].x;n.ly=p[i].y});return { ...metrics(),score,temperature:6*Math.pow(.008/6,step/iterations)}}
+ return {advance,finish,preview}
 }
 
 const optimizeButton=document.getElementById('optimize');
@@ -70,12 +75,13 @@ let optimizing=false;
 optimizeButton.onclick=()=>{
  if(optimizing)return;stopSprings();optimizing=true;const graph=graphs[current],job=optimizeLayout(graph),controls=[...document.querySelectorAll('button')],states=controls.map(b=>b.disabled);
  controls.forEach(b=>b.disabled=true);canvas.style.pointerEvents='none';
- const status=document.getElementById('interaction');
- function run(){try{const start=performance.now();let progress;do{progress=job.advance(50)}while(progress<1&&performance.now()-start<12);
+ const status=document.getElementById('interaction'),original=graph.nodes.map(n=>({x:n.lx,y:n.ly}));
+ active=null;
+ function run(){try{const start=performance.now();let progress,batches=0;do{progress=job.advance(50);batches++}while(progress<1&&batches<6&&performance.now()-start<10);
  optimizeButton.textContent='Optimizing '+Math.round(progress*100)+'%';
- if(progress<1){requestAnimationFrame(run);return}
+ if(progress<1){const live=job.preview();draw();status.textContent='Crossings: '+live.crossings+'; mean edge: '+live.meanEdge+'; temperature: '+live.temperature.toFixed(2);requestAnimationFrame(run);return}
  const result=job.finish();active=null;fit();status.textContent='Crossings: '+result.before.crossings+' → '+result.after.crossings+'; mean edge: '+result.before.meanEdge+' → '+result.after.meanEdge+'.';
- }catch(error){status.textContent='Optimization failed; layout unchanged.';console.error(error)}
+ }catch(error){graph.nodes.forEach((n,i)=>{n.lx=original[i].x;n.ly=original[i].y});fit();status.textContent='Optimization failed; layout restored.';console.error(error)}
  optimizing=false;controls.forEach((b,i)=>b.disabled=states[i]);canvas.style.pointerEvents='';optimizeButton.textContent='Optimize layout';
  }
  requestAnimationFrame(run);
