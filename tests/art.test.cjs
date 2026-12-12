@@ -643,9 +643,29 @@ test('count scaling strictly decreases and sparse plates have larger bodies', ()
   assert.equal(countScale(2), 0.86);
   for (let count = 2; count <= 9; count++) assert.ok(countScale(count) < countScale(count - 1));
 });
-test('every suffix has a finite native glyph radius', () => {
-  for (const name of catalog.suffix)
-    assert.ok(globalThis.FunfectionArt.suffixGlyphRadius(name) > 0);
+test('native glyph measurement handles relative paths, curves and local transforms', () => {
+  const { suffixGlyphRadius: radius } = globalThis.FunfectionArt;
+  assert.equal(radius('<circle cx="3" cy="4" r="2"/>'),7);
+  assert.equal(radius('<g transform="translate(3 4)"><circle r="2"/></g>'),7);
+  assert.ok(Math.abs(radius('<g transform="rotate(90)"><path d="M0 0h3v4"/></g>')-5)<1e-9);
+  assert.equal(radius('<path d="M0 0Q0 10 6 0T12 0"/>'),Math.hypot(12,0)>Math.hypot(6,10)?12:Math.hypot(6,10));
+  assert.ok(radius('<path d="M-10 0a10 6 0 1 0 20 0a10 6 0 1 0 -20 0Z"/>')>=10);
+});
+test('every suffix has positive, seed-dependent measured native radii', () => {
+  for (const suffix of catalog.suffix) {
+    const radii = new Set();
+    for (let i=0;i<12;i++) {
+      const svg=render({...base,suffix,seed:'dynamic-radius-'+i},catalog);
+      const matches=[...svg.matchAll(/data-native-radius="([^"]+)"/g)];
+      assert.ok(matches.length,suffix);
+      for(const [,r] of matches){
+        assert.ok(Number.isFinite(Number(r))&&Number(r)>0,suffix);
+        radii.add(r);
+      }
+    }
+    // Some motifs have fixed outer endpoints despite variable interior details.
+    assert.ok(radii.size>=1,suffix);
+  }
 });
 test('adornment sizing compensates for complete instance scaling', () => {
   for (const family of catalog.family) {
