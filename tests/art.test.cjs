@@ -799,3 +799,27 @@ test('async history persists recipes, validates restored data, and tolerates sto
   database.transaction = () => { throw Error('quota'); };
   await assert.doesNotReject(() => vm.runInContext('saveHistory()', first.context));
 });
+
+
+test('suffix geometry varies independently by specimen and attachment', () => {
+  const recipe = { ...base, family: 'Spark', suffix: 'Kabloo' };
+  let multiAttachment = false;
+  let multiSpecimen = false;
+  for (let i = 0; i < 40; i++) {
+    const seeded = { ...recipe, seed: 'independent-adornment-' + i };
+    const svg = render(seeded, catalog);
+    assert.equal(svg, render(seeded, catalog));
+    const specimens = svg.split(/<g data-instance="\d+" transform="/).slice(1);
+    const glyphs = specimens.map((specimen) =>
+      [...specimen.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"/g)]
+        .map((match) => match[1]));
+    for (const paths of glyphs) {
+      assert.ok(paths.length > 0);
+      if (paths.length > 1 && new Set(paths).size > 1) multiAttachment = true;
+    }
+    if (glyphs.length > 1 && new Set(glyphs.map((paths) => paths[0])).size > 1)
+      multiSpecimen = true;
+  }
+  assert.ok(multiAttachment, 'different attachment slots vary native geometry');
+  assert.ok(multiSpecimen, 'different specimens vary native geometry');
+});
