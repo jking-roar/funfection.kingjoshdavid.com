@@ -1285,7 +1285,7 @@
     return [0.95, 0.86, 0.8, 0.75, 0.71, 0.68, 0.65, 0.62, 0.6][count - 1];
   }
   // Suffix details use the recorded family coordinate frames, never canvas positions.
-  function suffixLayer(name, seed, palette, family, sceneScale, shapeSeed, crowded) {
+  function suffixLayer(name, seed, palette, family, sceneScale, crowded) {
     const [kind] = traits.suffixes[name],
       iconSize = iconScale('suffix', name),
       { bits, n } = layer('suffix:' + name + ':' + seed),
@@ -1320,9 +1320,9 @@
       bits.push(
         `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
       );
-      // Replay the strain's shape parameters for each attachment. The instance
-      // stream supplies small local differences independently of placement.
-      const shapeRng = random(shapeSeed);
+      // Each specimen and family landmark gets its own reproducible geometry.
+      // Keep the shape stream separate from placement and local jitter.
+      const shapeRng = random(JSON.stringify(['suffix-shape:v2', name, seed, attachment.id]));
       const between = (min, max) => min + shapeRng() * (max - min);
       const integer = (min, max) => Math.floor(between(min, max + 1));
       switch (kind) {
@@ -1823,7 +1823,6 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, family, suffix].join(' ');
     const instances = instanceLayout(seed);
-    const shapeSeed = JSON.stringify(['suffix-shape:v1', suffix, seed]);
     const crowded = instances.length >= 7;
     const specimenArt = instances
       .map((instance, index) => {
@@ -1834,7 +1833,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
           instance.scale * (['lattice', 'network'].includes(application.kind) ? 0.65 : 1);
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
         const adornments = suffixLayer(
-          suffix, instanceSeed, palette, application, Number(fmt(scale)), shapeSeed, crowded,
+          suffix, instanceSeed, palette, application, Number(fmt(scale)), crowded,
         );
         return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
