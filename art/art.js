@@ -1227,59 +1227,85 @@
   }
   // Approximate native gesture radii; small glyphs need a larger multiplier
   // than sprawling bursts to achieve the same visible adornment size.
-  function suffixGlyphRadius(name) {
-    return {
-      Sneezle: 53,
-      Wiggle: 52,
-      Giggle: 30,
-      Whisper: 46,
-      Bouncer: 48,
-      Fizzle: 39,
-      Bumble: 47,
-      Crackle: 49,
-      Doodle: 50,
-      Flitter: 34,
-      Glimpse: 30,
-      Hiccup: 47,
-      Jingle: 39,
-      Kabloo: 62,
-      Lobber: 57,
-      Mizzle: 25,
-      Nuzzle: 37,
-      Puffin: 38,
-      Quibble: 40,
-      Razzle: 50,
-      Snicker: 30,
-      Tizzy: 62,
-      Uproar: 64,
-      Vizzle: 56,
-      Wobble: 53,
-      Xizzle: 37,
-      Yapper: 43,
-      Zinger: 51,
-      Babble: 41,
-      Chirp: 27,
-      Doink: 46,
-      Flump: 49,
-      Grizzle: 47,
-      Honk: 70,
-      Jounce: 48,
-      Klaxon: 55,
-      Lurk: 44,
-      Mump: 41,
-      Nerp: 35,
-      Plonk: 46,
-      Quonk: 46,
-      Rumpus: 62,
-      Skitter: 41,
-      Thunk: 50,
-      Unzip: 52,
-      Vroom: 54,
-      Whomp: 75,
-      Xyzzle: 40,
-      Yowl: 64,
-      Zonk: 47,
-    }[name];
+  // Conservative radial extent of the generated native SVG. Bézier control
+  // hulls bound curves without sampling; ellipse/arc bounds are conservative.
+  // All coordinates are measured relative to the attachment origin.
+  function suffixGlyphRadius(svg) {
+    let radius = 0;
+    const stack = [[1,0,0,1,0,0]];
+    const multiply = (a,b) => [
+      a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1],
+      a[0]*b[2]+a[2]*b[3], a[1]*b[2]+a[3]*b[3],
+      a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5],
+    ];
+    const numbers = (value) => (value.match(/[+-]?(?:\d*\.?\d+)(?:e[+-]?\d+)?/gi)||[]).map(Number);
+    for (const match of svg.matchAll(/<(\/?)(g|path|circle|rect|ellipse|line)\b([^>]*)>/g)) {
+      const [, closing, tag, attributes] = match;
+      if (closing) { if(tag==='g') stack.pop(); continue; }
+      const attrs = Object.fromEntries([...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
+      let matrix = stack[stack.length-1];
+      for (const t of (attrs.transform||'').matchAll(/(\w+)\(([^)]*)\)/g)) {
+        const [x,y=0,z=0]=numbers(t[2]);
+        if(t[1]==='translate') matrix=multiply(matrix,[1,0,0,1,x,y]);
+        else if(t[1]==='rotate') {
+          const a=x*Math.PI/180,c=Math.cos(a),d=Math.sin(a);
+          matrix=multiply(matrix,[c,d,-d,c,y-c*y+d*z,z-d*y-c*z]);
+        } else if(t[1]==='scale') {
+          const v=numbers(t[2]);matrix=multiply(matrix,[v[0],0,0,v[1]??v[0],0,0]);
+        } else throw Error('Unsupported suffix transform '+t[1]);
+      }
+      if(tag==='g'){stack.push(matrix);continue;}
+      const point=(x,y)=>{radius=Math.max(radius,Math.hypot(matrix[0]*x+matrix[2]*y+matrix[4],matrix[1]*x+matrix[3]*y+matrix[5]));};
+      const val=(k)=>Number(attrs[k]??0);
+      const box=(x,y,w,h)=>{point(x,y);point(x+w,y);point(x,y+h);point(x+w,y+h);};
+      if(tag==='circle'||tag==='ellipse'){
+        const rx=val(tag==='circle'?'r':'rx'),ry=val(tag==='circle'?'r':'ry');
+        const x=val('cx'),y=val('cy');
+        // Native transforms are rigid, so a circumscribed disk is safe.
+        const center=Math.hypot(matrix[0]*x+matrix[2]*y+matrix[4],matrix[1]*x+matrix[3]*y+matrix[5]);
+        radius=Math.max(radius,center+Math.max(rx,ry)*Math.max(Math.hypot(matrix[0],matrix[1]),Math.hypot(matrix[2],matrix[3])));
+      } else if(tag==='rect') box(val('x'),val('y'),val('width'),val('height'));
+      else if(tag==='line'){point(val('x1'),val('y1'));point(val('x2'),val('y2'));}
+      else {
+        const tokens=attrs.d.match(/[a-df-z]|[+-]?(?:\d*\.?\d+)(?:e[+-]?\d+)?/gi)||[];
+        const arity={M:2,L:2,H:1,V:1,C:6,S:4,Q:4,T:2,A:7,Z:0};
+        let i=0,cmd='',x=0,y=0,sx=0,sy=0,control=null,previous='';
+        while(i<tokens.length){
+          if(/^[a-z]$/i.test(tokens[i]))cmd=tokens[i++];
+          const type=cmd.toUpperCase(), relative=cmd!==type, count=arity[type];
+          if(count===undefined)throw Error('Unsupported suffix path '+cmd);
+          if(type==='Z'){point(sx,sy);x=sx;y=sy;control=null;previous=type;cmd='';continue;}
+          const v=tokens.slice(i,i+count).map(Number);i+=count;
+          if(v.length!==count||v.some(n=>!Number.isFinite(n)))throw Error('Invalid suffix path '+attrs.d);
+          const X=(n)=>n+(relative?x:0),Y=(n)=>n+(relative?y:0);
+          let nx=x,ny=y,next=null;
+          if(type==='H')nx=X(v[0]);
+          else if(type==='V')ny=Y(v[0]);
+          else if(type==='A'){
+            nx=X(v[5]);ny=Y(v[6]);
+            // The only emitted arcs are axis-aligned half ellipses (Doink).
+            if(v[2]!==0||Math.abs(ny-y)>1e-8||Math.abs(Math.abs(nx-x)-2*Math.abs(v[0]))>0.05)
+              throw Error('Unsupported suffix arc geometry');
+            const rx=Math.max(Math.abs(v[0]),Math.abs(nx-x)/2),ry=Math.abs(v[1])*Math.max(1,Math.abs(nx-x)/(2*Math.abs(v[0])));
+            box((x+nx)/2-rx,(y+ny)/2-ry,2*rx,2*ry);
+          }else{
+            nx=X(v[count-2]);ny=Y(v[count-1]);
+            if(type==='C'){point(X(v[0]),Y(v[1]));next=[X(v[2]),Y(v[3])];}
+            if(type==='Q'||type==='S')next=[X(v[0]),Y(v[1])];
+            if(type==='S'||type==='T'){
+              const compatible=type==='S'?['C','S']:['Q','T'];
+              const reflected=control&&compatible.includes(previous)?[2*x-control[0],2*y-control[1]]:[x,y];
+              point(...reflected);if(type==='T')next=reflected;
+            }
+            if(next)point(...next);
+          }
+          point(nx,ny);x=nx;y=ny;control=next;previous=type;
+          if(type==='M'){sx=x;sy=y;cmd=relative?'l':'L';}
+        }
+      }
+    }
+    if(!Number.isFinite(radius)||radius<=0)throw Error('Invalid suffix glyph radius');
+    return radius;
   }
   function countScale(count) {
     return [0.95, 0.86, 0.8, 0.75, 0.71, 0.68, 0.65, 0.62, 0.6][count - 1];
@@ -1288,19 +1314,10 @@
   function suffixLayer(name, seed, palette, family, sceneScale, crowded) {
     const [kind] = traits.suffixes[name],
       iconSize = iconScale('suffix', name),
-      { bits, n } = layer('suffix:' + name + ':' + seed),
-      { path, circle, line, rect, star, spiral } = tools(bits);
+      { bits, n } = layer('suffix:' + name + ':' + seed);
     bits.push(
       `<g data-layer="suffix" data-trait="${esc(name)}" data-family="${esc(family.name)}" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">`,
     );
-    const bubble = (x = 0, y = 0, r = 17) => {
-      circle(x, y, r, 'none', 'currentColor', 1.5);
-      path(`M${x - r / 2} ${y + r * 0.8}l-5 10 13 -7`);
-    };
-    const sound = (r = 20, count = 3, spacing = 9) => {
-      for (let k = 0; k < count; k++)
-        path(`M${k * spacing} -${r + k * 5}Q${r + k * spacing * 2} 0 ${k * spacing} ${r + k * 5}`);
-    };
     const placements = adornmentPlacements(
       {
         ...family,
@@ -1316,10 +1333,16 @@
     );
     for (let i = 0; i < placements.length; i++) {
       const { attachment, rotation, outward, tangent, scale: variation } = placements[i];
-      const size = (attachment.extent / suffixGlyphRadius(name)) * (iconSize / 2) * variation;
-      bits.push(
-        `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
-      );
+      const glyphBits = [];
+      const { path, circle, line, rect, star, spiral } = tools(glyphBits);
+    const bubble = (x = 0, y = 0, r = 17) => {
+      circle(x, y, r, 'none', 'currentColor', 1.5);
+      path(`M${x - r / 2} ${y + r * 0.8}l-5 10 13 -7`);
+    };
+    const sound = (r = 20, count = 3, spacing = 9) => {
+      for (let k = 0; k < count; k++)
+        path(`M${k * spacing} -${r + k * 5}Q${r + k * spacing * 2} 0 ${k * spacing} ${r + k * 5}`);
+    };
       // Each specimen and family landmark gets its own reproducible geometry.
       // Keep the shape stream separate from placement and local jitter.
       const shapeRng = random(JSON.stringify(['suffix-shape:v2', name, seed, attachment.id]));
@@ -1492,11 +1515,11 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
             1,
             0.42,
           );
-          bits.push(`<g transform="rotate(${fmt(tilt)} 0 -10)">`);
+          glyphBits.push(`<g transform="rotate(${fmt(tilt)} 0 -10)">`);
           path('M-12 -9Q-14 -29 3 -27Q16 -27 16 -10Q6 1 -12 -9Z', 'currentColor', 'none', 1, 0.65);
           path(`M13 -19L${fmt(13 + beak)} -11 13 -6Z`, 'currentColor', 'none');
           circle(6, -18, 3.2, 'currentColor', 'none');
-          bits.push('</g>');
+          glyphBits.push('</g>');
           path('M-8 23l-8 10M8 23l8 10');
           break;
         }
@@ -1548,11 +1571,11 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
             const y = side * 4;
             const rx = width * (side === 1 ? 0.72 : 1);
             const ry = height * (side === 1 ? 0.8 : 1);
-            bits.push(`<g transform="translate(${fmt(x)} ${y}) rotate(${fmt(side * tilt)})">`);
+            glyphBits.push(`<g transform="translate(${fmt(x)} ${y}) rotate(${fmt(side * tilt)})">`);
             path(
               `M${fmt(-rx)} 0C${fmt(-rx)} ${fmt(-ry)} ${fmt(rx)} ${fmt(-ry * 1.25)} ${fmt(rx)} 0C${fmt(rx)} ${fmt(ry)} ${fmt(-rx * 0.85)} ${fmt(ry * 1.1)} ${fmt(-rx)} 0Z`,
             );
-            bits.push('</g>');
+            glyphBits.push('</g>');
           }
           break;
         }
@@ -1598,7 +1621,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
           break;
         }
         case 'honk': {
-          const flare=between(15,25), length=between(7,17);path(`M-30 -8H-12L${length} ${-flare}V${flare}L-12 8H-30Z`);bits.push('<g transform="translate(20 0)">');sound(between(10,15),integer(2,3),between(7,10));bits.push('</g>');
+          const flare=between(15,25), length=between(7,17);path(`M-30 -8H-12L${length} ${-flare}V${flare}L-12 8H-30Z`);glyphBits.push('<g transform="translate(20 0)">');sound(between(10,15),integer(2,3),between(7,10));glyphBits.push('</g>');
           break;
         }
         case 'jounce': {
@@ -1626,7 +1649,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
           break;
         }
         case 'quonk': {
-          const rx=between(24,32), ry=between(12,21), tail=between(9,16);bits.push(`<ellipse rx="${fmt(rx)}" ry="${fmt(ry)}" fill="none" stroke="currentColor" stroke-width="3"/>`);path(`M${rx*.83} 8l${tail} 10 -7 8`);
+          const rx=between(24,32), ry=between(12,21), tail=between(9,16);glyphBits.push(`<ellipse rx="${fmt(rx)}" ry="${fmt(ry)}" fill="none" stroke="currentColor" stroke-width="3"/>`);path(`M${rx*.83} 8l${tail} 10 -7 8`);
           break;
         }
         case 'skitter': {
@@ -1689,7 +1712,13 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         default:
           throw Error('Unimplemented suffix ' + kind);
       }
-      bits.push('</g></g>');
+      const glyph = glyphBits.join('');
+      const nativeRadius = suffixGlyphRadius(glyph);
+      const size = (attachment.extent / nativeRadius) * (iconSize / 2) * variation;
+      bits.push(
+        `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" data-native-radius="${fmt(nativeRadius)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
+      );
+      bits.push(glyph, '</g></g>');
     }
     bits.push('</g>');
     return bits.join('');
