@@ -1297,9 +1297,9 @@
       circle(x, y, r, 'none', 'currentColor', 1.5);
       path(`M${x - r / 2} ${y + r * 0.8}l-5 10 13 -7`);
     };
-    const sound = (r = 20) => {
-      for (let k = 0; k < 3; k++)
-        path(`M${k * 9} -${r + k * 5}Q${r + k * 18} 0 ${k * 9} ${r + k * 5}`);
+    const sound = (r = 20, count = 3, spacing = 9) => {
+      for (let k = 0; k < count; k++)
+        path(`M${k * spacing} -${r + k * 5}Q${r + k * spacing * 2} 0 ${k * spacing} ${r + k * 5}`);
     };
     const placements = adornmentPlacements(
       {
@@ -1324,12 +1324,14 @@
       // stream supplies small local differences independently of placement.
       const shapeRng = random(shapeSeed);
       const between = (min, max) => min + shapeRng() * (max - min);
+      const integer = (min, max) => Math.floor(between(min, max + 1));
       switch (kind) {
         case 'sneeze': {
           const spread = between(0.24, 0.83);
           const reach = between(34, 49);
           const falloff = between(-1.7, 1.7);
-          const count = crowded ? 6 : 10;
+          const droplets = integer(7, 12);
+          const count = crowded ? Math.min(droplets, 6) : droplets;
           for (let k = 0; k < count; k++) {
             const progress = (k + 1) / count;
             const angle = n(-spread, spread);
@@ -1361,9 +1363,11 @@
           path(d);
           break;
         }
-        case 'giggle':
-          path('M-24 -6q8 10 16 0M7 -6q8 10 16 0M-15 8q15 25 30 0', 'none', 'currentColor', 3);
+        case 'giggle': {
+          const w=between(13,20), gap=between(4,9), eye=between(6,15), smile=between(12,20), depth=between(16,30);
+path(`M${-gap-w} -6q${w/2} ${eye} ${w} 0M${gap} -6q${w/2} ${eye*between(.8,1.2)} ${w} 0M${-smile} 8q${smile} ${depth} ${2*smile} 0`,'none','currentColor',3);
           break;
+        }
         case 'whisper': {
           const bow = between(7, 25) + n(-1, 1);
           const gap = between(7, 15);
@@ -1384,8 +1388,11 @@
           const ballProgress = between(0.1, 0.94) + n(-0.025, 0.025);
           const baseline = 20;
           let x = -41;
-          for (let k = 0; k < 3; k++) {
-            const width = [37, 26, 16][k];
+          const hops = integer(2, 4);
+          const widths = Array.from({length:hops},(_,k)=>0.7**k);
+          const total = widths.reduce((a,b)=>a+b,0);
+          for (let k = 0; k < hops; k++) {
+            const width = 79*widths[k]/total;
             const height = firstHeight * retention ** k;
             path(`M${x} ${baseline}q${width / 2} ${fmt(-2 * height)} ${width} 0`);
             const start = (x + 41) / 79;
@@ -1399,16 +1406,16 @@
           line(-42, 27, 40, 27);
           break;
         }
-        case 'fizzle':
-          for (let k = 0; k < 7; k++) {
-            const r = 6 - k * 0.7;
-            circle(k * 10 - 35, Math.sin(k * 2) * 10, r, 'currentColor', 'none', 1, 1 - k * 0.12);
-          }
+        case 'fizzle': {
+          const count=integer(5,9), decay=between(.65,1.8), amplitude=between(3,13), phase=between(0,2);
+for(let k=0;k<count;k++){const t=k/(count-1);circle(-35+70*t,Math.sin(k*phase)*amplitude,1.2+5*(1-t)**decay,'currentColor','none',1,1-.72*t);}
           break;
-        case 'bumble':
-          path('M-40 20C-60 -40 35 -35 8 5C-20 45 -10 -35 40 -12');
-          circle(42, -12, 4, 'currentColor');
+        }
+        case 'bumble': {
+          const bend=between(25,48), loop=between(10,25), end=between(-24,4);
+path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);circle(42,end,between(3,5),'currentColor');
           break;
+        }
         case 'crack': {
           const forkCount = Math.floor(between(1, 4));
           const forkPosition = between(0.19, 0.73);
@@ -1429,9 +1436,10 @@
           path(d + 'L39 5');
           break;
         }
-        case 'doodle':
-          path('M-40 0C-35 -45 30 -35 15 0S-35 30 -15 -5S45 -10 40 20');
+        case 'doodle': {
+          const loops=integer(2,4), height=between(23,45), skew=between(-8,8);let d='M-40 0';for(let k=0;k<loops;k++){const x=-40+80*(k+1)/loops, side=k%2?1:-1;d+=`C${x+skew} ${side*height} ${x-80/loops-skew} ${side*height} ${x} 0`;}path(d);
           break;
+        }
         case 'flutter': {
           const opening = between(16, 33);
           const roundness = between(14, 34);
@@ -1445,37 +1453,34 @@
           line(0, -10, 0, 24);
           break;
         }
-        case 'glimpse':
-          path('M-30 0Q0 -15 30 0');
-          circle(0, -2, 4, 'currentColor', 'none');
+        case 'glimpse': {
+          const w=between(22,31), h=between(9,23), pupil=between(3,6);path(`M${-w} 0Q0 ${-h} ${w} 0`);circle(between(-w*.25,w*.25),-h*.15,pupil,'currentColor','none');
           break;
-        case 'hiccup':
-          path('M-35 15h12m8 -10l8 -25 8 25m10 10h12');
+        }
+        case 'hiccup': {
+          const h=between(17,32), gap=between(5,10), w=between(6,11);path(`M-35 15h12m${gap} -10l${w} ${-h} ${w} ${h}m${gap} 10h12`);
           break;
-        case 'bell':
-          path(
-            'M-20 15Q-12 0 -13 -15Q0 -35 13 -15Q12 0 20 15ZM-8 22Q0 33 8 22M-25 -15l-8 -6M25 -15l8 -6',
-          );
+        }
+        case 'bell': {
+          const w=between(16,23), h=between(13,22), flare=between(.55,.8);path(`M${-w} 15Q${-w*flare} 0 ${-w*flare} ${-h}Q0 ${-h-18} ${w*flare} ${-h}Q${w*flare} 0 ${w} 15ZM-8 22Q0 ${between(28,35)} 8 22`);for(const side of [-1,1])line(side*(w+5),-h,side*(w+13),-h-between(4,10));
           break;
-        case 'explosion':
-          star(43, 13, 0.42);
-          circle(0, 0, 14, palette[i % palette.length], 'none');
-          for (let k = 0; k < 5; k++) {
-            const a = (k * Math.PI * 2) / 5;
-            line(Math.cos(a) * 49, Math.sin(a) * 49, Math.cos(a) * 62, Math.sin(a) * 62);
-          }
+        }
+        case 'explosion': {
+          const r=between(35,43), points=integer(8,17), inner=between(.28,.58), rays=integer(3,7);star(r,points,inner);circle(0,0,between(9,17),palette[i%palette.length],'none');for(let k=0;k<rays;k++){const a=k*Math.PI*2/rays;line(Math.cos(a)*(r+5),Math.sin(a)*(r+5),Math.cos(a)*62,Math.sin(a)*62);}
           break;
-        case 'lob':
-          path('M-45 25Q0 -70 45 25');
-          circle(45, 25, 6, 'currentColor', 'none');
+        }
+        case 'lob': {
+          const w=between(33,45), h=between(43,70), r=between(4,8);path(`M${-w} 25Q0 ${-h} ${w} 25`);circle(w,25,r,'currentColor','none');
           break;
-        case 'mizzle':
-          for (let k = 0; k < 5; k++) line(k * 8 - 20, -10, k * 8 - 23, 5, 0.7);
+        }
+        case 'mizzle': {
+          const count=integer(3,7), length=between(9,19), slant=between(-7,3);for(let k=0;k<count;k++){const x=-19+38*k/(count-1);line(x,-length/2,x+slant,length/2,.7);}
           break;
-        case 'nuzzle':
-          path('M-30 -20Q10 0 -10 25M30 -20Q-10 0 10 25', 'none', 'currentColor', 4);
-          circle(0, 2, 2, 'currentColor');
+        }
+        case 'nuzzle': {
+          const w=between(23,32), bend=between(5,18), h=between(18,28);path(`M${-w} -20Q${bend} 0 -10 ${h}M${w} -20Q${-bend} 0 10 ${h}`,'none','currentColor',4);circle(0,2,between(1.5,3),'currentColor');
           break;
+        }
         case 'puffin': {
           const beak = between(13, 25);
           const tilt = between(-18, 17) + n(-2, 2);
@@ -1512,28 +1517,27 @@
           }
           break;
         }
-        case 'razzle':
-          star(25, 5, 0.3);
-          path('M30 -35q25 12 0 25t0 25');
+        case 'razzle': {
+          star(between(18,28),integer(4,7),between(.22,.46));const curl=between(13,27);path(`M30 -35q${curl} 12 0 25t0 25`);
           break;
-        case 'snicker':
-          path('M-25 5Q0 32 28 -1M-20 -9l11 -3M12 -13l8 1', 'none', 'currentColor', 3);
+        }
+        case 'snicker': {
+          const skew=between(-7,7), depth=between(20,34), slant=between(2,7);path(`M-25 5Q${skew} ${depth} 28 ${skew}M-20 -9l11 ${-slant}M12 -13l8 ${slant/2}`,'none','currentColor',3);
           break;
+        }
         case 'tizzy':
-        case 'rumpus':
-          for (let k = 0; k < 4; k++)
-            path(
-              `M${n(-30, 30)} ${n(-30, 30)}q${n(-60, 60)} ${n(-60, 60)} ${n(-30, 30)} ${n(-30, 30)}`,
-            );
-          if (kind === 'rumpus') star(18, 7, 0.5);
+        case 'rumpus': {
+          const count=integer(3,6), spread=between(18,30), reach=between(32,60);for(let k=0;k<(crowded?Math.min(count,4):count);k++){const x=between(-spread,spread),y=between(-spread,spread),a=between(-reach,reach),b=between(-reach,reach),c=between(-spread,spread),d=between(-spread,spread);path(`M${x+n(-2,2)} ${y+n(-2,2)}q${a} ${b} ${c} ${d}`);}if(kind==='rumpus')star(between(14,20),integer(5,9),between(.35,.55));
           break;
-        case 'uproar':
-          sound(23);
-          path('M-15 -10L0 -20V20L-15 10Z', 'currentColor');
+        }
+        case 'uproar': {
+          sound(between(17,25),integer(2,4),between(7,12));const h=between(15,24);path(`M-15 -10L0 ${-h}V${h}L-15 10Z`,'currentColor');
           break;
-        case 'vizzle':
-          path('M-35 -20L-15 20 5 -20M-12 -20L8 20 28 -20M12 -20L32 20 52 -20');
+        }
+        case 'vizzle': {
+          const count=integer(2,4), h=between(13,23), w=between(14,21);for(let k=0;k<count;k++){const x=-35+48*k/(count-1);path(`M${x} ${-h}l${w} ${2*h} ${w} ${-2*h}`);}
           break;
+        }
         case 'wobble': {
           const width = between(14, 24);
           const height = between(13, 28);
@@ -1552,29 +1556,26 @@
           }
           break;
         }
-        case 'xizzle':
-          for (let k = 0; k < 3; k++) {
-            const x = k * 18 - 18;
-            line(x - 7, -10, x + 7, 10);
-            line(x + 7, -10, x - 7, 10);
-          }
-          circle(30, -18, 2, 'currentColor');
+        case 'xizzle': {
+          const count=integer(2,4), w=between(5,9), h=between(7,13);for(let k=0;k<count;k++){const x=-18+36*k/(count-1);line(x-w,-h,x+w,h);line(x+w,-h,x-w,h);}circle(30,-18,between(1.5,3),'currentColor');
           break;
-        case 'yapper':
-          for (let k = 0; k < 3; k++)
-            path(`M${k * 20 - 30} -15l12 15 -12 15`, 'none', 'currentColor', 3);
+        }
+        case 'yapper': {
+          const count=integer(2,4), w=between(8,17), h=between(10,18);for(let k=0;k<count;k++)path(`M${-30+60*k/(count-1)} ${-h}l${w} ${h} ${-w} ${h}`,'none','currentColor',3);
           break;
-        case 'zinger':
-          path('M-50 10L40 -10 10 13 45 22Z', 'currentColor', 'none');
+        }
+        case 'zinger': {
+          const w=between(35,50), h=between(6,15), tail=between(15,25);path(`M${-w} ${h}L40 ${-h} ${between(3,16)} 13 45 ${tail}Z`,'currentColor','none');
           break;
-        case 'babble':
-          bubble(-20, -7, 16);
-          bubble(13, 2, 19);
-          bubble(-6, 22, 12);
+        }
+        case 'babble': {
+          const count=integer(2,4), phase=between(0,Math.PI*2), orbit=between(11,20);for(let k=0;k<count;k++){const a=phase+2*Math.PI*k/count;bubble(Math.cos(a)*orbit,Math.sin(a)*orbit,between(11,19));}
           break;
-        case 'chirp':
-          path('M-20 12Q-14 -10 0 -8M-3 17Q8 -4 22 1');
+        }
+        case 'chirp': {
+          const h=between(13,24), rise=between(-5,7), gap=between(12,20);path(`M-20 12Q-14 ${-h} 0 -8M${-20+gap} 17Q8 ${-h+rise} 22 ${rise}`);
           break;
+        }
         case 'doink': {
           const height = between(19, 41);
           const bend = between(-14, 14) + n(-2, 2);
@@ -1588,79 +1589,66 @@
           line(-width - 5, 25, width + 5, 25);
           break;
         }
-        case 'flump':
-          path(
-            'M-45 15Q-45 -4 -22 5Q0 -13 22 5Q45 -4 45 15Q0 32 -45 15Z',
-            'currentColor',
-            'none',
-            1,
-            0.35,
-          );
-          line(-30, 30, 30, 30);
+        case 'flump': {
+          const w=between(34,46), h=between(8,22), lobes=integer(3,5);let d=`M${-w} 15`;for(let k=0;k<lobes;k++){const step=2*w/lobes;d+=`q${step/2} ${-h*2} ${step} 0`;}path(d+`Q0 ${between(24,35)} ${-w} 15Z`,'currentColor','none',1,.35);line(-w*.7,30,w*.7,30);
           break;
-        case 'grizzle':
-          for (let k = 0; k < 10; k++)
-            path(`M${k * 6 - 30} 15l${n(-10, 10)} -30`, 'none', 'currentColor', 1);
+        }
+        case 'grizzle': {
+          const count=integer(6,12), height=between(20,36), spread=between(5,13);for(let k=0;k<(crowded?Math.min(count,8):count);k++){const dx=between(-spread,spread);path(`M${-30+60*k/(count-1)} 15l${dx+n(-2,2)} ${-height*between(.8,1.1)}`,'none','currentColor',1);}
           break;
-        case 'honk':
-          path('M-30 -8H-12L13 -23V23L-12 8H-30Z');
-          bits.push('<g transform="translate(20 0)">');
-          sound(14);
-          bits.push('</g>');
+        }
+        case 'honk': {
+          const flare=between(15,25), length=between(7,17);path(`M-30 -8H-12L${length} ${-flare}V${flare}L-12 8H-30Z`);bits.push('<g transform="translate(20 0)">');sound(between(10,15),integer(2,3),between(7,10));bits.push('</g>');
           break;
-        case 'jounce':
-          path('M-40 20q10 -40 20 0t20 0t20 0t20 0');
-          line(-42, 26, 42, 26, 1);
+        }
+        case 'jounce': {
+          const count=integer(3,5), h=between(24,46), step=80/count;let d='M-40 20';for(let k=0;k<count;k++)d+=`q${step/2} ${-h*between(.8,1.1)} ${step} 0`;path(d);line(-42,26,42,26,1);
           break;
-        case 'klaxon':
-          path('M-20 12V-12L5 -30 25 -12V12ZM-28 18H33', 'none', 'currentColor', 3);
-          path('M-30 -17l-12 -10M4 -37V-50M33 -17l12 -10');
+        }
+        case 'klaxon': {
+          const w=between(17,25), h=between(20,32);path(`M${-w} 12V-12L5 ${-h} ${w} -12V12ZM-28 18H33`,'none','currentColor',3);const rays=integer(3,5);for(let k=0;k<rays;k++){const a=Math.PI+k*Math.PI/(rays-1);line(Math.cos(a)*33,Math.sin(a)*37,Math.cos(a)*46,Math.sin(a)*50);}
           break;
-        case 'lurk':
-          path('M-40 20Q-50 -20 0 -30Q50 -20 40 20Z', 'currentColor', 'none', 1, 0.13);
-          path('M-25 0l15 -5M10 -5l15 5', 'none', 'currentColor', 2, 0.5);
+        }
+        case 'lurk': {
+          const w=between(32,43), h=between(20,34), gap=between(7,13), tilt=between(2,9);path(`M${-w} 20Q${-w-5} -20 0 ${-h}Q${w+5} -20 ${w} 20Z`,'currentColor','none',1,.13);path(`M${-gap-15} 0l15 ${-tilt}M${gap} ${-tilt}l15 ${tilt}`,'none','currentColor',2,.5);
           break;
-        case 'mump':
-          for (const [a, b, r] of [
-            [-18, 5, 16],
-            [6, -8, 21],
-            [22, 13, 15],
-          ])
-            circle(a, b, r, 'currentColor', 'none', 1, 0.3);
+        }
+        case 'mump': {
+          const count=integer(3,5), orbit=between(12,21), phase=between(0,6.28);for(let k=0;k<count;k++){const a=phase+k*Math.PI*2/count;circle(Math.cos(a)*orbit,Math.sin(a)*orbit,between(12,21),'currentColor','none',1,.3);}
           break;
-        case 'nerp':
-          path('M-12 -12Q-12 -38 10 -28Q32 -15 5 -1V10');
-          circle(5, 23, 3, 'currentColor', 'none');
+        }
+        case 'nerp': {
+          const w=between(10,20), h=between(27,39), stem=between(7,15);path(`M-12 -12Q-12 ${-h} ${w} -28Q32 -15 5 -1V${stem}`);circle(5,stem+12,between(2,4),'currentColor','none');
           break;
-        case 'plonk':
-          circle(0, 8, 16, 'currentColor', 'none');
-          line(-35, 27, 35, 27, 4);
-          path('M-26 10l-8 -8M26 10l8 -8');
+        }
+        case 'plonk': {
+          const r=between(12,19), w=between(27,36);circle(0,27-r,r,'currentColor','none');line(-w,27,w,27,4);for(const side of [-1,1])line(side*(r+8),10,side*(r+16),between(-3,5));
           break;
-        case 'quonk':
-          bits.push(
-            '<ellipse rx="30" ry="17" fill="none" stroke="currentColor" stroke-width="3"/>',
-          );
-          path('M25 8l15 10 -7 8');
+        }
+        case 'quonk': {
+          const rx=between(24,32), ry=between(12,21), tail=between(9,16);bits.push(`<ellipse rx="${fmt(rx)}" ry="${fmt(ry)}" fill="none" stroke="currentColor" stroke-width="3"/>`);path(`M${rx*.83} 8l${tail} 10 -7 8`);
           break;
-        case 'skitter':
-          path('M-28 -15l-10 10 10 10M-8 -8l-10 10 10 10M12 -15L2 -5 12 5M32 -8L22 2 32 12');
+        }
+        case 'skitter': {
+          const count=integer(3,6), stride=60/(count-1), w=between(6,11), h=between(7,12), offset=between(3,10);for(let k=0;k<count;k++){const x=-28+k*stride,y=-15+(k%2)*offset;path(`M${x} ${y}l${-w} ${h} ${w} ${h}`);}
           break;
-        case 'thunk':
-          rect(-18, -12, 36, 32, 'currentColor', 0.5);
-          path('M-35 28H35M-27 10l-12 -8M27 10l12 -8', 'none', 'currentColor', 3);
+        }
+        case 'thunk': {
+          const w=between(27,40), h=between(23,34);rect(-w/2,20-h,w,h,'currentColor',.5);path(`M-35 28H35M${-w/2-9} 10l-12 ${-between(5,12)}M${w/2+9} 10l12 ${-between(5,12)}`,'none','currentColor',3);
           break;
+        }
         case 'zipper': {
           const opening = between(15, 38);
           const split = between(-11, 14) + n(-2, 2);
           const pairs = Math.floor(between(3, 6)) - Number(crowded);
+          const toothWidth = between(6, 9), toothHeight = between(3, 5);
           for (const side of [-1, 1]) {
             path(`M${fmt(side * opening)} -32L${side * 5} ${fmt(split)}V32`);
             for (let k = 0; k < pairs; k++) {
               const y = -26 + (k * 50) / (pairs - 1);
               const spread = Math.max(0, (split - y) / (split + 32));
               const x = side * (5 + (opening - 5) * spread);
-              rect(side === -1 ? x - 2 : x - 6, y + side * 1.5, 8, 4);
+              rect(side === -1 ? x - 2 : x - 6, y + side * 1.5, toothWidth, toothHeight);
             }
           }
           break;
@@ -1682,26 +1670,22 @@
           path('M31 -21l15 21 -15 21');
           break;
         }
-        case 'whomp':
-          path(
-            'M-40 15Q-66 -12 -35 -17Q-32 -53 -5 -32Q22 -55 32 -24Q65 -21 42 12Q20 46 0 25Q-22 43 -40 15Z',
-            'currentColor',
-            'none',
-            1,
-            0.35,
-          );
-          path('M-60 22l-10 5M55 22l12 5M0 -48V-60');
+        case 'whomp': {
+          const count=integer(5,9), rx=between(32,42), ry=between(20,33), puff=between(1.22,1.55);let d=`M${rx} 0`;for(let k=0;k<count;k++){const a=(k+.5)*2*Math.PI/count,b=(k+1)*2*Math.PI/count;d+=`Q${Math.cos(a)*rx*puff} ${Math.sin(a)*ry*puff} ${Math.cos(b)*rx} ${Math.sin(b)*ry}`;}path(d+'Z','currentColor','none',1,.35);for(let k=0;k<3;k++){const a=2*Math.PI*k/3-Math.PI/2;line(Math.cos(a)*rx*1.35,Math.sin(a)*ry*1.35,Math.cos(a)*rx*1.6,Math.sin(a)*ry*1.6);}
           break;
-        case 'xyzzle':
-          path('M-30 -25L-8 -5 -20 7 28 25M28 -25L8 -5 20 7 -30 25', 'none', 'currentColor', 3);
+        }
+        case 'xyzzle': {
+          const h=between(18,28), w=between(24,32), kink=between(6,13);for(const side of [-1,1])path(`M${side*w} ${-h}L${side*kink} -5 ${side*kink*2} 7 ${-side*w} ${h}`,'none','currentColor',3);
           break;
-        case 'yowl':
-          for (let k = 0; k < 3; k++)
-            path(`M-45 ${k * 13}Q-10 ${-35 + k * 13} 10 ${k * 13}T50 ${k * 13}`);
+        }
+        case 'yowl': {
+          const count=integer(2,4), amplitude=between(22,36), gap=between(9,15);for(let k=0;k<count;k++){const y=(k-(count-1)/2)*gap;path(`M-45 ${y}Q-10 ${y-amplitude} 10 ${y}T50 ${y}`);}
           break;
-        case 'zonk':
-          path('M-30 -25H-5L-30 0H-5M5 3H35L5 30H35', 'none', 'currentColor', 3);
+        }
+        case 'zonk': {
+          const count=integer(2,3), shrink=between(.65,.88);for(let k=0;k<count;k++){const w=24*shrink**(count-1-k), x=-32+k*62/count,y=-25+k*45/count;path(`M${x} ${y}h${w}l${-w} ${w}h${w}`,'none','currentColor',3);}
           break;
+        }
         default:
           throw Error('Unimplemented suffix ' + kind);
       }
