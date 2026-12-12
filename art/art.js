@@ -108,15 +108,49 @@
     Honk:'expressive', Chirp:'expressive', Jingle:'expressive', Yapper:'expressive',
     Quibble:'expressive', Babble:'expressive',
   };
-  function suffixAttachmentProfile(suffix) {
-    const name = suffixAttachmentKinds[suffix] || 'neutral';
+  // Percent weights are token-specific where specified; related tokens inherit
+  // a semantic distribution rather than being locked to a single profile.
+  const suffixAttachmentWeights = {
+    Nuzzle: [['close',75],['neutral',20],['concealed',5]],
+    Kabloo: [['radial',70],['diffuse',20],['neutral',10]],
+    Vroom: [['trailing',75],['sequential',15],['neutral',10]],
+    Mizzle: [['diffuse',65],['radial',20],['neutral',15]],
+    Lurk: [['concealed',80],['close',15],['neutral',5]],
+  };
+  const attachmentAlternatives = {
+    close:'concealed', concealed:'close', radial:'diffuse', diffuse:'radial',
+    trailing:'sequential', sequential:'trailing', grounded:'close',
+    expressive:'radial',
+  };
+  function suffixAttachmentDistribution(suffix) {
+    const primary = suffixAttachmentKinds[suffix] || 'neutral';
+    if (suffixAttachmentWeights[suffix]) return suffixAttachmentWeights[suffix].map(pair=>[...pair]);
+    if (primary === 'neutral') return [['neutral',100]];
+    return [[primary,70],[attachmentAlternatives[primary],15],['neutral',15]];
+  }
+  function suffixAttachmentProfile(suffix, seed) {
+    // A separate stream means profile selection does not consume slot/pose RNG.
+    const rng = random(JSON.stringify(['attachment-profile:v1',suffix,seed]));
+    let roll = rng()*100;
+    const distribution = suffixAttachmentDistribution(suffix);
+    let name = distribution[distribution.length-1][0];
+    for (const [candidate,weight] of distribution) {
+      roll -= weight;
+      if (roll < 0) {name=candidate;break;}
+    }
     const [min,max,outward,rotation,tangent,selection,orientation,mirror] =
       suffixAttachmentProfiles[name];
-    return {name,min,max,outward,rotation,tangent,selection,orientation,mirror};
+    // One continuous affinity per specimen. Even the dominant behavior can
+    // range from a mild tendency to its full authored profile.
+    const strength = name === 'neutral' ? 0 : 0.6 + rng()*0.4;
+    const blend = (neutral,target) => neutral + (target-neutral)*strength;
+    return {name,min,max,strength,outward:blend(0.65,outward),
+      rotation:blend(1,rotation),tangent:blend(1,tangent),selection,
+      orientation:orientation*strength,mirror};
   }
   function adornmentPlacements(family, suffix, seed) {
     const rng = random('attachments:v1:' + family.name + ':' + suffix + ':' + seed);
-    const profile = suffixAttachmentProfile(suffix);
+    const profile = suffixAttachmentProfile(suffix, seed);
     const slots = [...family.attachments];
     for (let i = slots.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -150,6 +184,7 @@
     return chosen.map((attachment) => ({
       attachment,
       profile: profile.name,
+      strength: profile.strength,
       rotation: profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
@@ -1392,7 +1427,7 @@
       seed,
     );
     for (let i = 0; i < placements.length; i++) {
-      const { attachment, rotation, outward, tangent, scale: variation, profile, mirror } = placements[i];
+      const { attachment, rotation, outward, tangent, scale: variation, profile, strength, mirror } = placements[i];
       const glyphBits = [];
       const { path, circle, line, rect, star, spiral } = tools(glyphBits);
       const bubble = (x = 0, y = 0, r = 17) => {
@@ -1776,7 +1811,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       const nativeRadius = suffixGlyphRadius(glyph);
       const size = (attachment.extent / nativeRadius) * (iconSize / 2) * variation;
       bits.push(
-        `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" data-native-radius="${fmt(nativeRadius)}" data-attachment-profile="${profile}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirror === 'outward' ? 'scale(1 ' + mirrorFor(seed, 'suffix', name, i).y + ')' : mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
+        `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" data-native-radius="${fmt(nativeRadius)}" data-attachment-profile="${profile}" data-attachment-strength="${fmt(strength)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirror === 'outward' ? 'scale(1 ' + mirrorFor(seed, 'suffix', name, i).y + ')' : mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
       );
       bits.push(glyph, '</g></g>');
     }
@@ -1938,6 +1973,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     readableStrokes,
     adornmentPlacements,
     suffixAttachmentProfile,
+    suffixAttachmentDistribution,
     instanceLayout,
     countScale,
     suffixGlyphRadius,
