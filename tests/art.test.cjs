@@ -843,3 +843,31 @@ test('suffix geometry varies independently by specimen and attachment', () => {
   assert.ok(multiAttachment, 'different attachment slots vary native geometry');
   assert.ok(multiSpecimen, 'different specimens vary native geometry');
 });
+
+
+test('semantic attachment profiles preserve landmarks and deterministic pose limits', () => {
+  const { familyApplication, adornmentPlacements, suffixAttachmentProfile } = globalThis.FunfectionArt;
+  const family = familyApplication('Fable', 'fixed-body', ['#123456']);
+  for (const suffix of catalog.suffix) {
+    const profile = suffixAttachmentProfile(suffix);
+    for(let i=0;i<20;i++){
+      const poses=adornmentPlacements(family,suffix,'profile-'+i);
+      assert.deepEqual(poses,adornmentPlacements(family,suffix,'profile-'+i));
+      assert.ok(poses.length>=Math.min(profile.min,family.attachments.length));
+      assert.ok(poses.length<=Math.min(profile.max,family.attachments.length));
+      assert.equal(new Set(poses.map(p=>p.attachment.id)).size,poses.length);
+      for(const p of poses){
+        const a=p.attachment;
+        assert.ok(family.attachments.includes(a));
+        assert.ok(Math.abs(p.rotation-profile.orientation)<=a.rotationRange*profile.rotation+1e-9);
+        assert.ok(Math.abs(p.outward/a.extent-profile.outward)<=a.jitter+1e-9);
+        assert.ok(Math.abs(p.tangent)<=a.extent*a.jitter*profile.tangent+1e-9);
+      }
+    }
+  }
+  assert.ok(suffixAttachmentProfile('Lurk').outward<0);
+  assert.ok(suffixAttachmentProfile('Nuzzle').outward<suffixAttachmentProfile('Vroom').outward);
+  assert.equal(suffixAttachmentProfile('Kabloo').selection,'spread');
+  assert.equal(suffixAttachmentProfile('Vroom').selection,'cluster');
+  assert.equal(suffixAttachmentProfile('Mizzle').max,3);
+});
