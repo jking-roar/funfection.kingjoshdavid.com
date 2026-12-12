@@ -849,8 +849,8 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
   const { familyApplication, adornmentPlacements, suffixAttachmentProfile } = globalThis.FunfectionArt;
   const family = familyApplication('Fable', 'fixed-body', ['#123456']);
   for (const suffix of catalog.suffix) {
-    const profile = suffixAttachmentProfile(suffix);
     for(let i=0;i<20;i++){
+      const profile = suffixAttachmentProfile(suffix,'profile-'+i);
       const poses=adornmentPlacements(family,suffix,'profile-'+i);
       assert.deepEqual(poses,adornmentPlacements(family,suffix,'profile-'+i));
       assert.ok(poses.length>=Math.min(profile.min,family.attachments.length));
@@ -865,9 +865,29 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
       }
     }
   }
-  assert.ok(suffixAttachmentProfile('Lurk').outward<0);
-  assert.ok(suffixAttachmentProfile('Nuzzle').outward<suffixAttachmentProfile('Vroom').outward);
-  assert.equal(suffixAttachmentProfile('Kabloo').selection,'spread');
-  assert.equal(suffixAttachmentProfile('Vroom').selection,'cluster');
-  assert.equal(suffixAttachmentProfile('Mizzle').max,3);
+});
+test('weighted attachment profiles follow token probabilities and vary strength', () => {
+  const { suffixAttachmentProfile, suffixAttachmentDistribution } = globalThis.FunfectionArt;
+  for (const suffix of catalog.suffix) {
+    const distribution = suffixAttachmentDistribution(suffix);
+    assert.equal(distribution.reduce((sum,pair)=>sum+pair[1],0),100);
+    const counts = new Map(), strengths = new Set();
+    for(let i=0;i<2000;i++){
+      const seed='distribution-'+i;
+      const p=suffixAttachmentProfile(suffix,seed);
+      assert.deepEqual(p,suffixAttachmentProfile(suffix,seed));
+      counts.set(p.name,(counts.get(p.name)||0)+1);
+      assert.ok(distribution.some(([name])=>name===p.name));
+      assert.ok(p.strength===0&&p.name==='neutral'||p.strength>=0.6&&p.strength<=1);
+      if(p.name!=='neutral') strengths.add(p.strength);
+    }
+    for(const [name,weight] of distribution)
+      assert.ok(Math.abs((counts.get(name)||0)/2000-weight/100)<0.06,suffix+': '+name);
+    if(distribution.length>1)assert.ok(strengths.size>100,suffix);
+  }
+  assert.deepEqual(suffixAttachmentDistribution('Nuzzle'),[['close',75],['neutral',20],['concealed',5]]);
+  assert.deepEqual(suffixAttachmentDistribution('Kabloo'),[['radial',70],['diffuse',20],['neutral',10]]);
+  assert.deepEqual(suffixAttachmentDistribution('Vroom'),[['trailing',75],['sequential',15],['neutral',10]]);
+  assert.deepEqual(suffixAttachmentDistribution('Mizzle'),[['diffuse',65],['radial',20],['neutral',15]]);
+  assert.deepEqual(suffixAttachmentDistribution('Lurk'),[['concealed',80],['close',15],['neutral',5]]);
 });
