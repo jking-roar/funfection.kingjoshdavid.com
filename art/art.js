@@ -81,20 +81,80 @@
   }
   // Slot selection and pose have their own stream, leaving body and gesture
   // geometry untouched. Jitter is in the landmark's local outward/tangent frame.
+  // Profiles describe attachment behavior in the family's local landmark frame.
+  // [minimum count, maximum count, outward offset, rotation multiplier,
+  //  tangent jitter multiplier, slot selection, orientation offset, mirror mode]
+  const suffixAttachmentProfiles = {
+    neutral:    [1,2,0.65,1,1,'random',0,'free'],
+    close:      [1,2,0.23,0.35,0.55,'random',90,'free'],
+    concealed:  [1,1,-0.22,0.35,0.45,'random',0,'free'],
+    radial:     [2,3,0.92,0.45,0.65,'spread',0,'outward'],
+    diffuse:    [2,3,1.05,1.35,1.8,'spread',0,'free'],
+    trailing:   [1,2,1.05,0.25,0.55,'cluster',0,'outward'],
+    sequential: [2,3,0.78,0.35,0.65,'cluster',0,'outward'],
+    grounded:   [1,2,0.48,0.4,0.65,'random',90,'free'],
+    expressive: [1,2,0.78,0.65,0.85,'random',0,'outward'],
+  };
+  const suffixAttachmentKinds = {
+    Nuzzle:'close', Mump:'close', Glimpse:'close', Flitter:'close',
+    Lurk:'concealed',
+    Kabloo:'radial', Crackle:'radial', Razzle:'radial', Klaxon:'radial',
+    Uproar:'radial', Whomp:'radial', Xizzle:'radial', Rumpus:'radial',
+    Mizzle:'diffuse', Sneezle:'diffuse', Tizzy:'diffuse', Fizzle:'diffuse',
+    Vroom:'trailing', Zinger:'trailing', Bumble:'trailing', Yowl:'trailing',
+    Whisper:'trailing', Vizzle:'trailing',
+    Skitter:'sequential', Jounce:'sequential', Bouncer:'sequential', Hiccup:'sequential',
+    Flump:'grounded', Plonk:'grounded', Thunk:'grounded', Doink:'grounded',
+    Honk:'expressive', Chirp:'expressive', Jingle:'expressive', Yapper:'expressive',
+    Quibble:'expressive', Babble:'expressive',
+  };
+  function suffixAttachmentProfile(suffix) {
+    const name = suffixAttachmentKinds[suffix] || 'neutral';
+    const [min,max,outward,rotation,tangent,selection,orientation,mirror] =
+      suffixAttachmentProfiles[name];
+    return {name,min,max,outward,rotation,tangent,selection,orientation,mirror};
+  }
   function adornmentPlacements(family, suffix, seed) {
     const rng = random('attachments:v1:' + family.name + ':' + suffix + ':' + seed);
+    const profile = suffixAttachmentProfile(suffix);
     const slots = [...family.attachments];
     for (let i = slots.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [slots[i], slots[j]] = [slots[j], slots[i]];
     }
-    const count = Math.min(slots.length, 1 + Math.floor(rng() * 2));
-    return slots.slice(0, count).map((attachment) => ({
+    const count = Math.min(slots.length, profile.min + Math.floor(rng() * (profile.max-profile.min+1)));
+    // Use actual specimen-space landmarks, including body transforms.
+    const position = (slot) => {
+      let x=0,y=0;
+      const transforms=[...slot.transform.matchAll(/(translate|rotate|scale)\(([^)]*)\)/g)];
+      for (const [,kind,args] of transforms.reverse()) {
+        const [a,b]=args.trim().split(/[ ,]+/).map(Number);
+        if(kind==='translate'){x+=a;y+=b??0;}
+        else if(kind==='scale'){x*=a;y*=b??a;}
+        else {const c=Math.cos(a*Math.PI/180),d=Math.sin(a*Math.PI/180);[x,y]=[x*c-y*d,x*d+y*c];}
+      }
+      return [x,y];
+    };
+    const distance = (a,b) => {
+      const p=position(a),q=position(b);
+      return Math.hypot(p[0]-q[0],p[1]-q[1]);
+    };
+    const chosen=slots.splice(0,Math.min(1,count));
+    while(chosen.length<count){
+      if(profile.selection!=='random'){
+        const score=(slot)=>Math.min(...chosen.map(other=>distance(slot,other)));
+        slots.sort((a,b)=>profile.selection==='spread'?score(b)-score(a):score(a)-score(b));
+      }
+      chosen.push(slots.shift());
+    }
+    return chosen.map((attachment) => ({
       attachment,
-      rotation: (rng() * 2 - 1) * attachment.rotationRange,
-      outward: attachment.extent * (0.65 + (rng() * 2 - 1) * attachment.jitter),
-      tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter,
+      profile: profile.name,
+      rotation: profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
+      outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
+      tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
       scale: 0.92 + rng() * 0.16,
+      mirror: profile.mirror,
     }));
   }
   // Mirroring uses a separate stream: it cannot perturb placement, scale, or crop.
@@ -1332,7 +1392,7 @@
       seed,
     );
     for (let i = 0; i < placements.length; i++) {
-      const { attachment, rotation, outward, tangent, scale: variation } = placements[i];
+      const { attachment, rotation, outward, tangent, scale: variation, profile, mirror } = placements[i];
       const glyphBits = [];
       const { path, circle, line, rect, star, spiral } = tools(glyphBits);
       const bubble = (x = 0, y = 0, r = 17) => {
@@ -1716,7 +1776,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       const nativeRadius = suffixGlyphRadius(glyph);
       const size = (attachment.extent / nativeRadius) * (iconSize / 2) * variation;
       bits.push(
-        `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" data-native-radius="${fmt(nativeRadius)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
+        `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" data-native-radius="${fmt(nativeRadius)}" data-attachment-profile="${profile}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirror === 'outward' ? 'scale(1 ' + mirrorFor(seed, 'suffix', name, i).y + ')' : mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
       );
       bits.push(glyph, '</g></g>');
     }
@@ -1877,6 +1937,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     jumbleGeometry,
     readableStrokes,
     adornmentPlacements,
+    suffixAttachmentProfile,
     instanceLayout,
     countScale,
     suffixGlyphRadius,
