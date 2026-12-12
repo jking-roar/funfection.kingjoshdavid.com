@@ -158,7 +158,9 @@
     }
     const count = Math.min(slots.length, profile.min + Math.floor(rng() * (profile.max-profile.min+1)));
     // Use actual specimen-space landmarks, including body transforms.
+    const positions = new Map();
     const position = (slot) => {
+      if (positions.has(slot.id)) return positions.get(slot.id);
       let x=0,y=0;
       const transforms=[...slot.transform.matchAll(/(translate|rotate|scale)\(([^)]*)\)/g)];
       for (const [,kind,args] of transforms.reverse()) {
@@ -167,7 +169,9 @@
         else if(kind==='scale'){x*=a;y*=b??a;}
         else {const c=Math.cos(a*Math.PI/180),d=Math.sin(a*Math.PI/180);[x,y]=[x*c-y*d,x*d+y*c];}
       }
-      return [x,y];
+      const landmark = [x,y];
+      positions.set(slot.id, landmark);
+      return landmark;
     };
     const distance = (a,b) => {
       const p=position(a),q=position(b);
