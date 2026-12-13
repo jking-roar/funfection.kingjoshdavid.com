@@ -81,7 +81,7 @@ function showHistory() {
     button.type = 'button';
     button.className = 'history-item';
     const label =
-      [specimen.prefix, specimen.family, specimen.suffix].join(' ') + ' · seed ' + specimen.seed;
+      [specimen.prefix, specimen.suffix, specimen.family].join(' ') + ' · seed ' + specimen.seed;
     button.title = label;
     button.setAttribute('aria-label', 'Restore ' + label);
     button.setAttribute('aria-pressed', String(JSON.stringify(specimen) === active));
@@ -110,14 +110,14 @@ function draw() {
   }
   showHistory();
   document.getElementById('art').innerHTML = FunfectionPlate.compose(recipe, svgText);
-  const name = [recipe.prefix, recipe.family, recipe.suffix].join(' ');
+  const name = [recipe.prefix, recipe.suffix, recipe.family].join(' ');
   document.getElementById('art').setAttribute('aria-label', name + ' abstract artwork');
   document.getElementById('name').textContent = name;
   document.getElementById('edition').textContent = 'SEED ' + recipe.seed;
   document.getElementById('traits-info').textContent = [
     FunfectionTraits.prefixes[recipe.prefix][3],
-    FunfectionTraits.families[recipe.family][4],
     FunfectionTraits.suffixes[recipe.suffix][3],
+    FunfectionTraits.families[recipe.family][4],
   ].join(' · ');
   document.getElementById('status').textContent = '';
   const url = new URL(location.href);
@@ -126,7 +126,7 @@ function draw() {
 }
 // File naming and download helpers.
 const filename = () =>
-  [recipe.prefix, recipe.family, recipe.suffix, recipe.seed].join('-').replace(/[^a-z0-9-]/gi, '_');
+  [recipe.prefix, recipe.suffix, recipe.family, recipe.seed].join('-').replace(/[^a-z0-9-]/gi, '_');
 function download(blob, extension, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement('a');
