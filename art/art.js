@@ -70,6 +70,13 @@
         .join('')
     );
   }
+  function mixHex(a, b, t) {
+    const channels = (hex) => hex.slice(1).match(/../g).map((c) => parseInt(c, 16));
+    const from = channels(a), to = channels(b);
+    return '#' + from.map((c, i) =>
+      Math.round(c + (to[i] - c) * t).toString(16).padStart(2, '0')
+    ).join('');
+  }
   function paletteFor(prefix, seed) {
     const [background, colors] = traits.prefixes[prefix];
     const hue = (random('palette:v1:' + prefix + ':' + seed)() * 2 - 1) * 12;
@@ -891,13 +898,16 @@
               const r = 1 + spread*Math.sin(lobes*a+phase) + 0.045*Math.cos(2*a+phase2);
               d += (k ? 'L' : 'M') + fmt(rx*r*Math.cos(a)) + ' ' + fmt(ry*r*Math.sin(a));
             }
-            path(d+'Z', '#ffffff', 'currentColor', 2);
+            const eggWhite = mixHex(color, '#ffffff', 0.82);
+            const yolkFill = mixHex(palette[(i + 1) % palette.length], '#f4be20', 0.55);
+            const yolkHighlight = mixHex(yolkFill, '#ffffff', 0.45);
+            path(d+'Z', eggWhite, 'currentColor', 2);
             const yolkR = n(18, 27);
             const clearance = Math.max(0, Math.min(rx,ry)*(1-spread-0.045)-yolkR-3);
             const angle = n(0, Math.PI*2), offset = n(0, Math.min(13,clearance));
             const yolkX = Math.cos(angle)*offset, yolkY = Math.sin(angle)*offset;
-            circle(yolkX, yolkY, yolkR, '#f4be20', 'none');
-            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), '#ffe98a', 'none');
+            circle(yolkX, yolkY, yolkR, yolkFill, 'none');
+            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), yolkHighlight, 'none');
             break;
           }
           case 'ferment': {
