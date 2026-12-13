@@ -780,16 +780,19 @@
             path(bend, 'none', 'currentColor', 2);
             break;
           }
-          case 'tower':
-            path(
-              'M-36 55L0 -55 36 55ZM-25 20H25M-15 -10H15M-25 20L15 -10M25 20L-15 -10M-25 20L36 55M25 20L-36 55',
-              'none',
-              'currentColor',
-              3,
-            );
-            line(-40, -17, 40, -17);
-            line(-n(8,18), n(28,42), n(8,18), n(28,42));
+          case 'tower': {
+            const upper = n(-15, -5), lower = n(15, 25);
+            const halfWidth = (y) => 36 * (y + 55) / 110;
+            const a = halfWidth(upper), b = halfWidth(lower);
+            path('M-36 55L0 -55 36 55Z', 'none', 'currentColor', 3);
+            line(-a, upper, a, upper, 3);
+            line(-b, lower, b, lower, 3);
+            line(-a, upper, b, lower, 3);
+            line(a, upper, -b, lower, 3);
+            line(-b, lower, 36, 55, 3);
+            line(b, lower, -36, 55, 3);
             break;
+          }
           case 'atom': {
             const orbits = param + Math.floor(n(0,3)), minor = n(12,23);
             for (let k = 0; k < orbits; k++)
