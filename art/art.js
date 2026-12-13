@@ -70,6 +70,13 @@
         .join('')
     );
   }
+  function mixHex(a, b, t) {
+    const channels = (hex) => hex.slice(1).match(/../g).map((c) => parseInt(c, 16));
+    const from = channels(a), to = channels(b);
+    return '#' + from.map((c, i) =>
+      Math.round(c + (to[i] - c) * t).toString(16).padStart(2, '0')
+    ).join('');
+  }
   function paletteFor(prefix, seed) {
     const [background, colors] = traits.prefixes[prefix];
     const hue = (random('palette:v1:' + prefix + ':' + seed)() * 2 - 1) * 12;
@@ -861,8 +868,9 @@
             const lift = n(-12,12);
             circle(-25, 25, 11, 'currentColor');
             line(-15, 25, -15, -35, 3);
-            line(-15, -35, 28, -45 + lift + lift, 5);
-            line(28, -45, 28, 15 + lift, 3);
+            const beamY = -45 + 2 * lift;
+            line(-15, -35, 28, beamY, 5);
+            line(28, beamY, 28, 15 + lift, 3);
             circle(18, 15 + lift, 11, 'currentColor');
             break;
           }
@@ -878,16 +886,20 @@
             path(bend, 'none', 'currentColor', 2);
             break;
           }
-          case 'tower':
-            path(
-              'M-36 55L0 -55 36 55ZM-25 20H25M-15 -10H15M-25 20L15 -10M25 20L-15 -10M-25 20L36 55M25 20L-36 55',
-              'none',
-              'currentColor',
-              3,
-            );
-            line(-40, -17, 40, -17);
-            line(-n(8,18), n(28,42), n(8,18), n(28,42));
+          case 'tower': {
+            const upper = n(-15, -5), lower = n(15, 25);
+            const halfWidth = (y) => 36 * (y + 55) / 110;
+            const a = halfWidth(upper), b = halfWidth(lower);
+            path('M-36 55L0 -55 36 55Z', 'none', 'currentColor', 3);
+            // Projecting crossarm with upturned insulator hooks.
+            path(`M-40 ${upper - 8}Q-40 ${upper} -34 ${upper}H34Q40 ${upper} 40 ${upper - 8}`, 'none', 'currentColor', 3);
+            line(-b, lower, b, lower, 3);
+            line(-a, upper, b, lower, 3);
+            line(a, upper, -b, lower, 3);
+            line(-b, lower, 36, 55, 3);
+            line(b, lower, -36, 55, 3);
             break;
+          }
           case 'atom': {
             const orbits = param + Math.floor(n(0,3)), minor = n(12,23);
             for (let k = 0; k < orbits; k++)
@@ -985,13 +997,16 @@
               const r = 1 + spread*Math.sin(lobes*a+phase) + 0.045*Math.cos(2*a+phase2);
               d += (k ? 'L' : 'M') + fmt(rx*r*Math.cos(a)) + ' ' + fmt(ry*r*Math.sin(a));
             }
-            path(d+'Z', '#ffffff', 'currentColor', 2);
+            const eggWhite = mixHex(color, '#ffffff', 0.82);
+            const yolkFill = mixHex(palette[(i + 1) % palette.length], '#f4be20', 0.55);
+            const yolkHighlight = mixHex(yolkFill, '#ffffff', 0.45);
+            path(d+'Z', eggWhite, 'currentColor', 2);
             const yolkR = n(18, 27);
             const clearance = Math.max(0, Math.min(rx,ry)*(1-spread-0.045)-yolkR-3);
             const angle = n(0, Math.PI*2), offset = n(0, Math.min(13,clearance));
             const yolkX = Math.cos(angle)*offset, yolkY = Math.sin(angle)*offset;
-            circle(yolkX, yolkY, yolkR, '#f4be20', 'none');
-            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), '#ffe98a', 'none');
+            circle(yolkX, yolkY, yolkR, yolkFill, 'none');
+            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), yolkHighlight, 'none');
             break;
           }
           case 'ferment': {
