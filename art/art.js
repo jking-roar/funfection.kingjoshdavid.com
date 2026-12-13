@@ -762,8 +762,9 @@
             const lift = n(-12,12);
             circle(-25, 25, 11, 'currentColor');
             line(-15, 25, -15, -35, 3);
-            line(-15, -35, 28, -45 + lift + lift, 5);
-            line(28, -45, 28, 15 + lift, 3);
+            const beamY = -45 + 2 * lift;
+            line(-15, -35, 28, beamY, 5);
+            line(28, beamY, 28, 15 + lift, 3);
             circle(18, 15 + lift, 11, 'currentColor');
             break;
           }
