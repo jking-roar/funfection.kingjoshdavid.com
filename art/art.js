@@ -785,7 +785,8 @@
             const halfWidth = (y) => 36 * (y + 55) / 110;
             const a = halfWidth(upper), b = halfWidth(lower);
             path('M-36 55L0 -55 36 55Z', 'none', 'currentColor', 3);
-            line(-a, upper, a, upper, 3);
+            // Projecting crossarm with upturned insulator hooks.
+            path(`M-40 ${upper - 8}Q-40 ${upper} -34 ${upper}H34Q40 ${upper} 40 ${upper - 8}`, 'none', 'currentColor', 3);
             line(-b, lower, b, lower, 3);
             line(-a, upper, b, lower, 3);
             line(a, upper, -b, lower, 3);
