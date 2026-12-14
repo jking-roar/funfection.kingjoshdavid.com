@@ -2,6 +2,8 @@
 
 Reference: artist's three Bloom sketches, Family Art 2026 12 13, page 2.
 
+![Original hand-drawn Bloom specimens](../drawn/bloom.png)
+
 ## Agreed design
 - Floral organism with foreground and background petal layers around a common center.
 - Foreground petals are always rounded; background petals vary between pointed and rounded.
