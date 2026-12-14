@@ -5,6 +5,7 @@
 ## Agreed design
 
 - Use a filled rounded body as the base of the swooping lines.
+- Tip particles are predominantly small circles, with elongated particles also allowed.
 - Particles at the ends of the lines may match the line color or use a different color from the prefix palette.
 
 ## Proposed parameterization
@@ -15,7 +16,7 @@
 | Stroke curvature | Vary from a long, loose S-shaped sweep to a tighter arch |
 | Stroke length and spread | Vary length and spacing within a bundle that converges at the base and opens outward |
 | Short detached stroke | Optional along the side of the bundle, as in the upper drawing |
-| Particle shape | Small rounded or elongated marks, following the drawing |
+| Particle shape | Mostly small circles, with elongated marks occurring less often |
 | Particle placement | Place at selected stroke tips; small nearby marks may follow the direction of the sweep |
 | Palette | Derive the base, strokes, and particles from the prefix; particles can match the strokes or use a different palette color |
 
@@ -25,10 +26,10 @@ Draw the filled base and join the main swooping lines to a small region of it so
 
 ## Acceptance criteria
 
-The specimen reads as a filled rounded body with a bundle of swooping lines and small particles at the tips. The open space between the lines remains readable at small sizes, and the particles can share the line color or use a distinct prefix color.
+The specimen reads as a filled rounded body with a bundle of swooping lines and small particles at the tips. Round particles predominate, and elongated particles may also appear. The open space between the lines remains readable at small sizes, and the particles can share the line color or use a distinct prefix color.
 
 ## Open implementation details
 
-Stroke and particle counts, the exact tip connection or gap, and palette selection frequencies are provisional.
+Stroke and particle counts, the frequency of elongated particles, the exact tip connection or gap, and palette selection frequencies are provisional.
 
 Status: specification only.
