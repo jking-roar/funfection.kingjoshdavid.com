@@ -18,7 +18,7 @@
 | Arm distribution | Directional, asymmetric or radial |
 | Arm length and thickness | Independently variable |
 | Arm curvature | Straight, smoothly curved or hooked |
-| Arm tips | Rounded, tapered or bulbous |
+| Arm tips | Predominantly pointed, smoothly tapered; avoid blunt or bulbous ends |
 | Interior contours | Sparse, curved central-body markings |
 | Synaptic gap | Short, visible separation between selected arm tips |
 | Spark | Small localized discharge between exactly two participating tips |
@@ -27,8 +27,8 @@
 
 ## Generation and rendering
 - Choose a configuration deterministically from the seed. Configuration probabilities remain unspecified.
-- Construct smooth body-and-arm outlines with open negative space between arms. Prefer simple unbranched extensions, consistent with the sketches.
-- For a paired configuration, generate both bodies within one specimen's local coordinate space. Reserve one arm on each body for the connection, orient their tips toward one another, and keep the gap clear of unrelated anatomy.
+- Construct smooth body-and-arm outlines with open negative space between arms. Arms should converge toward pointed tips while retaining organic curvature. Prefer simple unbranched extensions, consistent with the sketches.
+- For a paired configuration, generate both bodies within one specimen's local coordinate space. Reserve one arm on each body for the connection, taper both arms to pointed tips and orient their tips toward one another, and keep the gap clear of unrelated anatomy.
 - Draw one localized spark between the selected tips; never connect one arm to multiple arms with the same spark. Additional arms are permitted and should not appear to participate.
 - Preserve readability and hand-drawn irregularity. No requirement for composition-level interaction.
 
