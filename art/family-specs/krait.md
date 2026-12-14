@@ -1,0 +1,24 @@
+# Krait — hand-drawn family specification
+
+![Original hand-drawn Krait specimens](../drawn/krait.png)
+
+## Agreed design
+- Serpentine body with variable posture, from extended curves to coils.
+- Surface pattern may be striped, spotted or plain; banding is not mandatory.
+
+## Proposed parameterization
+| Parameter | Behavior |
+| --- | --- |
+| Body spine | Smooth continuous curve; extended, S-curved or coiled |
+| Length and girth | Variable, retaining elongated snake-like proportions |
+| Taper | Gradual toward tail; head may be subtly broader |
+| Pattern | Striped, spotted or plain; probabilities unspecified |
+| Stripes | Variable count, width and spacing; follow local body cross-section |
+| Spots | Variable count, size and spacing; remain within body silhouette |
+| Color | Prefix-derived; pattern contrast sufficient for legibility |
+| Rotation | Seeded, unrestricted |
+
+## Rendering rules
+Build a smooth spine and derive a continuous tapered body outline from it. Apply markings in body-local coordinates so they follow curvature. Plain specimens must remain recognizable through posture and silhouette alone. For coils, maintain legible overlaps and avoid unintended self-intersections. Preserve hand-drawn irregularity. Seed all choices deterministically.
+
+Pattern weights, geometry ranges and head treatment are provisional. No renderer changes yet.
