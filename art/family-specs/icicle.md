@@ -3,39 +3,30 @@
 ![Original hand-drawn Icicle specimens](../drawn/icicle.png)
 
 ## Agreed design
-- Elongated, continuous ice-like body with smooth, flowing contours evocative of dripping water that has refrozen.
-- Protrusions emerge from different positions along the body, including both ends and intermediate sides; do not restrict growth to one terminal crown.
-- Protrusions can taper to a point or end softly rounded. Sharp tips are compatible with smooth contours; angular crystalline facets are not the primary visual language.
-- Lines should communicate dripping, merging and refreezing rather than straight polygonal crystal construction.
+- Elongated continuous ice-like silhouette with smooth contours evocative of dripping and refreezing.
+- No internal linework.
+- Tips may be rounded or pointed, without angular crystalline facets.
+- Protrusions may occur along the body and in opposing axial directions; do not impose a terminal crown on every specimen.
+- Keep shapes simple and narrow; do not make every variant resemble the complex third sketch.
+
+## Morphological archetypes
+1. Forked: slender stalk splitting into two elongated, unequal prongs, with a deep smooth indentation. Preserve the simple fork of sketch 1; it need not have additional side protrusions.
+2. Soft lightning bolt: narrow staggered silhouette with offset elongated portions and opposing short protrusions, as in sketch 2. Smooth all transitions while retaining the stepped lightning-like body plan.
+3. Multi-pronged: wider central formation with several elongated projections in opposing directions and deep smooth recesses, as in sketch 3.
 
 ## Proposed parameterization
-Numerical ranges are provisional and subject to visual tuning.
+- Archetype selection: deterministic, weights unspecified.
+- Overall aspect ratio: initially 2:1–6:1, with slender forked and lightning forms generally narrower.
+- Body curvature, prong length, width, taper, tip sharpness, offset and indentation depth: independently variable within archetype constraints.
+- Protrusion count and attachment distribution: archetype-specific rather than a shared dense branching rule.
+- Lightning offset and step length: variable; retain soft bolt silhouette.
+- Rotation: unrestricted, seeded.
+- Color: prefix-derived; no internal contour lines or decorative markings in the family routine.
 
-| Parameter | Proposed range or behavior |
-| --- | --- |
-| Body aspect ratio | 2:1–6:1 |
-| Main axis | Straight to gently curved |
-| Body width | Slender to moderately broad, with gradual local variation |
-| Protrusion count | 2–5 initially |
-| Origin distribution | Distributed along the body; not all confined to one end |
-| Growth direction | Predominantly longitudinal or oblique, with variation in both axial directions |
-| Protrusion length | Independently variable, initially 20–80% of main body length |
-| Protrusion width | Independently variable, tapering toward the tip |
-| Tip geometry | Smoothly rounded through sharply pointed, with continuous flowing sides |
-| Junction shape | Smoothly fused, with variable indentation depth and curvature |
-| Interior lines | Optional sparse flowing contours suggesting successive drips or refrozen layers |
-| Orientation | Seeded rotation within the microscope view |
-| Color | Prefix-derived palette; tonal differentiation for internal layers if needed |
-
-## Structural and rendering rules
-- Generate a continuous elongated body and a set of protrusion attachment positions along its axis, rather than a single radial or terminal fan.
-- Ensure protrusions occur in more than one longitudinal region. Permit asymmetric distribution, including growth at opposite ends and along the sides.
-- Blend protrusion bases smoothly into the main body. Use curved outlines with gradual changes in width and taper; pointed tips need not introduce angular facets elsewhere.
-- Maintain a coherent dominant axis while allowing individual protrusions to differ in direction, width, length and tip shape.
-- Internal marks, if used, should follow the flow of the frozen material rather than use generic geometric hatching.
-- Seed choices deterministically and preserve silhouette readability at small sizes.
+## Rendering rules
+Generate the archetype-specific continuous silhouette using smooth curves. Preserve large uninterrupted spans of narrow body and deep recesses between prongs. Avoid superfluous branches, busy outlines, facets, and internal lines. Pointed tips may be formed by smoothly converging sides. Seed all morphological choices deterministically.
 
 ## Acceptance criteria
-Every specimen reads as an elongated formation of dripping and refreezing ice. Contours remain predominantly smooth; tips may be rounded or pointed. Protrusions are integrated into the body and distributed across more than one region rather than all sprouting from one end. Specimens do not default to snowflakes, angular crystal clusters or dense tree-like branching.
+Each archetype is recognizably distinct and closely matches its corresponding hand-drawn reference. All forms read as dripping/refrozen material, not trees, snowflakes or generic multi-spiked blobs. No internal linework. Numerical bounds and archetype probabilities remain provisional.
 
 Status: design specification only; renderer not yet changed.
