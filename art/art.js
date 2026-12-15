@@ -878,6 +878,33 @@
       node(n(-1,1),n(-1,1),radius*n(0.48,0.63),base);
       return count;
     },
+    Fable({ n, integer, turn, base, accent, group, path, anchor }) {
+      // Draw the double strokes explicitly so the gaps survive without a font.
+      const letter='ABDR'[integer(0,3)], gap=n(7,11), width=n(23,34);
+      const waist=n(-8,3), flourish=n(0,1)<0.66;
+      oriented(turn*54,group,anchor,pin => {
+        const stroke=d=>path(d,'none',base,4);
+        if (letter==='A') {
+          stroke(`M${-width} 38 L-2 -41 L${width} 38 M${-width+gap} 38 L3 -28 M-14 10 H16 M-16 17 H18`);
+          if (flourish) path(`M-10 -31 q-19 -16 -4 -18 q8 1 4 6 M${width-10} 43 q18 0 14 8q-4 6 -8 0`,'none',accent);
+          pin(-2,-41); pin(-width,38); pin(width,38);
+        } else {
+          stroke(`M-24 -38 Q-27 -1 -23 38 M${-24+gap} -37 Q-17 0 ${-23+gap} 38`);
+          if (letter==='D') {
+            stroke(`M-24 -38 C${width+26} -54 ${width+24} 49 -23 38`);
+            if (flourish) for (let i=0;i<5;i++) path(`M-26 ${i*14-35}q-14 8 0 14`,'none',accent);
+          } else {
+            stroke(`M-24 -38 C${width+9} -51 ${width+8} ${waist-3} -15 ${waist}`);
+            stroke(letter==='B' ? `M-15 ${waist} C${width+36} -9 ${width+15} 46 -23 38`
+              : `M-12 ${waist} Q3 5 ${width} 38 M0 ${waist} L${width+9} 35`);
+            if (flourish) path('M-25 -42 c-18 -13 -1 -17 1 -10 M-24 41 q-20 6 -9 12 q6 1 5 -4','none',accent);
+          }
+          pin(-24,-38); pin(-23,38);
+          if (letter==='R') pin(width,38);
+        }
+      });
+      return letter;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -915,7 +942,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = 1.7 * iconSize * (0.96 + pose() * 0.08);
-      const transform = `translate(400 400) scale(${size}) ${mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -944,7 +971,6 @@
         const rotation = [
           'rain',
           'tower',
-          'book',
           'harp',
           'ship',
           'hyrax',
@@ -1016,36 +1042,6 @@
               path(`M${x} ${y}Q${x+n(-12,6)} -5 ${x+drift} ${end}`,'none','currentColor',n(1.5,2.8));
               const dots=Math.floor(n(1,3));
               for(let j=0;j<dots;j++) circle(x+drift-j*2,end+8+j*9,n(2,4),'currentColor');
-            }
-            break;
-          }
-          case 'book': {
-            const height = n(54,72), opening = n(0.76,1);
-            const left = n(44,54)*opening, right = n(44,54)*opening;
-            const top = n(-27,-18), bottom = top+height;
-            const rise = n(8,17), leftBow = n(9,20), rightBow = n(9,20);
-            const layers = Math.floor(n(1,4));
-            for(let k=layers-1;k>=0;k--) {
-              const offset=k*3;
-              path(`M0 ${top+offset}Q${-left/2} ${top-leftBow+offset} ${-left} ${top-rise+offset}V${bottom-rise+offset}Q${-left/2} ${bottom-leftBow+offset} 0 ${bottom+offset}Q${right/2} ${bottom-rightBow+offset} ${right} ${bottom-rise+offset}V${top-rise+offset}Q${right/2} ${top-rightBow+offset} 0 ${top+offset}Z`,'none','currentColor',k?1:3);
-            }
-            line(0,top,0,bottom);
-            for(const side of [-1,1]) {
-              const width=side<0?left:right, rows=Math.floor(n(2,5));
-              const spacing=(height-24)/rows;
-              for(let k=0;k<rows;k++) {
-                const indent=n(7,13), length=n(0.48,0.78)*(width-indent-4);
-                const x=side<0?-width+indent:indent;
-                const y=top+10+k*spacing-rise*(side<0?0.7:0.25);
-                path(`M${x} ${y}q${length/2} ${n(-3,1)} ${length} ${side<0?n(2,6):n(-6,-2)}`);
-              }
-            }
-            const stars=Math.floor(n(1,4));
-            for(let k=0;k<stars;k++) {
-              const x=stars===1?n(12,30): -30+k*60/(stars-1)+n(-4,4);
-              bits.push(`<g transform="translate(${x} ${top-rise-n(8,16)}) rotate(${n(-35,35)}) scale(${n(0.13,0.26)})">`);
-              star();
-              bits.push('</g>');
             }
             break;
           }
