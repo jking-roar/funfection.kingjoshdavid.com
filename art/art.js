@@ -524,6 +524,33 @@
       for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
       return ['extended','wave','coil'][shape]+'-'+pattern;
     },
+    Axon({ n, integer, turn, light, ink, accent, path, anchor }) {
+      const form=integer(0,2), pair=form===2, gap=n(6,9);
+      const rotate=(x,y) => rotatePoint(turn*180,x,y);
+      for (const sign of pair ? [-1,1] : [1]) {
+        const center=pair ? -31 : 0, radius=pair ? 9 : 15;
+        const count=pair ? integer(1,4) : integer(3,6);
+        const p=(x,y) => rotate(sign*(x+center),y);
+        const at=(a,r) => p(...polar(a,r)).map(fmt).join(' ');
+        let d='';
+        for (let i=0;i<count;i++) {
+          const a=i*360/count, w= Math.min(32,125/count);
+          const length=pair ? (i===0 ? 31-gap : n(16,23)) : n(38,52)*(form===0 && i>1 ? 0.58 : 1);
+          const bend=pair && !i ? 0 : n(-17,17);
+          const tip=p(...polar(a+bend,length));
+          if (!i) d='M'+at(a-w,radius);
+          d+='C'+at(a-w*0.3,radius)+' '+at(a-w*0.28-bend*0.5,length*0.8)+' '+tip;
+          d+='C'+at(a+w*0.28-bend*0.5,length*0.8)+' '+at(a+w*0.3,radius)+' '+at(a+w,radius);
+          d+=`A${radius} ${radius} 0 ${count===1?1:0} ${sign>0?1:0} ${at((i+1)*360/count-w,radius)}`;
+          if (!pair || i) anchor(...tip);
+        }
+        path(d+'Z',light);
+        path('M'+p(-2,-5)+'q'+rotate(-7,4)+' '+rotate(0,9),'none',ink,1);
+        if (pair) anchor(...p(-radius,0));
+      }
+      if (pair) path('M'+rotate(-gap,0)+'L'+[rotate(1,-4),rotate(-1,4),rotate(gap,0)].join('L'),'none',accent,4);
+      return form;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -982,16 +1009,6 @@
               'currentColor',
               2,
             );
-            break;
-          }
-          case 'neuron': {
-            const arms = Math.floor(n(5,10));
-            circle(0, 0, 15, 'currentColor', 'none', 1, 0.5);
-            for (let k = 0; k < arms; k++) {
-              bits.push(`<g transform="rotate(${(k * 360) / arms})">`);
-              path(`M0 0L8 -30 -5 -55M8 -30L${n(18,35)} -42M-5 -55L-18 -${n(58,70)}M-5 -55L3 -${n(62,75)}`);
-              bits.push('</g>');
-            }
             break;
           }
           case 'road': {
