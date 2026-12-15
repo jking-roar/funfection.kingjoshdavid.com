@@ -388,8 +388,22 @@
             if (!back) {
               const [x, y] = polar(tip, length);
               anchor(x, y * aspect);
-              if (i === 0 || n(0, 1) < 0.36)
-                marks.push(`M${at(tip - shoulder, 22)} Q${at(tip - shoulder, 36)} ${at(tip, length - 7)}`);
+              if (i === 0 || n(0, 1) < 0.36) {
+                // Trace an inset section of the same cubic, along its inward normal.
+                const reach = length * 1.29 / Math.cos(shoulder * Math.PI / 180);
+                const controls = [polar(angle-step/2,14), polar(tip-shoulder,reach),
+                  polar(tip+shoulder,reach), polar(angle+step/2,14)];
+                const inset = [];
+                for (let j=0; j<=16; j++) {
+                  const t=0.12+j*0.024, u=1-t;
+                  const [a,b,c,d]=controls;
+                  const derivative=a.map((v,k)=>u*u*(b[k]-v)+2*u*t*(c[k]-b[k])+t*t*(d[k]-c[k]));
+                  const [dx,dy]=derivative, norm=Math.hypot(dx,dy);
+                  inset.push(a.map((v,k)=>fmt(u**3*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k]+
+                    5*(k ? dx : -dy)/norm)));
+                }
+                marks.push('M'+inset.join('L'));
+              }
             }
           }
           path(outline + 'Z', back ? rear : light);
