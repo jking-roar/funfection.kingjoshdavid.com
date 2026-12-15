@@ -219,10 +219,25 @@ test('Fable S alternates between a doubled waist and two inset side bars', () =>
     }
     for (const [bar,sign] of [[upper,-1],[lower,1]]) {
       const [x,y,u,v] = bar.split(/[L,]/).map(Number);
-      assert.equal(x,u);
-      assert.ok(sign*x>0 && sign*(y-v)>0);
+      assert.ok(Math.abs(x-u) <= Math.abs(y-v)*8/76 + 1e-8);
+      assert.ok(sign*x>0 && sign*u>0 && sign*(y-v)>0);
     }
     forms.add('sides');
   }
   assert.equal(forms.size,2);
+});
+
+test('Fable double strokes can converge, diverge or stay parallel without detaching the crossbar', () => {
+  const angles = new Set();
+  for (let i=0; i<1500; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    if (variant !== 'H') continue;
+    const strokes = svg.match(/<path d="([^"]+)"/)[1].split('M').slice(1);
+    const [top, y0, bottom, y1] = strokes[1].split(/[,L]/).map(Number);
+    const [x, y] = strokes[3].split(/[,L]/).map(Number);
+    assert.ok(Math.min(top, bottom) - (-25) >= 5);
+    assert.ok(Math.abs(x - (top + (bottom-top)*(y-y0)/(y1-y0))) < 1e-8);
+    angles.add(Math.sign(bottom-top));
+  }
+  assert.deepEqual(angles, new Set([-1, 0, 1]));
 });

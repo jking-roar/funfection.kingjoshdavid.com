@@ -1038,11 +1038,21 @@
         if (ends.includes('b')) terminal(points.at(-1),points.at(-2));
       }
       const vertical=(x,ends='ab')=>line([[x,-38],[x,38]],ends);
-      const stem=(x=-25)=>{
-        vertical(x);
-        vertical(x+gap,'');
-        return x+gap;
+      // Vary the separation at the two ends independently of glyph choice,
+      // ornamentation and pose. Preserve a readable gap even at the narrow end.
+      const tilt=random('Fable:double-stroke:'+seed);
+      const spacing=()=>{
+        const delta=tilt()<0.2 ? 0 : (tilt()<0.5?-1:1)*(0.45+0.55*tilt())*Math.min(4,gap-5);
+        return [gap-delta,gap+delta];
       };
+      const [startGap,endGap]=spacing();
+      const gapAt=y=>startGap+(endGap-startGap)*(y+38)/76;
+      const stem=()=>{
+        vertical(-25);
+        line([[-25+startGap,-38],[-25+endGap,38]]);
+      };
+      // Bowls, arms and crossbars meet the sloping inset at their own height.
+      const stemX=y=>-25+gapAt(y);
       const bar=(x,y,end,ends='b')=>line([[x,y],[end,y]],ends);
       // Sample an existing bowl to terminate the inset on its boundary.
       const cubic=(a,b,c,d,t)=>{
@@ -1055,8 +1065,8 @@
           const sign=letter==='A'?1:-1, foot=38*sign;
           const a=[-32,foot], b=[peak,-foot], c=[32,foot];
           line([a,b,c],'ab');
-          const t=gap/64;
-          line([[-32+gap,foot],[peak+(32-peak)*t,-foot+2*foot*t]]);
+          const t=endGap/64;
+          line([[-32+startGap,foot],[peak+(32-peak)*t,-foot+2*foot*t]]);
           if (letter==='A') {
             const y=waist+10, f=(y+38)/76;
             bar(peak+(-32-peak)*f,y,peak+(32-peak)*f,'');
@@ -1064,12 +1074,13 @@
           break;
         }
         case 'B': case 'P': case 'R': {
-          const x=stem(), y=waist+(letter==='P'?7:0);
+          stem();
+          const y=waist+(letter==='P'?7:0);
           const upper=n(29,46), lower=n(35,55);
-          glyph+=`M-25 -38H${x}C${upper} -40 ${upper} ${y-2} ${x} ${y}`;
+          glyph+=`M-25 -38H${stemX(-38)}C${upper} -40 ${upper} ${y-2} ${stemX(y)} ${y}`;
           if (letter==='B')
-            glyph+=`C${lower} ${y-1} ${lower} 41 ${x} 38H-25`;
-          if (letter==='R') line([[x,y],[span,38]],'b');
+            glyph+=`C${lower} ${y-1} ${lower} 41 ${stemX(38)} 38H-25`;
+          if (letter==='R') line([[stemX(y),y],[span,38]],'b');
           break;
         }
         case 'C': case 'G': {
@@ -1088,41 +1099,41 @@
           else {
             const y=waist*0.6+4;
             line([b,[span,y],[0,y]],'b');
-            const target=span-gap;
+            const target=span-gapAt(b[1]);
             let t=1;
             while (t>0.65 && cubic(a,ctrl,bottom,b,t)[0]>target) t-=0.001;
-            line([[target,y],cubic(a,ctrl,bottom,b,t)]);
+            line([[span-gapAt(y),y],cubic(a,ctrl,bottom,b,t)]);
           }
           landmarks.push(b);
           break;
         }
         case 'D': {
-          const x=stem();
-          glyph+=`M-25 -38H${x}C${n(32,49)} -40 ${n(32,49)} 40 ${x} 38H-25`;
+          stem();
+          glyph+=`M-25 -38H${stemX(-38)}C${n(32,49)} -40 ${n(32,49)} 40 ${stemX(38)} 38H-25`;
           landmarks.push([26,waist]);
           break;
         }
         case 'E': case 'F': case 'L': {
-          const x=stem();
+          stem();
           if (letter!=='L') {
             bar(-25,-38,span);
-            bar(x,waist,n(10,21));
+            bar(stemX(waist),waist,n(10,21));
           }
           if (letter!=='F') bar(-25,38,n(22,33));
           break;
         }
         case 'H': {
-          const x=stem();
+          stem();
           vertical(span);
-          bar(x,waist,span,'');
+          bar(stemX(waist),waist,span,'');
           break;
         }
         case 'I': case 'T': {
           const w=letter==='I'?n(14,24):n(26,36);
           bar(-w,-38,w,'ab');
-          for (const x of [-gap/2,gap/2]) vertical(x,'');
+          for (const side of [-0.5,0.5]) line([[side*startGap,-38],[side*endGap,38]]);
           if (letter==='I') bar(-w,38,w,'ab');
-          else landmarks.push([gap/2,38]);
+          else landmarks.push([endGap/2,38]);
           break;
         }
         case 'J': {
@@ -1130,13 +1141,13 @@
           bar(n(-19,-6),-38,x+n(7,14),'ab');
           const join=cubic([x,y],[x,48],[hook,47],[hook,y+4],0.5);
           glyph+=`M${x} -38V${y}C${x} 48 ${hook} 47 ${hook} ${y+4}`+
-            `M${x-gap} -38V${y}Q${x-gap} ${join[1]-3} ${join}`;
+            `M${x-startGap} -38L${x-gapAt(y)} ${y}Q${x-gapAt(join[1]-3)} ${join[1]-3} ${join}`;
           landmarks.push([hook,y+4]);
           break;
         }
         case 'K': {
-          const x=stem();
-          line([[span,-38],[x,waist],[n(20,32),38]],'ab');
+          stem();
+          line([[span,-38],[stemX(waist),waist],[n(20,32),38]],'ab');
           break;
         }
         case 'M': case 'N': {
@@ -1146,12 +1157,12 @@
             const y=n(4,27);
             line([[-w,-38],[peak,y],[w,-38]]);
             for (const side of [-1,1]) {
-              const x=side*(w-gap);
-              line([[x,38],[x,-38+(y+38)*gap/(w-side*peak)]]);
+              const [top,bottom]=spacing();
+              line([[side*(w-bottom),38],[side*(w-top),-38+(y+38)*top/(w-side*peak)]]);
             }
           } else {
             line([[-w,-38],[w,38]]);
-            line([[-w,-38+76*gap/(2*w)],[w-gap,38]]);
+            line([[-w,-38+76*startGap/(2*w)],[w-endGap,38]]);
           }
           break;
         }
@@ -1186,18 +1197,22 @@
           glyph+=`M${a}C${p} ${left} ${center}C${right} ${q} ${b}`;
           // Keep the choice independent of letter proportions and flourishes.
           if (random('Fable:S:side-bars:'+seed)()<0.5) {
-            // Intersect a vertical bar with each bowl. Parameterize both
+            // Intersect a straight bar with each bowl. Parameterize both
             // from the free tip toward the waist, reversing the lower cubic.
             const doubleSide=(start,control,shoulder,sign)=>{
               const at=t=>cubic(start,control,shoulder,center,t);
-              const x=at(0.6)[0]-sign*gap;
+              const [top,bottom]=spacing();
+              const [edgeX,edgeY]=at(0.6);
+              const barX=y=>edgeX-sign*(gap+(bottom-top)*(y-edgeY)/76);
               const intersection=(outside,inside)=>{
                 for (let i=0;i<18;i++) {
                   const t=(outside+inside)/2;
-                  if (sign*(at(t)[0]-x)>0) inside=t;
+                  const [x,y]=at(t);
+                  if (sign*(x-barX(y))>0) inside=t;
                   else outside=t;
                 }
-                return [x,at(inside)[1]];
+                const y=at(inside)[1];
+                return [barX(y),y];
               };
               line([intersection(0,0.6),intersection(1,0.6)]);
             };
@@ -1221,7 +1236,7 @@
         case 'U': {
           const y=n(2,17), bottom=(152-y)/3;
           glyph+=`M-26 -38V${y}C-26 ${bottom} 26 ${bottom} 26 ${y}V-38`+
-            `M${-26+gap} -38V${y}Q${-26+gap} 33 0 ${(y+3*bottom)/4}`;
+            `M${-26+startGap} -38L${-26+gapAt(y)} ${y}Q${-26+gapAt(33)} 33 0 ${(y+3*bottom)/4}`;
           for (const x of [-26,26]) terminal([x,-38],[x,y]);
           landmarks.push([0,38]);
           break;
@@ -1230,25 +1245,26 @@
           const y=n(-26,-7);
           line([[-38,-38],[-19,38],[peak,y],[19,38],[38,-38]],'ab');
           for (const side of [-1,1]) {
-            const t=gap/(19-side*peak+19*(38-y)/76);
-            line([[side*(38-gap),-38],[side*19+(peak-side*19)*t,38+(y-38)*t]]);
+            const [top,bottom]=spacing();
+            const t=bottom/(19-side*peak+19*(38-y)/76);
+            line([[side*(38-top),-38],[side*19+(peak-side*19)*t,38+(y-38)*t]]);
           }
           landmarks.push([-19,38],[19,38]);
           break;
         }
         case 'X':
           line([[-span,-38],[span,38]],'ab');
-          line([[-span+gap,-38],[span+gap,38]]);
+          line([[-span+startGap,-38],[span+endGap,38]]);
           line([[-span,38],[span,-38]],'ab');
           break;
         case 'Y':
           line([[-32,-38],[-gap/2,waist],[-gap/2,38]],'ab');
-          line([[-32+gap,-38],[gap/2,waist],[gap/2,38]]);
+          line([[-32+startGap,-38],[gap/2,waist],[endGap-gap/2,38]]);
           line([[gap/2,waist],[span,-38]],'b');
           break;
         case 'Z':
           line([[-span,-38],[span,-38],[-span,38],[span,38]],'ab');
-          line([[span-gap,-38],[-span-gap,38]]);
+          line([[span-startGap,-38],[-span-endGap,38]]);
           break;
       }
       oriented(turn*31,group,anchor,pin=>{
