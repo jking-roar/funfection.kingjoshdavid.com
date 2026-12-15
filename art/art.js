@@ -356,6 +356,11 @@
     return [x*c-y*s, x*s+y*c];
   }
 
+  function oriented(angle, group, anchor, draw) {
+    const pin = (x,y) => anchor(...rotatePoint(angle,x,y));
+    group(`rotate(${angle})`, () => draw(pin));
+  }
+
   const illustrated = {
     Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
       const count = integer(3, 6), step = 360 / count;
@@ -597,6 +602,42 @@
       }));
       return weave ? 'woven' : 'lines';
     },
+    Glitch({ n, integer, turn, base, accent, light, group, path, circle, rect, anchor }) {
+      const mode=integer(0,2);
+      oriented(turn*180,group,anchor,pin => {
+        if (!mode) {
+          const rows=integer(9,14), aspect=n(0.64,1.1);
+          for (let i=0;i<rows;i++) {
+            const y=35*(2*i/(rows-1)-1), half=aspect*Math.sqrt(37**2-y*y);
+            const x=n(-18,18), gap=n(-half*0.6,half*0.6);
+            rect(x-half,y,half+gap,n(2,4),base);
+            rect(x+gap+4,y+n(-4,4),half-gap,n(2,4),accent);
+            pin(x-half,y);
+            pin(x+half+4,y);
+          }
+        } else if (mode===1) {
+          const radius=n(9,14), count=integer(2,4);
+          for (let i=0;i<count;i++) {
+            const a=i ? i*360/count+n(-32,32) : 0;
+            const r=i ? n(24,43) : n(50,60), w=n(1.5,4);
+            group(`rotate(${a})`,()=>path(`M0 ${-w}H${r}V${w}H0Z`,accent));
+            pin(...polar(a,r));
+          }
+          circle(0,0,radius,light);
+        } else {
+          const size=n(8,12);
+          for (let x=-2;x<=2;x++) for (let y=-2;y<=2;y++)
+            if (Math.abs(x)+Math.abs(y)<=1 || n(0,1)<0.45)
+              rect((x-0.5)*size,(y-0.5)*size,size,size,n(0,1)<0.5?base:accent);
+          for (const a of [0,90,270]) {
+            const end=integer(3,5)*size, row=integer(-1,1)*size;
+            group(`rotate(${a})`,()=>rect(0,row-size/2,end,size,base));
+            pin(...rotatePoint(a,end,row));
+          }
+        }
+      });
+      return mode;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -720,11 +761,6 @@
           case 'face':
             circle(0, 0, 40, 'currentColor', 'none', 1, 0.18);
             path(`M-25 -10q10 ${n(-19,-7)} 20 0M8 -10q10 ${n(-19,-7)} 20 0M-22 8Q0 ${n(30,55)} 25 8Z`, 'currentColor');
-            break;
-          case 'glitch':
-            for (let k = 0; k < 6; k++)
-              rect(n(-45, 20), k * 12 - 35, n(15, 70), n(3, 9), 'currentColor', n(0.3, 0.9));
-            line(-45, -40, 25, -40);
             break;
           case 'pulse':
             for (let k = 0; k < 3; k++)
