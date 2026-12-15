@@ -720,6 +720,36 @@
       });
       return pointed ? 'angular' : 'lobed';
     },
+    Uvula({ n, integer, turn, base, group, path, anchor }) {
+      const teeth=integer(0,3), aspect=n(0.7,1.06), radius=n(29,35);
+      oriented(turn*180,group,anchor,pin => {
+        const at=(a,r) => {
+          const [x,y]=polar(a,r);
+          return [x,y*aspect];
+        };
+        const shell=Array.from({length:12},(_,i)=>at(i*30,n(43,55)));
+        shell.forEach(([x,y],i)=>{ if (!(i%2)) pin(x*0.96,y*0.96); });
+        // Opposite winding cuts out the cavity, including the spaces between teeth.
+        const count=integer(4,8), arc=n(100,174), bend=n(-6,6);
+        const width=n(6,11), tip=n(-1,7)*aspect;
+        let hole='M'+at(250,radius);
+        const start=90+arc/2;
+        const curve = a => `A${radius} ${radius*aspect} 0 0 0 ${at(a,radius)}`;
+        hole+=curve(start);
+        if (!teeth) hole+=curve(start-arc);
+        else for (let i=0;i<count;i++) {
+          const a=start-i*arc/count, b=a-arc/count, r=radius-n(6,10);
+          if (teeth===1) hole+='Q'+at((a+b)/2,r-6)+' '+at(b,radius);
+          if (teeth===2) hole+='L'+at((a+b)/2,r)+'L'+at(b,radius);
+          if (teeth===3) hole+='L'+at(a-2,r)+'L'+at(b+2,r)+'L'+at(b,radius);
+        }
+        hole+=curve(-70);
+        hole+=`C5 -12 ${bend+width*2} ${tip+7} ${bend} ${tip}
+          C${bend-width*2} ${tip+7} -5 -12 ${at(250,radius)}Z`;
+        path(contour(shell)+hole,base);
+      });
+      return teeth;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -771,7 +801,7 @@
       };
       bits.push(`<g data-family-body="0" transform="${transform}" color="${ink}">`);
       const variant = illustrated[name]({
-        seed, n, integer, turn, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
+        seed, n, integer, turn, palette, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
       });
       bits.push('</g></g>');
       return { svg: bits.join(''), name, kind, attachments, variant, size };
@@ -821,7 +851,6 @@
           'hyrax',
           'ibex',
           'face',
-          'uvula',
           'notes',
           'horizon',
           'valley',
@@ -1240,16 +1269,6 @@
             }
             path(d + 'Z', 'currentColor', 'none');
             circle(n(-5, 5), n(-5, 5), n(12, 21), palette[(i + 1) % palette.length], 'none');
-            break;
-          }
-          case 'uvula': {
-            const width = n(38, 52), height = n(43, 60);
-            const shoulder = n(5, 20), curvature = n(6, 19);
-            const neck = n(5, 10), bulb = n(9, 17);
-            const drop = n(-8, 13), roundness = n(15, 29);
-            const lean = n(-9, 9);
-            path(`M-${width} 30Q-${width + curvature} -${height + shoulder} 0 -${height}Q${width + curvature} -${height + shoulder} ${width} 30`, 'none', 'currentColor', 5);
-            path(`M-${neck} -${height - 4}C-${neck} -20 ${lean-bulb} ${drop-12} ${lean-bulb} ${drop}Q${lean} ${drop+roundness} ${lean+bulb} ${drop}C${lean+bulb} ${drop-12} ${neck} -20 ${neck} -${height-4}Z`, 'currentColor', 'none', 1, 0.6);
             break;
           }
           case 'cube':
