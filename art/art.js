@@ -750,6 +750,41 @@
       });
       return teeth;
     },
+    Fjord({ n, integer, turn, base, third, palette, group, path, anchor }) {
+      const form=integer(0,2);
+      oriented(turn*32,group,anchor,pin => {
+        if (form===0) {
+          const steps=integer(4,7), bend=n(1,15);
+          let d=`M-32 -40 C${bend} -35 -27 40 3 46 Q20 49 30 34`;
+          for (let i=0;i<steps;i++) {
+            const y=34-78*i/steps, x=27-i*32/steps;
+            d+=`L${x-n(7,13)} ${y-3} L${x-32/steps} ${y-78/steps}`;
+            pin(x,y);
+          }
+          path(d+'Q-35 -54 -32 -40Z',base);
+          pin(-32,-40);
+          pin(3,46);
+          return;
+        }
+        const brightness = c => c.slice(1).match(/../g).reduce((sum,x,i)=>sum+parseInt(x,16)*[0.21,0.72,0.07][i],0);
+        const water=mixHex([...palette].sort((a,b)=>brightness(b)-brightness(a))[0],'#ffffff',0.42);
+        const left=[n(-45,-30),n(-50,-35)], right=[n(32,45),n(-54,-40)];
+        const w=form===1?n(6,10):n(12,17);
+        const bank = side => {
+          const x=side*w;
+          return form===1 ? `M${x-9} -14 l16 9 -9 9 12 6 -8 8 7 6 -14 10`
+            : `M${x-6} -15 C${x+31} -8 ${x+20} 24 ${x-12} 31`;
+        };
+        // Both banks cover the edges of the same water surface.
+        const rim = x => form===1 ? [[x-9,-14],[x+7,-5],[x-2,4],[x+10,10],[x+2,18],[x+9,24],[x-5,34]] : [[x-6,-15],[x-12,31]];
+        if (form===1) path('M'+[...rim(-w),...rim(w).reverse()].join('L')+'Z',water,'none');
+        else path(bank(-1)+`L${w-12} 31 C${w+20} 24 ${w+31} -8 ${w-6} -15Z`,water,'none');
+        path(bank(-1)+`L-48 43 Q-48 12 ${left}Z`,base);
+        path(bank(1)+`L48 45 Q49 0 ${right}Z`,third);
+        pin(...left); pin(...right); pin(-48,43); pin(48,45);
+      });
+      return form;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -854,7 +889,6 @@
           'notes',
           'horizon',
           'valley',
-          'fjord',
         ].includes(kind)
           ? n(-12, 12)
           : n(-180, 180);
@@ -1158,14 +1192,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'fjord': {
-            const width=n(46,62), gap=n(12,24);
-            for(const side of [-1,1]){
-              path(`M${side*width} -55L${side*n(16,32)} ${n(-38,-22)} ${side*n(25,43)} ${n(-10,5)} ${side*gap*.35} ${n(17,32)} ${side*gap} 55`,'none','currentColor',n(5,9),n(0.45,0.95));
-            }
-            path(`M0 -55Q${n(-20,-7)} 0 0 15T0 55`,'none','currentColor',n(1,3),n(0.3,0.8));
             break;
           }
           case 'hyrax': {
