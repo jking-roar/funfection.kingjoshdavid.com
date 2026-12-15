@@ -551,6 +551,26 @@
       if (pair) path('M'+rotate(-gap,0)+'L'+[rotate(1,-4),rotate(-1,4),rotate(gap,0)].join('L'),'none',accent,4);
       return form;
     },
+    Nimbus({ n, integer, turn, base, light, accent, third, ink, path, anchor }) {
+      const layers=integer(2,4), multi=n(0,1)<0.5, offset=n(-13,13);
+      const colors = multi ? [base,third,accent,light] : [ink,base,mixHex(base,light,0.55),light];
+      if (n(0,1)<0.5) colors.reverse();
+      for (let j=0;j<layers;j++) {
+        const count=integer(7,12), t=j/(layers-1);
+        const at=(a,r) => {
+          const [x,y]=polar(a,r*(1-0.45*t));
+          return rotatePoint(turn*180,x+offset*t,y*0.69+12*t);
+        };
+        let d='M'+at(0,39);
+        for (let i=0;i<count;i++) {
+          const step=360/count, a=i*step, height=n(49,67);
+          d+='Q'+at(a+step*n(0.35,0.65),height)+' '+at(a+step,i===count-1?39:n(32,43));
+          if (!j) anchor(...at(a+step/2,(height+36)/2));
+        }
+        path(d+'Z',colors[j],ink,2,0.97);
+      }
+      return layers+'-'+multi;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -865,19 +885,6 @@
               const y=(k-(count-1)/2)*spacing;
               path(`M-${width} ${y}Q${n(-5,5)} ${y-bend+n(-3,3)} ${width} ${y}`,'none','currentColor',1,0.75-k*0.11);
             }
-            break;
-          }
-          case 'cloud': {
-            const bumps=Math.floor(n(4,8)), rx=n(46,60), ry=n(28,43);
-            const points=Array.from({length:bumps},(_,k)=>{const a=Math.PI+k*Math.PI/(bumps-1);return [rx*Math.cos(a),ry*Math.sin(a)+8];});
-            let d='M'+points[0].join(' ');
-            for(let k=1;k<points.length;k++){
-              const a=points[k-1], b=points[k], mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2, len=Math.hypot(mx,my-8)||1, puff=n(10,22);
-              d+=`Q${mx+mx/len*puff} ${my+(my-8)/len*puff} ${b.join(' ')}`;
-            }
-            d+=`Q${rx*.8} ${n(25,39)} 0 ${n(24,35)}Q${-rx*.8} 36 ${points[0].join(' ')}Z`;
-            path(d,'currentColor','none',1,n(0.28,0.48));
-            path(`M-${rx*.7} 39H${rx*.7}`,'none','currentColor',2,0.6);
             break;
           }
           case 'eye': {
