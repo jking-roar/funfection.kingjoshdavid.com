@@ -638,6 +638,37 @@
       });
       return mode;
     },
+    Eddy({ n, integer, turn, base, accent, group, path, anchor }) {
+      const mode=integer(0,2), turns=n(1.15,2.35);
+      const radius=mode===2 ? 16 : n(23,32), aspect=n(0.72,1.12);
+      oriented(turn*180,group,anchor,pin => {
+        const x=mode===2 ? -29 : -10;
+        let d='';
+        for (let i=0;i<=96;i++) {
+          const [u,v]=polar(-90+turns*360*(i/96-1),2+(radius-2)*i/96);
+          d+=(i?'L':'M')+[fmt(x+u),fmt(v*aspect)];
+        }
+        const end=n(41,54), y=-radius*aspect;
+        d+=mode===2 ? `C-2 ${y} 19 -46 ${end} -5` : `C${x+24} ${y-1} ${end-18} 7 ${end} -5`;
+        path(d,'none',base,4);
+        pin(end,-5);
+        pin(x-radius,0);
+        pin(x,radius*aspect);
+        if (mode===1) {
+          for (const side of [-1,1]) {
+            const r=radius+8;
+            path(`M${x+side*r} 34 Q${x+side*(r+13)} 1 ${x+side*r} -19 T${x+side*8} -48`,'none',accent);
+          }
+        } else if (mode===2) {
+          const count=integer(2,4);
+          for (let i=0;i<count;i++) {
+            const l=-8+6*i,r=end-3*i,h=36-i*8;
+            path(`M${l} 2 Q${l+10} ${-h} ${r} -4 Q${r-14} ${h+7} ${l} 7`,'none',i%2?accent:base);
+          }
+        }
+      });
+      return mode;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -1071,10 +1102,6 @@
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
             break;
           }
-          case 'eddy':
-            spiral(50, n(1.8,3.4), n(2,4));
-            path('M35 -30l20 5 -10 -18');
-            break;
           case 'fjord': {
             const width=n(46,62), gap=n(12,24);
             for(const side of [-1,1]){
