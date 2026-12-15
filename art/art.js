@@ -857,6 +857,27 @@
       });
       return (arch?'arch':'sweep')+(elongated?'-long':'-round');
     },
+    Nexus({ n, integer, turn, base, light, accent, path, anchor }) {
+      const count=integer(2,4), radius=n(15,21);
+      const node=(x,y,r,fill) => {
+        const vertices=Array.from({length:9},(_,i)=>{
+          const [u,v]=polar(i*40,r*n(0.88,1.17));
+          return [x+u,y+v];
+        });
+        path(contour(vertices),fill);
+      };
+      const spread=count===2?n(71,174):360/count;
+      for (let i=0;i<count;i++) {
+        const angle=turn*180+i*spread+n(-13,13), length=n(34,48), size=n(5,10);
+        const [x,y]=polar(angle,length);
+        path(`M0 0Q${pointAt(angle+n(-14,14),length*0.67)} ${x} ${y}`,'none',base);
+        node(x,y,size,accent);
+        anchor(...polar(angle,length+size));
+      }
+      node(0,0,radius,light);
+      node(n(-1,1),n(-1,1),radius*n(0.48,0.63),base);
+      return count;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -913,35 +934,6 @@
       bits.push('</g></g>');
       return { svg: bits.join(''), name, kind, attachments, variant, size };
     }
-    // Global structures have their own composition instead of repeating a small symbol.
-    const globalStructure = kind === 'network';
-    const structureTransform = globalStructure
-      ? `translate(400 400) scale(${iconSize / 2}) ${mirrorTransform(seed, 'family', name, 0)} translate(-400 -400)`
-      : '';
-    if (globalStructure)
-      bits.push(
-        `<g data-icon-scale="${iconSize}" transform="translate(400 400) scale(${iconSize / 2}) ${mirrorTransform(seed, 'family', name, 0)} translate(-400 -400)">`,
-      );
-    if (kind === 'network') {
-      const nodes = Array.from({ length: count }, () => [n(140, 660), n(140, 660)]);
-      bits.push(`<g color="${palette[0]}">`);
-      nodes.forEach(([x, y], i) => {
-        nodes
-          .map(([a, b], j) => ({ j, d: Math.hypot(x - a, y - b) }))
-          .filter((v) => v.j !== i)
-          .sort((a, b) => a.d - b.d)
-          .slice(0, 3)
-          .forEach(({ j }) => line(x, y, ...nodes[j], 1));
-        const radius = i % 5 === 0 ? 15 : 6;
-        circle(x, y, radius, 'currentColor');
-        record(`${structureTransform} translate(${fmt(x)} ${fmt(y)})`, palette[0], [
-          0,
-          0,
-          (Math.atan2(y - 400, x - 400) * 180) / Math.PI,
-        ]);
-      });
-      bits.push('</g>');
-    } else {
       for (let i = 0; i < 1; i++) {
         const angle = n(0, Math.PI * 2),
           radius = Math.sqrt(n(0, 1)) * 12,
@@ -1415,37 +1407,6 @@
         }
         bits.push('</g>');
       }
-    }
-    if (globalStructure) {
-      bits.push('</g>');
-      // Keep three well-separated peripheral nodes, rather than internal
-      // intersections. The stored frames still match the SVG node exactly.
-      const center = kind === 'network' ? 400 : 0;
-      const eligible =
-        kind === 'lattice'
-          ? attachments.filter((a) => {
-              const scale = Number(a.bodyTransform.match(/scale\(([\d.]+)\)$/)[1]);
-              return Math.hypot(a.point[0], a.point[1]) * scale <= 205;
-            })
-          : attachments;
-      const candidates = [...(eligible.length >= 3 ? eligible : attachments)].sort(
-        (a, b) =>
-          Math.hypot(b.point[0] - center, b.point[1] - center) -
-          Math.hypot(a.point[0] - center, a.point[1] - center),
-      );
-      const selected = [candidates.shift()];
-      while (selected.length < 3 && candidates.length) {
-        candidates.sort((a, b) => {
-          const distance = (p) =>
-            Math.min(
-              ...selected.map((q) => Math.hypot(p.point[0] - q.point[0], p.point[1] - q.point[1])),
-            );
-          return distance(b) - distance(a);
-        });
-        selected.push(candidates.shift());
-      }
-      attachments.splice(0, attachments.length, ...selected.map((a, id) => ({ ...a, id })));
-    }
     bits.push('</g>');
     return { svg: bits.join(''), name, kind, attachments };
   }
@@ -2355,9 +2316,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       .map((instance, index) => {
         const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
         const application = familyLayer(family, instanceSeed, palette);
-        // Meshes fill a wider native frame than an individual silhouette.
-        const scale =
-          instance.scale * (application.kind === 'network' ? 0.65 : 1);
+        const scale = instance.scale;
         if (family === 'Sprocket') {
           wheels.push({ x: instance.x, y: instance.y, radius: 37 * scale * application.size,
             teeth: application.attachments.length, phase: application.attachments[0].point[2] });
