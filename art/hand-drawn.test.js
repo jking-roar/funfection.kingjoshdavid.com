@@ -205,3 +205,24 @@ test('Fable flourishes share the main stroke color across all three treatments',
   }
   assert.equal(seen.size, 3);
 });
+
+test('Fable S alternates between a doubled waist and two inset side bars', () => {
+  const forms = new Set();
+  for (let i=0; i<1600; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    if (variant !== 'S') continue;
+    const [,upper,lower] = svg.match(/<path d="([^"]+)"/)[1].split('M').slice(1);
+    if (!lower) {
+      assert.ok(upper.split('L').length > 2);
+      forms.add('waist');
+      continue;
+    }
+    for (const [bar,sign] of [[upper,-1],[lower,1]]) {
+      const [x,y,u,v] = bar.split(/[L,]/).map(Number);
+      assert.equal(x,u);
+      assert.ok(sign*x>0 && sign*(y-v)>0);
+    }
+    forms.add('sides');
+  }
+  assert.equal(forms.size,2);
+});

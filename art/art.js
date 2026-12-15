@@ -1184,16 +1184,37 @@
           const a=[span,-27], b=[-span,27], p=[-13,-61], q=[14,62];
           const center=[peak,waist], left=[-54,waist], right=[54+2*peak,waist];
           glyph+=`M${a}C${p} ${left} ${center}C${right} ${q} ${b}`;
-          // Offset one continuous stroke through the waist, tapering into
-          // each bowl so the two strokes never exchange sides.
-          const inset=[];
-          for (let i=0;i<=36;i++) {
-            const t=i/36;
-            const [u,v]=t<0.5 ? cubic(a,p,left,center,0.69+0.62*t)
-              : cubic(center,right,q,b,0.62*(t-0.5));
-            inset.push([fmt(u),fmt(v-gap*0.72*Math.sin(Math.PI*t))]);
+          // Keep the choice independent of letter proportions and flourishes.
+          if (random('Fable:S:side-bars:'+seed)()<0.5) {
+            // Intersect a vertical bar with each bowl. Parameterize both
+            // from the free tip toward the waist, reversing the lower cubic.
+            const doubleSide=(start,control,shoulder,sign)=>{
+              const at=t=>cubic(start,control,shoulder,center,t);
+              const x=at(0.6)[0]-sign*gap;
+              const intersection=(outside,inside)=>{
+                for (let i=0;i<18;i++) {
+                  const t=(outside+inside)/2;
+                  if (sign*(at(t)[0]-x)>0) inside=t;
+                  else outside=t;
+                }
+                return [x,at(inside)[1]];
+              };
+              line([intersection(0,0.6),intersection(1,0.6)]);
+            };
+            doubleSide(a,p,left,-1);
+            doubleSide(b,q,right,1);
+          } else {
+            // Offset one continuous stroke through the waist, tapering into
+            // each bowl so the two strokes never exchange sides.
+            const inset=[];
+            for (let i=0;i<=36;i++) {
+              const t=i/36;
+              const [u,v]=t<0.5 ? cubic(a,p,left,center,0.69+0.62*t)
+                : cubic(center,right,q,b,0.62*(t-0.5));
+              inset.push([fmt(u),fmt(v-gap*0.72*Math.sin(Math.PI*t))]);
+            }
+            line(inset);
           }
-          line(inset);
           terminal(a,p,true); terminal(b,q,true);
           break;
         }
