@@ -923,6 +923,36 @@
       });
       return [brow,hook].join('-');
     },
+    Yonder({ n, integer, turn, base, accent, light, group, path, circle, anchor }) {
+      const scene=integer(0,2), center=n(-12,12), curve=n(1,9), spread=n(25,42);
+      const horizon=x=>-7-curve*(1-(x/48)**2);
+      oriented(turn*(scene===2 ? 37 : 11),group,anchor,pin => {
+        path(`M-48 -7 Q0 ${-7-2*curve} 48 -7`,'none',base,4);
+        pin(-48,-7); pin(48,-7);
+        if (scene===1) {
+          const x=n(-17,17), r=n(7,12);
+          circle(x,horizon(x)-r-6,r,light,base);
+          pin(x,horizon(x)-2*r-6);
+        } else {
+          const count=integer(5,8);
+          for (let i=0;i<count;i++) {
+            const x=76*((i+0.5)/count-0.5), w=n(0.24,0.47)*76/count;
+            const y=horizon(x)-n(6,scene===2?25:35);
+            const roof=scene===2 ? [x+n(-2,2),y] : [x-w,y,x+w,y];
+            path(`M${x-w} ${horizon(x-w)} L${roof} L${x+w} ${horizon(x+w)}`,light,base);
+          }
+        }
+        const y=horizon(center)+6;
+        const rays=scene===2 ? [-1,-0.38,0.23,0.94] : [-1,1];
+        for (const side of rays) {
+          const x=center+side*spread, bottom=n(35,50);
+          path(`M${center+side*4} ${y} Q${center+side*spread*0.37} 17 ${x} ${bottom}`,'none',base,4);
+          pin(x,bottom);
+        }
+        if (scene!==2) path(`M${center} ${y+5}v4 m0 7v6 m0 9v8`,'none',accent);
+      });
+      return scene;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -960,7 +990,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = 1.7 * iconSize * (0.96 + pose() * 0.08);
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : name === 'Yonder' ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -993,7 +1023,6 @@
           'ship',
           'hyrax',
           'ibex',
-          'horizon',
           'valley',
         ].includes(kind)
           ? n(-12, 12)
@@ -1205,19 +1234,6 @@
               d += (k ? 'L' : 'M') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
             }
             path(d + 'Z', 'currentColor', 'none', 1, 0.55);
-            break;
-          }
-          case 'horizon': {
-            const bend = n(-45,-25);
-            for (let k = 0; k < 4; k++)
-              path(
-                `M-70 ${k * 18 - 25}q35 ${bend + k * 6} 70 0t70 0`,
-                'none',
-                'currentColor',
-                3,
-                1 - k * 0.2,
-              );
-            circle(n(5,35), -45, n(7,13), 'currentColor', 'none', 1, 0.5);
             break;
           }
           case 'wind': {
