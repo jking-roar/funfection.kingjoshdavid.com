@@ -133,18 +133,38 @@ test('Sprocket chains close at uniform pitch or leave the plate at both ends', (
   assert.ok(loops && exits);
 });
 
-test('Fable varies the curl for each capital and starts on its local tangent', () => {
-  const curls = new Map();
-  for (let i=0; i<1000; i++) {
+test('Fable varies intrinsic geometry and keeps ornamentation on eligible strokes', () => {
+  const outlines = new Map(), positions = new Map();
+  for (let i = 0; i < 3000; i++) {
     const { svg, variant } = specimen('Fable', i);
-    const paths = [...svg.matchAll(/<path d="([^"]+)"/g)];
+    const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
+    if (!outlines.has(variant)) outlines.set(variant, new Set());
+    outlines.get(variant).add(paths[0]);
+    if (variant === 'O' || variant === 'Q') {
+      assert.equal(paths.length, 1);
+      if (variant === 'Q') {
+        const tail = paths[0].split('M').at(-1);
+        const [x,y,u,v] = tail.split('Q')[1].split(/[ ,]/).map(Number);
+        assert.ok(u > x && v < y, 'Q tail turns outward and up');
+      }
+      continue;
+    }
     if (paths.length === 1) continue;
-    assert.match(paths[1][1], /^M0 0H[0-9.]+/);
-    if (!curls.has(variant)) curls.set(variant, new Set());
-    curls.get(variant).add(paths[1][1]);
+    const [,x,y,angle] = svg.match(/translate\(([^ ]+) ([^)]+)\) rotate\(([^)]+)\) scale\(1 /);
+    if (variant === 'J') assert.equal(+y, -38);
+    if (paths[1].startsWith('M0 0Q')) {
+      const [cx,cy,end] = paths[1].slice(5).split(' ').map(Number);
+      assert.ok(cx > 0 && cy === 0 && end > cx);
+    } else {
+      assert.match(paths[1], /^M0 0H[0-9.]+/);
+    }
+    if (!positions.has(variant)) positions.set(variant,new Set());
+    positions.get(variant).add([Math.sign(+x),Math.sign(+y),Math.round(+angle/45)].join(','));
   }
-  assert.equal(curls.size, 26);
-  for (const shapes of curls.values()) assert.ok(shapes.size >= 2);
+  assert.equal(outlines.size, 26);
+  for (const shapes of outlines.values()) assert.ok(shapes.size > 10);
+  assert.equal(positions.size, 24);
+  for (const [letter,sites] of positions) assert.ok(sites.size >= 2,letter);
 });
 
 test('Eddy keeps the simple coil and varies the nested contours', () => {

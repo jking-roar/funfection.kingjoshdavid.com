@@ -1020,60 +1020,225 @@
       return count;
     },
     Fable({ n, integer, turn, base, accent, group, path, anchor }) {
-      // Each glyph carries its own doubled stems, bowls or diagonals. Keep
-      // the counters open and place a possible curl on an actual terminal.
-      // [path, terminal x/y, preceding point or Bezier control x/y].
-      // For a stroke start the tangent runs backwards from its first control.
-      const alphabet = {
-        A: ['M-32 38L0 -38L32 38M-22 38L5 -26M-20 12H20', -32,38,0,-38],
-        B: ['M-24 38V-38H-7C30 -40 31 -4 -5 -2H-15M-5 -2C39 -4 35 38 -4 38H-24M-15 -38V38',-24,-38,-24,38],
-        C: ['M27 -26C-37 -82 -47 78 27 27M-5 -36C-24 -26 -26 23 -6 36',27,-26,-37,-82],
-        D: ['M-25 -38V38C48 47 46 -48 -25 -38M-16 -38V38',-25,38,-25,-38],
-        E: ['M26 -38H-24V38H26M-15 -38V38M-15 0H17',26,-38,-24,-38],
-        F: ['M26 -38H-24V38M-15 -38V38M-15 0H17',26,-38,-24,-38],
-        G: ['M26 -27C-34 -79 -49 76 24 30V4H2M15 4V34M-6 -35C-24 -24 -26 24 -6 36',26,-27,-34,-79],
-        H: ['M-26 -38V38M-17 -38V38M-17 0H25M25 -38V38',25,-38,25,38],
-        I: ['M-20 -38H20M-5 -38V38M5 -38V38M-20 38H20',20,-38,-20,-38],
-        J: ['M-9 -38H30M19 -38V16C19 46 -26 45 -26 19M10 -38V17Q10 34 -5 37',-26,19,-26,45],
-        K: ['M-25 -38V38M-16 -38V38M27 -38L-16 4M-6 -6L28 38',27,-38,-16,4],
-        L: ['M-23 -38V38H28M-14 -38V38',28,38,-23,38],
-        M: ['M-32 38V-38L0 18L32 -38V38M-23 38V-22M23 -22V38',-32,38,-32,-38],
-        N: ['M-26 38V-38L26 38V-38M-26 -22L15 38',26,-38,26,38],
-        O: ['M0 -38C-40 -38 -40 38 0 38C40 38 40 -38 0 -38M0 -38C-26 -37 -26 37 0 38',0,-38,-40,-38],
-        P: ['M-22 38V-38C44 -49 44 12 -13 5M-13 -38V38',-22,38,-22,-38],
-        Q: ['M0 -38C-40 -38 -40 35 0 35C40 35 40 -38 0 -38M0 -38C-26 -36 -26 34 0 35M6 16L34 44',34,44,6,16],
-        R: ['M-23 38V-38C40 -47 40 5 -14 0M-14 -38V38M-5 0L28 38',28,38,-5,0],
-        S: ['M24 -28C-14 -61 -51 -5 -1 1C50 8 17 61 -26 27M-19 -29C-32 9 29 -18 19 27',24,-28,-14,-61],
-        T: ['M-31 -38H31M-5 -38V38M5 -38V38',31,-38,-31,-38],
-        U: ['M-26 -38V12C-26 47 26 47 26 12V-38M-17 -38V12Q-17 33 0 38',26,-38,26,12],
-        V: ['M-31 -38L0 38L31 -38M-21 -38L5 26',31,-38,0,38],
-        W: ['M-39 -38L-19 38L0 -15L19 38L39 -38M-29 -38L-14 24M-3 -7L14 38',39,-38,19,38],
-        X: ['M-28 -38L27 38M-17 -38L38 38M-28 38L28 -38',28,-38,-28,38],
-        Y: ['M-32 -38L-5 3V38M-21 -38L5 3V38M5 3L32 -38',32,-38,5,3],
-        Z: ['M-26 -38H28L-27 38H28M17 -38L-38 38',28,38,-27,38],
+      const letter=String.fromCharCode(65+integer(0,25));
+      const width=n(0.78,1.19), height=n(0.88,1.12), slant=n(-0.1,0.1);
+      const gap=n(6.5,13.5), waist=n(-10,9), peak=n(-6,6);
+      const project=(x,y)=>[x*width+y*slant,y*height];
+      const candidates=[], landmarks=[];
+      let glyph='';
+      // A candidate uses the actual endpoint and its neighboring point
+      // (the nearest control for a curve), so the extension stays tangent.
+      const terminal=([x,y],[u,v],curved=false)=>{
+        candidates.push({x,y,angle:Math.atan2(y-v,x-u)*180/Math.PI,curved});
+        landmarks.push([x,y]);
       };
-      const letter = String.fromCharCode(65 + integer(0,25));
-      const [glyph,x,y,px,py] = alphabet[letter];
-      const width=n(0.88,1.12), slant=n(-0.07,0.07);
-      const project=(u,v)=>[u*width+v*slant,v];
-      oriented(turn*31,group,anchor,pin => {
-        group(`matrix(${width} 0 ${slant} 1 0 0)`,()=>{
-          path(glyph,'none',base,4);
-          if (n(0,1)<0.64) {
-            const direction=Math.atan2(y-py,x-px)*180/Math.PI;
-            const side=Math.sign((x-px)*y-(y-py)*x) || 1;
-            const radius=n(5,10), stem=n(2,10), stretch=n(0.63,1.56);
-            const swash=n(0,1)<0.32;
-            const sweep=n(0,1)<0.4 ? n(168,260) : n(340,510);
-            // Integrate a continuously turning tangent. The radius tightens
-            // toward the tip. Cubic handles share the tangent at each join.
-            let d=`M0 0H${stem}`, u=stem, v=0;
-            if (swash) {
-              // A reverse bend before the curl. Both ends are horizontal.
-              v=-n(3,8);
-              d+=`c4 0 5 ${v} 10 ${v}`;
-              u+=10;
+      function line(points,ends='') {
+        glyph+='M'+points.join('L');
+        if (ends.includes('a')) terminal(points[0],points[1]);
+        if (ends.includes('b')) terminal(points.at(-1),points.at(-2));
+      }
+      const vertical=(x,ends='ab')=>line([[x,-38],[x,38]],ends);
+      const stem=(x=-25)=>{
+        vertical(x);
+        vertical(x+gap,'');
+        return x+gap;
+      };
+      const bar=(x,y,end,ends='b')=>line([[x,y],[end,y]],ends);
+      // Sample an existing bowl to terminate the inset on its boundary.
+      const cubic=(a,b,c,d,t)=>{
+        const u=1-t;
+        return a.map((v,i)=>u**3*v+3*u*u*t*b[i]+3*u*t*t*c[i]+t**3*d[i]);
+      };
+      const span=n(22,31);
+      switch (letter) {
+        case 'A': case 'V': {
+          const sign=letter==='A'?1:-1, foot=38*sign;
+          const a=[-32,foot], b=[peak,-foot], c=[32,foot];
+          line([a,b,c],'ab');
+          const t=gap/64;
+          line([[-32+gap,foot],[peak+(32-peak)*t,-foot+2*foot*t]]);
+          if (letter==='A') {
+            const y=waist+10, f=(y+38)/76;
+            bar(peak+(-32-peak)*f,y,peak+(32-peak)*f,'');
+          }
+          break;
+        }
+        case 'B': case 'P': case 'R': {
+          const x=stem(), y=waist+(letter==='P'?7:0);
+          const upper=n(29,46), lower=n(35,55);
+          glyph+=`M-25 -38H${x}C${upper} -40 ${upper} ${y-2} ${x} ${y}`;
+          if (letter==='B')
+            glyph+=`C${lower} ${y-1} ${lower} 41 ${x} 38H-25`;
+          if (letter==='R') line([[x,y],[span,38]],'b');
+          break;
+        }
+        case 'C': case 'G': {
+          const a=[span,n(-31,-19)], ctrl=[n(-46,-32),-81];
+          const b=[span,n(20,31)], bottom=[n(-49,-38),79];
+          glyph+=`M${a}C${ctrl} ${bottom} ${b}`;
+          terminal(a,ctrl,true);
+          const inset=[];
+          for (let i=0;i<=36;i++) {
+            const t=i/36;
+            const [u,v]=cubic(a,ctrl,bottom,b,0.21+t*0.58);
+            inset.push([fmt(u+gap*Math.sin(t*Math.PI)),fmt(v)]);
+          }
+          line(inset);
+          if (letter==='C') terminal(b,bottom,true);
+          else {
+            const y=waist*0.6+4;
+            line([b,[span,y],[0,y]],'b');
+            const target=span-gap;
+            let t=1;
+            while (t>0.65 && cubic(a,ctrl,bottom,b,t)[0]>target) t-=0.001;
+            line([[target,y],cubic(a,ctrl,bottom,b,t)]);
+          }
+          landmarks.push(b);
+          break;
+        }
+        case 'D': {
+          const x=stem();
+          glyph+=`M-25 -38H${x}C${n(32,49)} -40 ${n(32,49)} 40 ${x} 38H-25`;
+          landmarks.push([26,waist]);
+          break;
+        }
+        case 'E': case 'F': case 'L': {
+          const x=stem();
+          if (letter!=='L') {
+            bar(-25,-38,span);
+            bar(x,waist,n(10,21));
+          }
+          if (letter!=='F') bar(-25,38,n(22,33));
+          break;
+        }
+        case 'H': {
+          const x=stem();
+          vertical(span);
+          bar(x,waist,span,'');
+          break;
+        }
+        case 'I': case 'T': {
+          const w=letter==='I'?n(14,24):n(26,36);
+          bar(-w,-38,w,'ab');
+          for (const x of [-gap/2,gap/2]) vertical(x,'');
+          if (letter==='I') bar(-w,38,w,'ab');
+          else landmarks.push([gap/2,38]);
+          break;
+        }
+        case 'J': {
+          const x=n(12,21), y=n(7,20), hook=n(-27,-18);
+          bar(n(-19,-6),-38,x+n(7,14),'ab');
+          const join=cubic([x,y],[x,48],[hook,47],[hook,y+4],0.5);
+          glyph+=`M${x} -38V${y}C${x} 48 ${hook} 47 ${hook} ${y+4}`+
+            `M${x-gap} -38V${y}Q${x-gap} ${join[1]-3} ${join}`;
+          landmarks.push([hook,y+4]);
+          break;
+        }
+        case 'K': {
+          const x=stem();
+          line([[span,-38],[x,waist],[n(20,32),38]],'ab');
+          break;
+        }
+        case 'M': case 'N': {
+          const w=n(26,34);
+          vertical(-w); vertical(w);
+          if (letter==='M') {
+            const y=n(4,27);
+            line([[-w,-38],[peak,y],[w,-38]]);
+            for (const side of [-1,1]) {
+              const x=side*(w-gap);
+              line([[x,38],[x,-38+(y+38)*gap/(w-side*peak)]]);
             }
+          } else {
+            line([[-w,-38],[w,38]]);
+            line([[-w,-38+76*gap/(2*w)],[w-gap,38]]);
+          }
+          break;
+        }
+        case 'O': case 'Q': {
+          const top=n(-5,5), bottom=n(-5,5), y=letter==='Q'?33:38;
+          const left=n(33,45), right=n(33,45), inner=left-gap/0.75;
+          glyph+=`M${top} -38C${-left} -38 ${-left} ${y} ${bottom} ${y}`+
+            `C${right} ${y} ${right} -38 ${top} -38`+
+            `M${top} -38C${-inner} -38 ${-inner} ${y} ${bottom} ${y}`;
+          landmarks.push([top,-38],[bottom,y],[-0.75*left,0]);
+          if (letter==='Q') {
+            // A single descending sweep turns up to the right without
+            // doubling back. No separate ornament on the closed bowl.
+            const end=n(33,47), low=n(40,51), lift=n(6,23);
+            glyph+=`M${n(-1,8)} ${n(13,21)}C16 20 20 ${low} ${end-10} ${low}`+
+              `Q${end-3} ${low} ${end} ${low-lift}`;
+            landmarks.push([end,low-lift]);
+          }
+          break;
+        }
+        case 'S': {
+          const a=[span,-27], b=[-span,27], p=[-13,-61], q=[14,62];
+          const center=[peak,waist], left=[-54,waist], right=[54+2*peak,waist];
+          glyph+=`M${a}C${p} ${left} ${center}C${right} ${q} ${b}`;
+          // Offset one continuous stroke through the waist, tapering into
+          // each bowl so the two strokes never exchange sides.
+          const inset=[];
+          for (let i=0;i<=36;i++) {
+            const t=i/36;
+            const [u,v]=t<0.5 ? cubic(a,p,left,center,0.69+0.62*t)
+              : cubic(center,right,q,b,0.62*(t-0.5));
+            inset.push([fmt(u),fmt(v-gap*0.72*Math.sin(Math.PI*t))]);
+          }
+          line(inset);
+          terminal(a,p,true); terminal(b,q,true);
+          break;
+        }
+        case 'U': {
+          const y=n(2,17), bottom=(152-y)/3;
+          glyph+=`M-26 -38V${y}C-26 ${bottom} 26 ${bottom} 26 ${y}V-38`+
+            `M${-26+gap} -38V${y}Q${-26+gap} 33 0 ${(y+3*bottom)/4}`;
+          for (const x of [-26,26]) terminal([x,-38],[x,y]);
+          landmarks.push([0,38]);
+          break;
+        }
+        case 'W': {
+          const y=n(-26,-7);
+          line([[-38,-38],[-19,38],[peak,y],[19,38],[38,-38]],'ab');
+          for (const side of [-1,1]) {
+            const t=gap/(19-side*peak+19*(38-y)/76);
+            line([[side*(38-gap),-38],[side*19+(peak-side*19)*t,38+(y-38)*t]]);
+          }
+          landmarks.push([-19,38],[19,38]);
+          break;
+        }
+        case 'X':
+          line([[-span,-38],[span,38]],'ab');
+          line([[-span+gap,-38],[span+gap,38]]);
+          line([[-span,38],[span,-38]],'ab');
+          break;
+        case 'Y':
+          line([[-32,-38],[-gap/2,waist],[-gap/2,38]],'ab');
+          line([[-32+gap,-38],[gap/2,waist],[gap/2,38]]);
+          line([[gap/2,waist],[span,-38]],'b');
+          break;
+        case 'Z':
+          line([[-span,-38],[span,-38],[-span,38],[span,38]],'ab');
+          line([[span-gap,-38],[-span-gap,38]]);
+          break;
+      }
+      oriented(turn*31,group,anchor,pin=>{
+        group(`matrix(${width} 0 ${slant} ${height} 0 0)`,()=>{
+          path(glyph,'none',base,4);
+          if (!candidates.length || n(0,1)>0.66) return;
+          const {x,y,angle,curved}=candidates[integer(0,candidates.length-1)];
+          const [dx,dy]=polar(angle,1);
+          const side=Math.sign(dx*y-dy*x)||1;
+          group(`translate(${x} ${y}) rotate(${angle}) scale(1 ${side})`,()=>{
+            if (curved) {
+              // Keep the extension monotone along the incoming tangent.
+              const length=n(6,13);
+              path(`M0 0Q${length*0.65} 0 ${length} ${n(2,6)}`,'none',accent,4);
+              return;
+            }
+            const radius=n(5,9), stemLength=n(2,8), stretch=n(0.75,1.35);
+            const sweep=n(0,1)<0.45 ? n(155,245) : n(310,430);
+            let d=`M0 0H${stemLength}`, u=stemLength, v=0;
             const segments=Math.ceil(sweep/36), delta=sweep/segments;
             const velocity=(i)=>{
               const [a,b]=polar(delta*i,radius*(1-0.78*i/segments)*delta*Math.PI/180);
@@ -1085,16 +1250,10 @@
               d+=`C${fmt(u+a/3)} ${fmt(v+b/3)} ${fmt(endX-c/3)} ${fmt(endY-e/3)} ${fmt(endX)} ${fmt(endY)}`;
               u=endX; v=endY;
             }
-            group(`translate(${x} ${y}) rotate(${direction}) scale(1 ${side})`,()=>{
-              path(d,'none',accent,4);
-            });
-          }
+            path(d,'none',accent,4);
+          });
         });
-        pin(...project(x,y));
-        // Find two other boundary points from the rendered stroke endpoints.
-        const ends=Array.from(glyph.matchAll(/[ML](-?\d+) (-?\d+)/g), m=>[+m[1],+m[2]]);
-        for (const [u,v] of ends.filter(([u,v])=>Math.hypot(u-x,v-y)>30 && Math.hypot(u,v)>30).slice(0,2))
-          pin(...project(u,v));
+        for (const [u,v] of landmarks) pin(...project(u,v));
       });
       return letter;
     },
