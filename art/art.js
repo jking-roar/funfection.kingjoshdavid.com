@@ -448,6 +448,33 @@
       anchor(...project(bend,end+foot));
       return view;
     },
+    Spark({ n, integer, turn, base, ink, light, path, circle, anchor }) {
+      const count = integer(2,7), step=360/count;
+      const radius = n(9,14);
+      if (count === 2) {
+        const w = n(17,30);
+        const points = [[-40,-w],[-7,-12],[38,-w-9],[16,0],[36,w],[2,12],[-38,w+6],[-18,0]]
+          .map(([x,y]) => polar(turn*180+Math.atan2(y,x)*180/Math.PI,Math.hypot(x,y)));
+        path(contour(points,0.38),light);
+        points.forEach((p,i) => { if (i%2===0) anchor(...p); });
+      } else {
+        let d = '';
+        const round = n(0.3,3);
+        for (let i=0;i<count;i++) {
+          const a=turn*180+i*step, r=n(45,54);
+          d += (i?'':'M')+pointAt(a-round,r-4)+'Q'+pointAt(a,r+4)+' '+pointAt(a+round,r-4);
+          const depth = (radius*1.6-0.25*r*Math.cos(step*Math.PI/360))/0.75;
+          const offset = step*n(0.13,0.24);
+          d += 'C'+pointAt(a+offset,depth)+' '+pointAt(a+step-offset,depth)+' ';
+          anchor(...polar(a,r));
+        }
+        path(d+d.slice(1,d.indexOf('Q'))+'Z',light);
+      }
+      circle(0,0,radius,base,'none');
+      for (let x=-radius/2;x<radius;x+=5)
+        path(`M${x-3} 5l6 -10`,'none',ink,1,0.75);
+      return count;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -593,10 +620,6 @@
         if (kind !== 'jumble') profile.points.forEach((point) => record(transform, color, point));
         bits.push(`<g data-family-body="0" transform="${transform}" color="${color}">`);
         switch (kind) {
-          case 'spark':
-            star(n(40,50), param + Math.floor(n(-1,2)), n(0.12,0.28));
-            for (let k = 0; k < 3; k++) line(0, -30, k * 13 - 12 + n(-4,4), n(-60,-45));
-            break;
           case 'echo': {
             const rings = Math.floor(n(4,7)), spacing = n(8,11), offset = n(2,7);
             for (let k = 0; k < rings; k++)
