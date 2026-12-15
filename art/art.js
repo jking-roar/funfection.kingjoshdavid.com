@@ -475,6 +475,21 @@
         path(`M${x-3} 5l6 -10`,'none',ink,1,0.75);
       return count;
     },
+    Yolk({ n, turn, light, accent, ink, path, anchor, circle, seed }) {
+      const twin = random('yolk-count:' + seed)() < 0.01;
+      const aspect = n(twin ? 0.7 : 0.51,1);
+      const points = Array.from({length:10}, (_,i) => {
+        const [x,y] = polar(i*36, n(twin ? 42 : 32,56));
+        return polar(turn*180+Math.atan2(y*aspect,x)*180/Math.PI,Math.hypot(x,y*aspect));
+      });
+      path(contour(points),light,ink,n(2,5));
+      points.forEach((p,i) => { if (i%2===0) anchor(...p.map(x=>x*0.94)); });
+      const radius = twin ? n(10,14) : n(10,Math.min(18,aspect*25));
+      const offset = twin ? radius+1.4 : n(-12,12);
+      circle(...polar(turn*180,offset),radius,accent);
+      if (twin) circle(...polar(turn*180,-offset),radius,accent);
+      return twin ? 'double' : 'single';
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -608,7 +623,6 @@
           'face',
           'uvula',
           'dumpling',
-          'yolk',
           'notes',
           'horizon',
           'valley',
@@ -1153,28 +1167,6 @@
             for (let k = 0; k < waves; k++)
               wave += `q${waveWidth/4} -${amplitude} ${waveWidth/2} 0t${waveWidth/2} 0`;
             path(wave);
-            break;
-          }
-          case 'yolk': {
-            const rx = n(46, 58), ry = n(40, 53);
-            const lobes = Math.floor(n(3, 7)), phase = n(0, Math.PI*2);
-            const phase2 = n(0, Math.PI*2), spread = n(0.07, 0.17);
-            let d = '';
-            for (let k = 0; k < 100; k++) {
-              const a = k*Math.PI*2/100;
-              const r = 1 + spread*Math.sin(lobes*a+phase) + 0.045*Math.cos(2*a+phase2);
-              d += (k ? 'L' : 'M') + fmt(rx*r*Math.cos(a)) + ' ' + fmt(ry*r*Math.sin(a));
-            }
-            const eggWhite = mixHex(color, '#ffffff', 0.82);
-            const yolkFill = mixHex(palette[(i + 1) % palette.length], '#f4be20', 0.55);
-            const yolkHighlight = mixHex(yolkFill, '#ffffff', 0.45);
-            path(d+'Z', eggWhite, 'currentColor', 2);
-            const yolkR = n(18, 27);
-            const clearance = Math.max(0, Math.min(rx,ry)*(1-spread-0.045)-yolkR-3);
-            const angle = n(0, Math.PI*2), offset = n(0, Math.min(13,clearance));
-            const yolkX = Math.cos(angle)*offset, yolkY = Math.sin(angle)*offset;
-            circle(yolkX, yolkY, yolkR, yolkFill, 'none');
-            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), yolkHighlight, 'none');
             break;
           }
           case 'ferment': {
