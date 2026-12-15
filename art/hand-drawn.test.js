@@ -191,3 +191,17 @@ test('Fable O can carry a top curl and a second outward curl at the bottom', () 
   assert.deepEqual(counts, new Set([0,1,2]));
   assert.match(specimen('Fable', 259).svg, /M0 0H7\.744589/);
 });
+
+test('Fable flourishes share the main stroke color across all three treatments', () => {
+  const seen = new Set();
+  for (let i=0; i<1000; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    const strokes = [...svg.matchAll(/<path [^>]*stroke="([^"]+)"/g)].map(m => m[1]);
+    if (strokes.length < 2) continue;
+    for (const color of strokes.slice(1)) assert.equal(color, strokes[0]);
+    if (variant === 'O' && strokes.length === 3) seen.add('double curl');
+    else if (svg.includes('M0 0Q')) seen.add('curved extension');
+    else seen.add('curl');
+  }
+  assert.equal(seen.size, 3);
+});

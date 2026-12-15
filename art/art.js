@@ -1019,7 +1019,7 @@
       node(n(-1,1),n(-1,1),radius*n(0.48,0.63),base);
       return count;
     },
-    Fable({ seed, n, integer, turn, base, accent, group, path, anchor }) {
+    Fable({ seed, n, integer, turn, base, group, path, anchor }) {
       const letter=String.fromCharCode(65+integer(0,25));
       const width=n(0.78,1.19), height=n(0.88,1.12), slant=n(-0.1,0.1);
       const gap=n(6.5,13.5), waist=n(-10,9), peak=n(-6,6);
@@ -1240,7 +1240,7 @@
               if (curved) {
                 // Keep the extension monotone along the incoming tangent.
                 const length=n(6,13);
-                path(`M0 0Q${length*0.65} 0 ${length} ${n(2,6)}`,'none',accent,4);
+                path(`M0 0Q${length*0.65} 0 ${length} ${n(2,6)}`,'none',base,4);
                 return;
               }
               const {radius,stemLength,stretch,sweep}=original ?? {
@@ -1259,7 +1259,7 @@
                 d+=`C${fmt(u+a/3)} ${fmt(v+b/3)} ${fmt(endX-c/3)} ${fmt(endY-e/3)} ${fmt(endX)} ${fmt(endY)}`;
                 u=endX; v=endY;
               }
-              path(d,'none',accent,4);
+              path(d,'none',base,4);
             });
           };
           if (letter==='O') {
