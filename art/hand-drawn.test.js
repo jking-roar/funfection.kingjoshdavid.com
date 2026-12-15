@@ -1,0 +1,228 @@
+// Run with node --test art/hand-drawn.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const art = require('./art.js');
+require('./catalog.js');
+const catalog = globalThis.FunfectionCatalog;
+const families = [
+  'Bloom', 'Sprocket', 'Icicle', 'Bramble', 'Spark', 'Yolk',
+  'Krait', 'Axon', 'Nimbus', 'Lattice', 'Glitch', 'Eddy',
+  'Gyoza', 'Xyloid', 'Uvula', 'Fjord', 'Echo', 'Mirth',
+  'Lyric', 'Nexus', 'Fable', 'Oracle', 'Yonder', 'Aether',
+];
+
+function specimen(name, seed) {
+  return art.familyApplication(name, String(seed), art.paletteFor('Whimsy', String(seed)).colors);
+}
+
+for (const family of families) {
+  test(family + ' reproduces its body and suffix landmarks', () => {
+    const variants = new Set();
+    for (let i = 0; i < 100; i++) {
+      const result = specimen(family, i);
+      assert.deepEqual(result, specimen(family, i));
+      assert.ok(result.attachments.length);
+      for (const slot of result.attachments) {
+        assert.ok(slot.point.every(Number.isFinite));
+        assert.ok(slot.frameScale > 0);
+      }
+      variants.add(result.variant);
+    }
+    if (family !== 'Yolk') assert.ok(variants.size > 1);
+    for (const thumbnail of [false, true]) {
+      for (const seed of ['11', '58', '190', '632', 'crowded']) {
+        const recipe = { family, prefix: 'Brisk', suffix: 'Crackle', seed };
+        const svg = art.render(recipe, catalog, { thumbnail });
+        assert.equal(svg, art.render(recipe, catalog, { thumbnail }));
+        assert.doesNotMatch(svg, /undefined|NaN|Infinity/);
+        assert.match(svg, /data-family-part=/);
+      }
+    }
+  });
+}
+
+test('Echo reuses one contour and Yolk includes both outcomes', () => {
+  for (let i = 0; i < 100; i++) {
+    const stamps = [...specimen('Echo', i).svg.matchAll(/<path d="([^"]+)"/g)];
+    assert.ok(stamps.length >= 2);
+    assert.equal(new Set(stamps.map(m => m[1])).size, 1);
+  }
+  assert.equal(specimen('Yolk', 11).variant, 'single');
+  assert.equal(specimen('Yolk', 632).variant, 'double');
+});
+
+test('Aether keeps its fine strokes and Uvula uses a real cutout', () => {
+  const hatch = specimen('Aether', 11).svg;
+  assert.match(art.readableStrokes(hatch, 'family', true), /stroke-width="0.55"/);
+  assert.match(specimen('Uvula', 11).svg, /ZM[^"]+Z/);
+});
+
+test('Fable covers the alphabet and Yonder separates terrain from route', () => {
+  const letters = new Set(), routes = new Set();
+  for (let i = 0; i < 500; i++) {
+    letters.add(specimen('Fable', i).variant);
+    routes.add(specimen('Yonder', i).variant);
+  }
+  assert.equal([...letters].sort().join(''), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  assert.deepEqual(routes, new Set([
+    '0-road', '0-trail', '1-road', '1-trail', '2-road', '2-trail', '2-none',
+  ]));
+});
+
+test('Spark varies crosshatching inside its open perimeter', () => {
+  const counts = new Set();
+  for (let i=0; i<250; i++) {
+    const { svg, variant } = specimen('Spark', i);
+    const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
+    const hatching = paths.slice(variant);
+    counts.add(hatching.length);
+    assert.ok(hatching.length >= 4 && hatching.length <= 10);
+    assert.ok(paths.every(d => !/[zZ]/.test(d)));
+    // Sample each quadratic or cubic and bound the entire hatch by its
+    // farthest endpoint. Each straight chord then lies inside that disk.
+    let clearance = Infinity;
+    for (const outline of paths.slice(0, variant)) {
+      let start;
+      for (const command of outline.match(/[MQC][^MQC]+/g)) {
+        const values = command.slice(1).trim().split(/[ ,]+/).map(Number);
+        const points = start ? [start] : [];
+        for (let j=0; j<values.length; j+=2) points.push(values.slice(j,j+2));
+        start = points.at(-1);
+        for (let k=0; k<=40; k++) {
+          const t=k/40;
+          let row=points;
+          while (row.length>1) {
+            row=row.slice(1).map((p,j)=>p.map((v,d)=>v*t+row[j][d]*(1-t)));
+          }
+          clearance=Math.min(clearance, Math.hypot(...row[0]));
+        }
+      }
+    }
+    for (const stroke of hatching) {
+      const [x,y,u,v]=stroke.slice(1).split(/[,L]/).map(Number);
+      assert.ok(Math.max(Math.hypot(x,y),Math.hypot(u,v)) < clearance-1.8);
+    }
+  }
+  assert.ok(counts.size >= 4);
+});
+
+test('Sprocket chains close at uniform pitch or leave the plate at both ends', () => {
+  let loops = 0, exits = 0;
+  for (let i = 0; i < 100; i++) {
+    const svg = art.render({ family:'Sprocket', prefix:'Neon', suffix:'Crackle', seed:String(i) }, catalog);
+    const chain = svg.split('data-chain="')[1];
+    if (!chain) continue;
+    const joints = [...chain.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)]
+      .map(m => [Number(m[1]), Number(m[2])]);
+    const links = chain.match(/<path /g).length;
+    if (chain.startsWith('pair')) {
+      loops++;
+      assert.equal(joints.length, links);
+      const lengths = joints.map(([x,y], j) => {
+        const next = joints[(j+1) % joints.length];
+        return Math.hypot(x-next[0], y-next[1]);
+      });
+      // Circle coordinates are rounded to two decimal places.
+      assert.ok(Math.max(...lengths)-Math.min(...lengths) < 0.04);
+    } else {
+      exits++;
+      assert.equal(joints.length, links + 1);
+      for (const [x,y] of [joints[0], joints.at(-1)]) assert.ok(Math.hypot(x-400,y-400)>500);
+    }
+  }
+  assert.ok(loops && exits);
+});
+
+test('Fable varies intrinsic geometry and keeps ornamentation on eligible strokes', () => {
+  const outlines = new Map(), positions = new Map();
+  for (let i = 0; i < 3000; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
+    if (!outlines.has(variant)) outlines.set(variant, new Set());
+    outlines.get(variant).add(paths[0]);
+    if (variant === 'O') continue;
+    if (variant === 'Q') {
+      assert.equal(paths.length, 1);
+      const tail = paths[0].split('M').at(-1);
+      const [x,y,u,v] = tail.split('Q')[1].split(/[ ,]/).map(Number);
+      assert.ok(u > x && v < y, 'Q tail turns outward and up');
+      continue;
+    }
+    if (paths.length === 1) continue;
+    const [,x,y,angle] = svg.match(/translate\(([^ ]+) ([^)]+)\) rotate\(([^)]+)\) scale\(1 /);
+    if (variant === 'J') assert.equal(+y, -38);
+    if (paths[1].startsWith('M0 0Q')) {
+      const [cx,cy,end] = paths[1].slice(5).split(' ').map(Number);
+      assert.ok(cx > 0 && cy === 0 && end > cx);
+    } else {
+      assert.match(paths[1], /^M0 0H[0-9.]+/);
+    }
+    if (!positions.has(variant)) positions.set(variant,new Set());
+    positions.get(variant).add([Math.sign(+x),Math.sign(+y),Math.round(+angle/45)].join(','));
+  }
+  assert.equal(outlines.size, 26);
+  for (const shapes of outlines.values()) assert.ok(shapes.size > 10);
+  assert.equal(positions.size, 24);
+  for (const [letter,sites] of positions) assert.ok(sites.size >= 2,letter);
+});
+
+test('Eddy keeps the simple coil and varies the nested contours', () => {
+  const counts=new Set();
+  for (let i=0; i<120; i++) {
+    const { svg, variant }=specimen('Eddy',i);
+    const paths=[...svg.matchAll(/<path d="([^"]+)"/g)];
+    if (variant===0) assert.equal(paths.length,1);
+    if (variant===2) counts.add(paths.length);
+    assert.ok(paths.every(m=>!/[zZ]/.test(m[1])));
+  }
+  assert.ok(counts.size > 1);
+});
+
+test('Fable O can carry a top curl and a second outward curl at the bottom', () => {
+  const counts = new Set();
+  for (let i=0; i<2000; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    if (variant !== 'O') continue;
+    const count = svg.match(/<path /g).length - 1;
+    counts.add(count);
+    if (count) assert.match(svg, / -38\) rotate\(0\) scale\(1 -1\)/);
+    if (count === 2) assert.match(svg, / 38\) rotate\(180\) scale\(1 -1\)/);
+  }
+  assert.deepEqual(counts, new Set([0,1,2]));
+  assert.match(specimen('Fable', 259).svg, /M0 0H7\.744589/);
+});
+
+test('Fable flourishes share the main stroke color across all three treatments', () => {
+  const seen = new Set();
+  for (let i=0; i<1000; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    const strokes = [...svg.matchAll(/<path [^>]*stroke="([^"]+)"/g)].map(m => m[1]);
+    if (strokes.length < 2) continue;
+    for (const color of strokes.slice(1)) assert.equal(color, strokes[0]);
+    if (variant === 'O' && strokes.length === 3) seen.add('double curl');
+    else if (svg.includes('M0 0Q')) seen.add('curved extension');
+    else seen.add('curl');
+  }
+  assert.equal(seen.size, 3);
+});
+
+test('Fable S alternates between a doubled waist and two inset side bars', () => {
+  const forms = new Set();
+  for (let i=0; i<1600; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    if (variant !== 'S') continue;
+    const [,upper,lower] = svg.match(/<path d="([^"]+)"/)[1].split('M').slice(1);
+    if (!lower) {
+      assert.ok(upper.split('L').length > 2);
+      forms.add('waist');
+      continue;
+    }
+    for (const [bar,sign] of [[upper,-1],[lower,1]]) {
+      const [x,y,u,v] = bar.split(/[L,]/).map(Number);
+      assert.equal(x,u);
+      assert.ok(sign*x>0 && sign*(y-v)>0);
+    }
+    forms.add('sides');
+  }
+  assert.equal(forms.size,2);
+});

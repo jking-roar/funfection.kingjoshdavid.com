@@ -292,7 +292,1114 @@
     });
   }
   // Family geometry: whole compositions and repeated silhouettes.
-  function familyLayer(name, seed, palette) {
+  // Illustrated families share a 50-unit radius. Landmarks are expressed
+  // in the same local coordinates as the paths, before rotation and mirroring.
+  function polar(angle, radius) {
+    const radians = angle * Math.PI / 180;
+    return [Math.cos(radians) * radius, Math.sin(radians) * radius];
+  }
+
+  function pointAt(angle, radius) {
+    return polar(angle, radius).map(fmt).join(' ');
+  }
+
+  // Rollers sit in the gaps between teeth. Each engaged link straddles
+  // one tooth. Work in plate coordinates after applying both mirror axes.
+  function sprocketChain(wheels, mode, palette) {
+    if (mode === 'bare') return '';
+    const bits = [], { path, circle } = tools(bits);
+    const [a,b] = wheels;
+    const joint = (wheel, index) => {
+      const [dx,dy] = polar(wheel.phase + (index+0.5)*wheel.step, wheel.radius);
+      return [wheel.x+dx,wheel.y+dy];
+    };
+    const indexAt = (wheel, angle) => Math.round((angle-wheel.phase)/wheel.step-0.5);
+    const points=[];
+    const wrap = (wheel, start, count) => {
+      for (let i=0;i<=count;i++) points.push(joint(wheel,start+i));
+    };
+    const run = (start,end,pitch) => {
+      const dx=end[0]-start[0], dy=end[1]-start[1];
+      const count=Math.max(1,Math.round(Math.hypot(dx,dy)/pitch));
+      for (let i=1;i<count;i++) points.push([start[0]+i*dx/count,start[1]+i*dy/count]);
+    };
+    const pitch = wheel => 2*wheel.radius*Math.sin(wheel.step*Math.PI/360);
+    if (mode === 'pair') {
+      // Quantize the two external tangencies to the nearest roller on
+      // each gear, then close both straight runs back onto those rollers.
+      const dx=b.x-a.x, dy=b.y-a.y, heading=Math.atan2(dy,dx)*180/Math.PI;
+      const tangent=Math.acos((a.radius-b.radius)/Math.hypot(dx,dy))*180/Math.PI;
+      const a0=indexAt(a,heading+tangent), a1=indexAt(a,heading+360-tangent);
+      const b0=indexAt(b,heading-tangent), b1=indexAt(b,heading+tangent);
+      const straightPitch=(pitch(a)+pitch(b))/2;
+      wrap(a,a0,a1-a0);
+      run(points.at(-1),joint(b,b0),straightPitch);
+      wrap(b,b0,b1-b0);
+      run(points.at(-1),points[0],straightPitch);
+      points.push(points[0]);
+    } else {
+      const count=Math.floor(180/a.step);
+      const exit=(index,side) => {
+        const [x,y]=joint(a,index);
+        const [dx,dy]=polar(a.phase+(index+0.5)*a.step+side*90,1400);
+        return [x+dx,y+dy];
+      };
+      const start=exit(0,-1), end=exit(count,1);
+      points.push(start);
+      run(start,joint(a,0),pitch(a));
+      wrap(a,0,count);
+      run(points.at(-1),end,pitch(a));
+      points.push(end);
+    }
+    const ink=mixHex(palette[0],'#000000',0.55), width=a.radius*0.073;
+    bits.push(`<g data-chain="${mode}" stroke-linejoin="round">`);
+    for (let i=1;i<points.length;i++) {
+      const [x,y]=points[i-1], [u,v]=points[i];
+      const [nx,ny]=polar(Math.atan2(v-y,u-x)*180/Math.PI+90,width);
+      path(`M${x+nx} ${y+ny}L${u+nx} ${v+ny} ${u-nx} ${v-ny} ${x-nx} ${y-ny}Z`,palette[i%2],ink);
+    }
+    for (const [x,y] of points.slice(mode==='pair'?1:0)) circle(x,y,width*1.22,palette[1],ink);
+    bits.push('</g>');
+    return bits.join('');
+  }
+
+  // Round corners locally, retaining long stretches between narrow tips.
+  function contour(points, softness = 0.42) {
+    const between = (a,b,t) => a.map((v,i) => fmt(v+(b[i]-v)*t)).join(' ');
+    return points.map((p,i) => {
+      const before = points[(i+points.length-1)%points.length];
+      const after = points[(i+1)%points.length];
+      const t = typeof softness === 'function' ? softness(i) : softness;
+      return (i ? 'L' : 'M') + between(p,before,t) + 'Q' + p.join(' ') + ' ' + between(p,after,t);
+    }).join('') + 'Z';
+  }
+
+  function rotatePoint(angle, x, y) {
+    const [c,s] = polar(angle,1);
+    return [x*c-y*s, x*s+y*c];
+  }
+
+  function oriented(angle, group, anchor, draw) {
+    const pin = (x,y) => anchor(...rotatePoint(angle,x,y));
+    group(`rotate(${angle})`, () => draw(pin));
+  }
+
+  const illustrated = {
+    Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
+      const count = integer(3, 6), step = 360 / count;
+      const pointed = n(0, 1) < 0.5, centers = integer(1, 2);
+      const rear = mixHex(third, ink, 0.32);
+      const aspect = n(0.75, 1);
+      group(`scale(1 ${aspect})`, () => {
+        for (const back of [true, false]) {
+          let outline = '';
+          const marks = [];
+          for (let i = 0; i < count; i++) {
+            const angle = turn * 180 + (i + (back ? 0.5 : 0)) * step;
+            const tip = angle + step * n(-0.07, 0.07);
+            const length = back ? n(39, 51) : n(43, 53);
+            const shoulder = step * n(0.27, 0.35);
+            const at = (a, r) => polar(a, r).map(fmt).join(' ');
+            if (!i) outline = 'M' + at(angle - step / 2, 14);
+            const end = at(angle + step / 2, 14);
+            if (back && pointed) {
+              outline += `Q${at(angle - shoulder, 28)} ${at(tip, length)} Q${at(angle + shoulder, 30)} ${end}`;
+            } else {
+              const control = length * 1.29 / Math.cos(shoulder * Math.PI / 180);
+              outline += `C${at(tip - shoulder, control)} ${at(tip + shoulder, control)} ${end}`;
+            }
+            if (!back) {
+              const [x, y] = polar(tip, length);
+              anchor(x, y * aspect);
+              if (i === 0 || n(0, 1) < 0.36) {
+                // Trace an inset section of the same cubic, along its inward normal.
+                const reach = length * 1.29 / Math.cos(shoulder * Math.PI / 180);
+                const controls = [polar(angle-step/2,14), polar(tip-shoulder,reach),
+                  polar(tip+shoulder,reach), polar(angle+step/2,14)];
+                const inset = [];
+                for (let j=0; j<=16; j++) {
+                  const t=0.12+j*0.024, u=1-t;
+                  const [a,b,c,d]=controls;
+                  const derivative=a.map((v,k)=>u*u*(b[k]-v)+2*u*t*(c[k]-b[k])+t*t*(d[k]-c[k]));
+                  const [dx,dy]=derivative, norm=Math.hypot(dx,dy);
+                  inset.push(a.map((v,k)=>fmt(u**3*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k]+
+                    5*(k ? dx : -dy)/norm)));
+                }
+                marks.push('M'+inset.join('L'));
+              }
+            }
+          }
+          path(outline + 'Z', back ? rear : light);
+          for (const mark of marks) path(mark, 'none', ink, 1, 0.6);
+        }
+      });
+      if (centers === 2) circle(-5, 1, 4.4, accent);
+      circle(centers === 2 ? 5 : 0, -1, centers === 2 ? 4 : 6, accent);
+      return [count, pointed, centers].join('-');
+    },
+    Sprocket({ drive, n, integer, turn, base, light, ink, anchor, path, circle }) {
+      const count = drive?.teeth ?? integer(6, 16), step = 360 / count;
+      const spiky = n(0,1) < 0.21, holes = n(0,1) < 0.55;
+      let d = '';
+      for (let i=0; i<count; i++) {
+        const a = (drive?.phase ?? turn*180) + step*i, w = step*n(0.17,0.29), r=n(42,53);
+        d += (i ? 'L' : 'M') + pointAt(a-w, n(28,31));
+        if (n(0,1)<0.38) d += 'L'+pointAt(a-w*1.22,35)+'L'+pointAt(a-w*0.8,37);
+        if (spiky) d += 'L'+pointAt(a,r);
+        else d += 'L'+pointAt(a-w*0.72,r)+'L'+pointAt(a+w*0.72,r+n(-2,2));
+        d += 'L'+pointAt(a+w,30)+'Q'+pointAt(a+step/2,32)+' '+pointAt(a+step-w,30);
+        anchor(...polar(a,r));
+      }
+      path(d+'Z',base);
+      circle(0,0,n(4,10),light,ink);
+      if (holes) {
+        const total=integer(4,12), radius=n(2,3.7);
+        for (let i=0;i<total;i++) circle(...polar(i*360/total,19),radius,ink,'none');
+      }
+      return [count, spiky, holes].join('-');
+    },
+    Icicle({ n, integer, turn, light, path, anchor }) {
+      const form = integer(0,2), wide = n(0.8,1.24);
+      const vertices = [
+        [[-4,54],[-5,1],[-11,-4],[-13,-44],[-6,-48],[-2,-6],[3,-5],[5,-54],[12,-52],[10,0],[5,4],[4,54]],
+        [[-10,54],[-11,-28],[-5,-10],[0,-11],[5,-54],[12,-54],[10,18],[5,4],[0,4],[-3,54]],
+        [[-16,30],[-20,-37],[-10,-20],[-5,-20],[-3,-54],[3,-54],[6,-14],[10,-14],[16,-42],[20,22],[13,3],[9,3],[9,54],[2,54],[-5,-9],[-10,-9],[-10,30]],
+      ][form];
+      const project = ([x,y]) => polar(turn*180 + Math.atan2(y,x*wide)*180/Math.PI, Math.hypot(x*wide,y));
+      const points = vertices.map(([x,y]) => project([x+n(-0.75,0.75),y*n(0.88,1.05)]));
+      const sharpness = n(0.09,0.44);
+      path(contour(points, i => Math.abs(vertices[i][1])>35 ? sharpness : 0.37),light);
+      for (const i of [[0,4,7],[0,1,4,6],[0,1,4,8,9,12]][form]) anchor(...points[i]);
+      return form;
+    },
+    Bramble({ n, integer, turn, base, light, ink, path, anchor }) {
+      const view = integer(0,2), tilt = n(0,0.23) + view*0.38;
+      const count = 5 + Math.floor(n(0,1)**2 * 8);
+      const length = (1-tilt)*n(34,48), width=n(6,12), bend=n(-9,9)*(1-tilt);
+      const root = -length*0.42, end=root+length, foot=width*n(0.86,1.38);
+      const project = (x,y) => polar(turn*180+Math.atan2(y,x)*180/Math.PI, Math.hypot(x,y));
+      const p = (x,y) => project(x,y).map(fmt).join(' ');
+      const spread = 190 + 165*tilt;
+      for (let i=0;i<count;i++) {
+        const angle = -90 + spread*((i+0.5)/count-0.5) + n(-6,6);
+        const length=n(33,50), waves=integer(3,5), swing=n(4,9);
+        const side=n(0,1)<0.5 ? -1 : 1, lean=n(-7,7);
+        const at=(t,offset=0)=>{
+          const [x,y]=rotatePoint(angle,t*length,lean*t+offset);
+          return p(x,root+y);
+        };
+        let d='M'+at(0);
+        for (let k=0;k<waves;k++) {
+          const offset=side*(k%2?-1:1)*swing;
+          d+='Q'+at((k+0.5)/waves,offset)+' '+at((k+1)/waves);
+        }
+        path(d,'none',base,4);
+        if (n(0,1)<0.32) {
+          const t=Math.floor(waves/2)/waves;
+          path('M'+at(t)+'Q'+at(t+0.09,side*14)+' '+at(t+0.3,side*11),'none',base);
+        }
+        anchor(...at(1).split(' ').map(Number));
+      }
+      path(`M${p(-width,root)} Q${p(0,root-width*1.7)} ${p(width,root)}
+        C${p(width,length*0.2)} ${p(bend+foot,end-foot)} ${p(bend+foot,end)}
+        C${p(bend+foot,end+foot*1.3)} ${p(bend-foot,end+foot*1.3)} ${p(bend-foot,end)}
+        Q${p(bend-width,end-length/2)} ${p(-width,root)}Z`,light);
+      anchor(...project(bend,end+foot));
+      return view;
+    },
+    Spark({ n, integer, turn, base, ink, path, anchor }) {
+      const count=integer(2,7), step=360/count, phase=turn*180;
+      const gap=n(5,9);
+      let clearance=Infinity;
+      if (count===2) {
+        // Opposing waves with staggered crests and separated, flared tails.
+        // All controls stay on their own side of the hatching.
+        const waist=n(9,12), offset=n(-6,6);
+        // The flanks dip near the tips. A wide central interval between
+        // the shoulders leaves room for a larger patch of hatching.
+        clearance=14;
+        for (const side of [-1,1]) {
+          const p=(x,y)=>rotatePoint(phase,side*x,side*y);
+          const peak=n(24,35), left=p(-n(43,52),waist+n(-4,4));
+          const right=p(n(42,51),waist+n(-4,4));
+          const crest=p(offset,peak), shoulder=n(17,22);
+          const d=`M${left} Q${p(-32,waist-9)} ${p(-shoulder,waist)}`+
+            `C${p(-10,waist+6)} ${p(offset-10,peak)} ${crest}`+
+            `C${p(offset+10,peak)} ${p(12,waist+7)} ${p(shoulder,waist)}`+
+            `Q${p(30,waist-8)} ${right}`;
+          path(d,'none',base,4);
+          anchor(...left); anchor(...right);
+        }
+      } else {
+        for (let i=0;i<count;i++) {
+          const angle=phase+i*step, mid=angle+step/2;
+          const start=polar(angle+gap,n(43,51)), end=polar(angle+step-gap,n(43,51));
+          const depth=n(14,21), span=n(0.29,0.46)*step;
+          const control=(depth-12*Math.cos((step/2-gap)*Math.PI/180))/0.75;
+          const a=polar(mid-span*0.5,control), b=polar(mid+span*0.5,control);
+          path(`M${start} C${a} ${b} ${end}`,'none',base,4);
+          anchor(...start);
+          // Project the cubic onto its bisector. Replace its two endpoint
+          // projections by the smaller one to bound the minimum analytically.
+          const outer=43*Math.cos((step/2-gap)*Math.PI/180);
+          const inner=control*Math.cos(span*Math.PI/360);
+          clearance=Math.min(clearance,outer*0.25+inner*0.75);
+        }
+      }
+      // Trim both sets of strokes to chords of a disk inside every scoop.
+      const radius=(clearance-2.2)*n(0.83,1);
+      const tilt=phase+n(-80,80), hatch=mixHex(base,ink,0.34);
+      for (const angle of [tilt,tilt+n(48,108)]) {
+        const strokes=integer(2,radius>10 ? 5 : 4);
+        const spread=n(0.43,0.77)*radius;
+        for (let i=0;i<strokes;i++) {
+          const y=spread*(2*(i+n(-0.1,0.1))/(strokes-1)-1);
+          const half=Math.sqrt(radius*radius-y*y);
+          const axis=angle+n(-5,5);
+          const from=rotatePoint(axis,-half*n(0.75,1),y);
+          const to=rotatePoint(axis,half*n(0.75,1),y);
+          path(`M${from}L${to}`,'none',hatch,2,n(0.62,0.86));
+        }
+      }
+      return count;
+    },
+    Yolk({ n, turn, light, accent, ink, path, anchor, circle, seed }) {
+      const twin = random('yolk-count:' + seed)() < 0.01;
+      const aspect = n(twin ? 0.7 : 0.51,1);
+      const points = Array.from({length:10}, (_,i) => {
+        const [x,y] = polar(i*36, n(twin ? 42 : 32,56));
+        return polar(turn*180+Math.atan2(y*aspect,x)*180/Math.PI,Math.hypot(x,y*aspect));
+      });
+      path(contour(points),light,ink,n(2,5));
+      points.forEach((p,i) => { if (i%2===0) anchor(...p.map(x=>x*0.94)); });
+      const radius = twin ? n(10,14) : n(10,Math.min(18,aspect*25));
+      const offset = twin ? radius+1.4 : n(-12,12);
+      circle(...polar(turn*180,offset),radius,accent);
+      if (twin) circle(...polar(turn*180,-offset),radius,accent);
+      return twin ? 'double' : 'single';
+    },
+    Krait({ n, integer, turn, light, ink, accent, path, circle, anchor }) {
+      const shape = integer(0,2), pattern = integer(0,2);
+      const girth = n(6,9), amplitude = n(12,18), phase = n(-0.6,0.6);
+      const spine = t => {
+        if (shape===2) return polar(390*t, 47-34*t);
+        return [t*92-46, amplitude*Math.sin(phase+t*(shape ? 2.4 : 1.3)*Math.PI)];
+      };
+      const section = (t,side,forward=0) => {
+        const [x,y]=spine(t), [u,v]=spine(t+0.001);
+        const angle=Math.atan2(v-y,u-x)*180/Math.PI;
+        const [dx,dy]=rotatePoint(angle,forward,side*girth*(0.12+0.88*Math.sqrt(t)));
+        return rotatePoint(turn*180,x+dx,y+dy);
+      };
+      const edge = side => Array.from({length:49}, (_,i) => section(i/48,side));
+      const head = Array.from({length:9}, (_,i) => section(1,Math.cos(i*Math.PI/8),girth*Math.sin(i*Math.PI/8)));
+      path(contour([...edge(1),...head,...edge(-1).reverse()]),light);
+      const count=integer(4,8);
+      for (let i=1;i<=count;i++) {
+        const t = (i+n(-0.16,0.16))/(count+1);
+        if (pattern===1) {
+          const width=n(0.012,0.026);
+          const corners = [section(t-width,-1),section(t-width,1),section(t+width,1),section(t+width,-1)];
+          path('M'+corners.join('L')+'Z',accent,ink,1);
+        } else if (pattern===2) circle(...section(t,n(-0.32,0.32)),girth*n(0.2,0.43)*Math.sqrt(t),ink,'none');
+      }
+      for (const side of [-1,1]) circle(...section(1,side*0.4,1),1.45,ink,'none');
+      for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
+      return ['extended','wave','coil'][shape]+'-'+pattern;
+    },
+    Axon({ n, integer, turn, light, ink, path, anchor }) {
+      const count=integer(3,6), radius=n(13,17);
+      // Unequal sectors leave room for a tuft on one side and an isolated
+      // long arm on the other. Each arm tapers back into the same bulb.
+      const weights=Array.from({length:count},()=>n(0.5,1.45));
+      weights[0]=n(1.7,2.35);
+      const total=weights.reduce((a,b)=>a+b,0);
+      const gaps=weights.map(w=>32+(360-32*count)*w/total);
+      let angle=turn*180, d='';
+      for (let i=0;i<count;i++) {
+        const gap=gaps[i], previous=gaps[(i+count-1)%count];
+        const width=Math.min(14,0.28*Math.min(gap,previous));
+        const length=i===0?n(57,64):n(35,60), bend=n(-0.29,0.29)*Math.min(gap,previous,82);
+        const tip=polar(angle+bend,length);
+        d+=(i ? `A${radius} ${radius} 0 ${previous-2*width>180?1:0} 1 ` : 'M')+pointAt(angle-width,radius);
+        d+='C'+pointAt(angle-width*0.6,24)+' '+pointAt(angle-bend*0.34-3,length*0.71)+' '+tip;
+        d+='C'+pointAt(angle-bend*0.34+3,length*0.71)+' '+pointAt(angle+width*0.6,24)+' '+pointAt(angle+width,radius);
+        anchor(...tip);
+        angle+=gap;
+      }
+      const firstWidth=Math.min(14,0.28*Math.min(gaps[0],gaps.at(-1)));
+      path(d+`A${radius} ${radius} 0 0 1 ${pointAt(turn*180-firstWidth,radius)}Z`,light);
+      path('M-3 -8Q-12 -2 -5 6','none',ink,1);
+      return count;
+    },
+    Nimbus({ n, integer, turn, base, light, accent, third, ink, path, anchor }) {
+      const count=integer(2,4), multi=n(0,1)<0.5;
+      const colors=multi ? [base,third,accent,light] : [base,mixHex(base,ink,0.38),light,mixHex(base,light,0.45)];
+      if (n(0,1)<0.5) colors.reverse();
+      const clouds=[];
+      for (let j=0;j<count;j++) {
+        const x=(j/(count-1)-0.5)*37, y=n(-9,9);
+        const rx=n(27,35), ry=n(18,32), lobes=integer(6,9);
+        const at=(a,r)=>{
+          const [u,v]=polar(a,r);
+          return rotatePoint(turn*180,x+rx*u,y+ry*v);
+        };
+        let d='M'+at(0,0.84);
+        for (let i=0;i<lobes;i++) {
+          const step=360/lobes, a=step*(i+0.5);
+          d+='Q'+at(a,n(1.19,1.62))+' '+at(a+step/2,i===lobes-1?0.84:n(0.68,0.94));
+          const p=at(a,1);
+          if (Math.hypot(...p)>35) anchor(...p);
+        }
+        clouds.push(d+'Z');
+      }
+      // Paint all edges first. Opaque, overlapping masses cover every
+      // internal seam while keeping the outside edge of their union.
+      for (const d of clouds) path(d,'none',ink,4);
+      clouds.forEach((d,i)=>path(d,colors[i],'none'));
+      return count+'-'+multi;
+    },
+    Lattice({ n, integer, turn, base, light, accent, ink, path, anchor }) {
+      const weave=n(0,1)<0.5, count=integer(3,weave?5:7), phase=integer(0,1);
+      const slope=weave ? n(-0.16,0.16) : n(0.48,1.1);
+      const spacing=60/(count-1), width=spacing*n(0.16,0.24);
+      const coords=Array.from({length:count},(_,i)=>i*spacing-30+n(-1.4,1.4));
+      const at=(x,y)=>rotatePoint(turn*180,(x+slope*y)/(1+Math.abs(slope)*0.6),y);
+      function strand(vertical,c,start,end,color,bridge=false) {
+        const p=(u,v) => vertical ? at(v,u) : at(u,v);
+        if (!weave) path('M'+p(start,c)+'L'+p(end,c),'none',color,4);
+        else {
+          const [a,b,d,e]=[p(start,c-width),p(end,c-width),p(end,c+width),p(start,c+width)];
+          path('M'+[a,b,d,e].join('L')+'Z',color,'none');
+          path(`M${a}L${b}M${d}L${e}`,'none',ink);
+        }
+        if (!bridge) {
+          anchor(...p(start,c));
+          anchor(...p(end,c));
+        }
+      }
+      for (const vertical of [false,true])
+        for (const c of coords) strand(vertical,c,n(-46,-38),n(38,46),vertical?accent:weave?light:base);
+      if (weave) coords.forEach((x,i) => coords.forEach((y,j) => {
+        if ((i+j)%2===phase) strand(false,y,x-width-2,x+width+2,light,true);
+      }));
+      return weave ? 'woven' : 'lines';
+    },
+    Glitch({ n, integer, turn, base, accent, light, group, path, circle, rect, anchor }) {
+      const mode=integer(0,2);
+      oriented(turn*180,group,anchor,pin => {
+        if (!mode) {
+          // Slice a solid, pointed shield. Only the narrow stolen bands
+          // move, leaving matching gaps between the intact large pieces.
+          const width=n(29,40), shoulder=n(-21,-13);
+          const edge=y=>y<shoulder ? width*(y+43)/(shoulder+43) :
+            y<12 ? width-(y-shoulder)*0.14 : (width-(12-shoulder)*0.14)*(44-y)/32;
+          const section=(top,bottom,offset,fill)=>{
+            const levels=[top,...[shoulder,12].filter(y=>y>top && y<bottom),bottom];
+            const side=sign=>levels.map(y=>[offset+sign*edge(y),y]);
+            path('M'+side(-1).concat(side(1).reverse()).join('L')+'Z',fill);
+          };
+          let top=-43;
+          for (const y of [n(-28,-20),n(-10,-3),n(7,14),n(22,28)]) {
+            const height=n(3,6), shift=(n(0,1)<0.5?-1:1)*n(11,24);
+            section(top,y,0,light);
+            section(y+0.6,y+height-0.6,shift,accent);
+            pin(shift+Math.sign(shift)*edge(y),y);
+            top=y+height;
+          }
+          section(top,44,0,light);
+          pin(0,-43); pin(0,44);
+        } else if (mode===1) {
+          const radius=n(9,14), count=integer(2,4);
+          for (let i=0;i<count;i++) {
+            const a=i ? i*360/count+n(-32,32) : 0;
+            const r=i ? n(24,43) : n(50,60), w=n(1.5,4);
+            group(`rotate(${a})`,()=>path(`M0 ${-w}H${r}V${w}H0Z`,accent));
+            pin(...polar(a,r));
+          }
+          circle(0,0,radius,light);
+        } else {
+          const size=n(8,12);
+          for (let x=-2;x<=2;x++) for (let y=-2;y<=2;y++)
+            if (Math.abs(x)+Math.abs(y)<=1 || n(0,1)<0.45)
+              rect((x-0.5)*size,(y-0.5)*size,size,size,n(0,1)<0.5?base:accent);
+          for (const a of [0,90,270]) {
+            const end=integer(3,5)*size, row=integer(-1,1)*size;
+            group(`rotate(${a})`,()=>rect(0,row-size/2,end,size,base));
+            pin(...rotatePoint(a,end,row));
+          }
+        }
+      });
+      return mode;
+    },
+    Eddy({ n, integer, turn, base, accent, group, path, anchor }) {
+      const mode=integer(0,2);
+      const turns=mode===2 ? n(1.02,1.65) : n(1.16,2.45);
+      const growth=n(0.81,1.38), aspect=n(0.68,1.2);
+      oriented(turn*180,group,anchor,pin => {
+        // Ease the radial growth to zero at the exit so the tail starts
+        // tangent to the last turn. Each successive turn stays outside it.
+        function spiral(x,y,r,down=false) {
+          let d='';
+          for (let i=0;i<=112;i++) {
+            const t=i/112, progress=t**growth;
+            const eased=progress<0.9 ? progress : 1-5*(1-progress)**2-0.05;
+            const radius=2+(r-2)*eased/0.95;
+            const angle=(down?180:-90)+(down?-1:1)*turns*360*(t-1);
+            const [u,v]=polar(angle,radius);
+            d+=(i?'L':'M')+[fmt(x+u),fmt(y+v*aspect)];
+          }
+          return d;
+        }
+        if (mode===0) {
+          const r=n(17,30), x=-48+r, y=n(-1,15), top=fmt(y-r*aspect);
+          const length=n(34,55), lift=n(-20,22), tip=top+lift;
+          const bend=n(-21,-3);
+          // A horizontal departure feeds a single uninterrupted sweep.
+          const d=spiral(x,y,r)+`C${x+r} ${top} ${length-22} ${top+bend} ${length} ${tip}`;
+          path(d,'none',base,4);
+          pin(length,tip); pin(x-r,y); pin(x,y+r*aspect);
+        } else if (mode===1) {
+          // Two opposed tails peel away from a common vortex. The lower
+          // sweep leaves from the left, the upper contour hugs the right.
+          const r=n(16,23), h=r*aspect, shell=r+n(6,10);
+          const bottom=n(43,57), top=-n(43,56), lean=n(-10,8);
+          const d=spiral(0,0,r,true)+`C${-r} ${h+9} ${lean+22} ${h+2} ${lean+13} ${bottom}`;
+          path(d,'none',base,4);
+          const start=n(16,26), reach=n(3,16);
+          path(`M${shell-5} ${start} C${shell-5} ${start-8} ${shell+4} 1 ${shell} -8`+
+            `C${shell-6} ${-h-16} ${-reach} ${-h-3} ${-reach} ${top}`,'none',base,4);
+          path(`M${-shell} 5 C${-shell-6} ${-h} ${-reach-7} ${-h-1} ${-reach-7} ${top+10}`,'none',accent);
+          pin(lean+13,bottom); pin(-reach,top); pin(shell,-8);
+        } else {
+          // Nested, open leaf contours taper toward the same two corners.
+          // A common shear and bow preserve their ordering.
+          const r=n(12,16), x=-52+r, h=n(18,26), end=n(37,51);
+          const drop=n(23,41), arch=n(-5,6), tailY=drop*0.42;
+          const wave=(t,level)=>{
+            const u=x+(end-x)*t;
+            // Both the baseline and the width start flat. The first
+            // quarter of the lower contour carries the tail into the leaf.
+            const center=tailY-drop*t*t*(3-2*t)+arch*Math.sin(Math.PI*t)**2;
+            const width=h*Math.sin(Math.PI*t)**1.65;
+            return [fmt(u),fmt(center+width*level)];
+          };
+          const coil=spiral(x,tailY+r*aspect,r);
+          const edge=Array.from({length:65},(_,i)=>wave(i/64,1));
+          path(coil+'L'+edge.slice(1).join('L'),'none',base,4);
+          const pairs=integer(3,4);
+          for (let i=0;i<pairs;i++) {
+            for (const side of [-1,1]) {
+              if (i===0 && side===1) continue;
+              const level=side*(1-i/(pairs+0.15));
+              const start=0.16+i*0.083+n(0,0.046), stop=0.94-i*0.082-n(0.01,0.06);
+              const points=Array.from({length:49},(_,j)=>wave(start+(stop-start)*j/48,level));
+              path('M'+points.join('L'),'none',i%2?accent:base,i?2:4);
+            }
+          }
+          pin(...edge.at(-1)); pin(x-r,tailY+r*aspect); pin(...wave(0.5,-1));
+        }
+      });
+      return mode;
+    },
+    Gyoza({ n, integer, turn, light, group, path, anchor }) {
+      const form=integer(0,2), w=[49,46,35][form], h=[n(23,32),n(30,39),35][form];
+      const count=integer(5,10), skew=n(-6,6);
+      oriented(turn*180,group,anchor,pin => {
+        const at=(angle,depth=0) => {
+          const [x,y]=polar(angle,1);
+          return [(w+depth)*x,(h+depth)*y+skew*x];
+        };
+        let d='M'+at(180);
+        const steps=form===2 ? count*2 : count;
+        for (let i=0;i<steps;i++) {
+          const a=180+i*180/count, b=a+180/count;
+          const tip=at((a+b)/2,n(9,17));
+          d+='Q'+tip+' '+at(b);
+          pin(...at((a+b)/2,6));
+        }
+        if (form!==2) d+=`Q0 ${form===0 ? -h*0.68 : h*0.79} ${at(180)}`;
+        path(d+'Z',light);
+        const start=integer(217,225);
+        path(`M${at(start,-9)}A${w-9} ${h-9} 0 0 1 ${at(540-start,-9)}`);
+        if (form===2) path('M-23 -2 Q0 44 23 2 M-19 0 Q0 -10 19 0');
+      });
+      return form;
+    },
+    Xyloid({ n, integer, turn, base, accent, ink, group, path, anchor }) {
+      const pointed=n(0,1)<0.46, width=n(31,50), height=n(22,33);
+      const trunk=n(4,10), lean=n(-7,7), wood=mixHex(accent,'#8b5c40',0.16);
+      oriented(turn*46,group,anchor,pin => {
+        const bumps=integer(9,15), crown=[];
+        for (let i=0;i<bumps*2;i++) {
+          const [x,y]=polar(i*180/bumps,i%2?n(1,1.24):n(0.77,0.94));
+          crown.push([x*width,y*height-19]);
+          if (i%2 && y<0.4) pin(x*width*0.94,y*height*0.94-19);
+        }
+        path(contour(crown,pointed?0.07:0.37),base);
+        const roots=integer(2,5);
+        let d=`M${-trunk} 2 Q${lean} 21 ${lean-trunk} 34`;
+        for (let i=0;i<roots;i++) {
+          const t=i/(roots-1)-0.5, x=lean+t*42, y=n(42,55);
+          d+=`Q${x} 40 ${x} ${y} Q${x*0.82} 41 ${lean+(t+0.5/(roots-1))*trunk*1.6} 32`;
+          pin(x,y);
+        }
+        path(d+`Q${lean+trunk} 20 ${trunk} 0 L0 -13Z`,wood);
+        const split=n(-0.21,0.21)*width, arms=integer(2,4);
+        const forkY=n(-20,-10);
+        path(`M0 4 Q${split*0.2} -6 ${split} ${forkY}`,'none',ink);
+        for (let i=0;i<arms;i++) {
+          const t=i/(arms-1)*2-1;
+          const x=width*(t*n(0.39,0.64)+n(-0.08,0.08));
+          const y=-19-height*n(0.24,0.67)*(1-0.52*Math.abs(t));
+          const midX=(x+split)/2+n(-4,4), midY=(forkY+y)/2+n(-3,3);
+          path(`M${split} ${forkY} Q${midX} ${forkY+4} ${midX} ${midY} T${x} ${y}`,'none',ink);
+          if (n(0,1)<0.45)
+            path(`M${midX} ${midY} q${n(-7,7)} -2 ${n(-9,9)} ${n(-11,-5)}`,'none',ink,1);
+        }
+        path(`M0 -3Q${lean} 14 ${lean} 29`,'none',ink,1);
+      });
+      return pointed ? 'angular' : 'lobed';
+    },
+    Uvula({ n, integer, turn, base, group, path, anchor }) {
+      const teeth=integer(0,3), aspect=n(0.7,1.06), radius=n(29,35);
+      oriented(turn*180,group,anchor,pin => {
+        const at=(a,r) => {
+          const [x,y]=polar(a,r);
+          return [x,y*aspect];
+        };
+        const shell=Array.from({length:12},(_,i)=>at(i*30,n(43,55)));
+        shell.forEach(([x,y],i)=>{ if (!(i%2)) pin(x*0.96,y*0.96); });
+        // Opposite winding cuts out the cavity, including the spaces between teeth.
+        const count=integer(4,8), arc=n(100,174), bend=n(-6,6);
+        const width=n(6,11), tip=n(-1,7)*aspect;
+        let hole='M'+at(250,radius);
+        const start=90+arc/2;
+        const curve = a => `A${radius} ${radius*aspect} 0 0 0 ${at(a,radius)}`;
+        hole+=curve(start);
+        if (!teeth) hole+=curve(start-arc);
+        else for (let i=0;i<count;i++) {
+          const a=start-i*arc/count, b=a-arc/count, r=radius-n(6,10);
+          if (teeth===1) hole+='Q'+at((a+b)/2,r-6)+' '+at(b,radius);
+          if (teeth===2) hole+='L'+at((a+b)/2,r)+'L'+at(b,radius);
+          if (teeth===3) hole+='L'+at(a-2,r)+'L'+at(b+2,r)+'L'+at(b,radius);
+        }
+        hole+=curve(-70);
+        hole+=`C5 -12 ${bend+width*2} ${tip+7} ${bend} ${tip}
+          C${bend-width*2} ${tip+7} -5 -12 ${at(250,radius)}Z`;
+        path(contour(shell)+hole,base);
+      });
+      return teeth;
+    },
+    Fjord({ n, integer, turn, base, third, palette, group, path, anchor }) {
+      const form=integer(0,2);
+      oriented(turn*32,group,anchor,pin => {
+        if (form===0) {
+          const steps=integer(4,7), bend=n(1,15);
+          let d=`M-32 -40 C${bend} -35 -27 40 3 46 Q20 49 30 34`;
+          for (let i=0;i<steps;i++) {
+            const y=34-78*i/steps, x=27-i*32/steps;
+            d+=`L${x-n(7,13)} ${y-3} L${x-32/steps} ${y-78/steps}`;
+            pin(x,y);
+          }
+          path(d+'Q-35 -54 -32 -40Z',base);
+          pin(-32,-40);
+          pin(3,46);
+          return;
+        }
+        const brightness = c => c.slice(1).match(/../g).reduce((sum,x,i)=>sum+parseInt(x,16)*[0.21,0.72,0.07][i],0);
+        const water=mixHex([...palette].sort((a,b)=>brightness(b)-brightness(a))[0],'#ffffff',0.42);
+        const left=[n(-45,-30),n(-50,-35)], right=[n(32,45),n(-54,-40)];
+        const w=form===1?n(6,10):n(12,17);
+        const bank = side => {
+          const x=side*w;
+          return form===1 ? `M${x-9} -14 l16 9 -9 9 12 6 -8 8 7 6 -14 10`
+            : `M${x-6} -15 C${x+31} -8 ${x+20} 24 ${x-12} 31`;
+        };
+        // Both banks cover the edges of the same water surface.
+        const rim = x => form===1 ? [[x-9,-14],[x+7,-5],[x-2,4],[x+10,10],[x+2,18],[x+9,24],[x-5,34]] : [[x-6,-15],[x-12,31]];
+        if (form===1) path('M'+[...rim(-w),...rim(w).reverse()].join('L')+'Z',water,'none');
+        else path(bank(-1)+`L${w-12} 31 C${w+20} 24 ${w+31} -8 ${w-6} -15Z`,water,'none');
+        path(bank(-1)+`L-48 43 Q-48 12 ${left}Z`,base);
+        path(bank(1)+`L48 45 Q49 0 ${right}Z`,third);
+        pin(...left); pin(...right); pin(-48,43); pin(48,45);
+      });
+      return form;
+    },
+    Echo({ n, integer, turn, base, ink, group, path, anchor }) {
+      const form=integer(0,3), angle=n(0,360);
+      // One guaranteed repeat plus a Poisson draw (Knuth's product method).
+      let repeats=1;
+      for (let product=n(0,1);product>Math.exp(-1.45);product*=n(0,1)) repeats++;
+      const spacing=Math.min(n(10,16),44/repeats);
+      const radius=50-spacing*repeats/2;
+      const count=[10,5,3,12][form], aspect=n(0.7,1.03);
+      const points=Array.from({length:count},(_,i)=>{
+        const r=form===0 && i%2 ? n(0.43,0.73) : n(0.9,1.1);
+        const [x,y]=polar(turn*180+i*360/count,r*radius);
+        return [x,y*aspect];
+      });
+      if (form===1) points.splice(0,5,[radius,0],[-radius*0.9,-radius*aspect],[-radius*0.43,0],[-radius*0.9,radius*aspect]);
+      const d=contour(points,[0.25,0.25,0.05,0.48][form]);
+      for (let i=repeats;i>=0;i--) {
+        const [x,y]=polar(angle,(i-repeats/2)*spacing), fade=0.58*i/repeats;
+        group(`translate(${x} ${y})`,()=>path(d,mixHex(base,'#ffffff',fade),mixHex(ink,'#ffffff',fade)));
+        if (i===0 || i===repeats) for (const [u,v] of points) {
+          if (x*u+y*v>=0) anchor(x+u*0.9,y+v*0.9);
+        }
+      }
+      return form;
+    },
+    Mirth({ n, turn, light, accent, ink, group, path, anchor }) {
+      const w=n(36,51), h=n(35,50), span=n(58,80), depth=Math.min(n(9,15),(h-8)*(1-Math.cos(span*Math.PI/180))*0.64);
+      oriented(turn*180,group,anchor,pin => {
+        const boundary = (a,inset) => {
+          const [x,y]=polar(a,1);
+          return [x*(w-inset),y*(h-inset)];
+        };
+        const shell=Array.from({length:16},(_,i)=>boundary(i*22.5,n(-3,1)));
+        path(contour(shell),light);
+        shell.forEach(([x,y],i)=>{if (i%3===0) pin(x,y);});
+        const start=90-span, end=90+span+n(-6,6);
+        const rim=[], inside=[];
+        for (let i=0;i<=22;i++) {
+          const t=i/22, a=start+t*(end-start);
+          const [x,y]=boundary(a,8);
+          rim.push([x,y]);
+          inside.unshift([x,y-depth*4*t*(1-t)]);
+        }
+        path('M'+rim.concat(inside).join('L')+'Z',mixHex(accent,ink,0.24));
+      });
+      return Math.floor((turn+1)*2);
+    },
+    Lyric({ n, integer, turn, base, accent, light, group, path, circle, anchor }) {
+      const arch=n(0,1)<0.46, count=integer(3,4), radius=n(9,14);
+      const spread=n(10,15), bend=n(0,11);
+      let elongated=false;
+      oriented(turn*180,group,anchor,pin => {
+        for (let i=0;i<count;i++) {
+          const t=i-(count-1)/2, x=n(29,46), y=(arch?2:-23)+spread*t;
+          const color=n(0,1)<0.52 ? base : accent;
+          const last=arch ? -41+spread*t : y+27;
+          path(`M-33 ${20+t*3} C${-28+bend} ${-28+spread*t} ${x-12} ${last} ${x} ${y}`,'none',base,4);
+          const end=y+(arch?5:-5);
+          if (n(0,1)<0.23) {
+            elongated=true;
+            const dy=arch?10:-10;
+            path(`M${x+2} ${end}q-3 ${dy} 6 ${dy}q1 ${-dy} -6 ${-dy}Z`,color,'none');
+          } else circle(x+2,end,n(2.6,4.4),color,'none');
+        }
+        const body=Array.from({length:10},(_,i)=>{
+          const [x,y]=polar(i*36,n(0.86,1.18)*radius);
+          return [x-33,y+20];
+        });
+        path(contour(body),light);
+        for (const i of [3,5,7]) pin(...body[i]);
+      });
+      return (arch?'arch':'sweep')+(elongated?'-long':'-round');
+    },
+    Nexus({ n, integer, turn, base, light, accent, path, anchor }) {
+      const count=integer(2,4), radius=n(15,21);
+      const node=(x,y,r,fill) => {
+        const vertices=Array.from({length:9},(_,i)=>{
+          const [u,v]=polar(i*40,r*n(0.88,1.17));
+          return [x+u,y+v];
+        });
+        path(contour(vertices),fill);
+      };
+      const spread=count===2?n(71,174):360/count;
+      for (let i=0;i<count;i++) {
+        const angle=turn*180+i*spread+n(-13,13), length=n(34,48), size=n(5,10);
+        const [x,y]=polar(angle,length);
+        path(`M0 0Q${pointAt(angle+n(-14,14),length*0.67)} ${x} ${y}`,'none',base);
+        node(x,y,size,accent);
+        anchor(...polar(angle,length+size));
+      }
+      node(0,0,radius,light);
+      node(n(-1,1),n(-1,1),radius*n(0.48,0.63),base);
+      return count;
+    },
+    Fable({ seed, n, integer, turn, base, group, path, anchor }) {
+      const letter=String.fromCharCode(65+integer(0,25));
+      const width=n(0.78,1.19), height=n(0.88,1.12), slant=n(-0.1,0.1);
+      const gap=n(6.5,13.5), waist=n(-10,9), peak=n(-6,6);
+      const project=(x,y)=>[x*width+y*slant,y*height];
+      const candidates=[], landmarks=[], sidePins=[];
+      let glyph='';
+      // A candidate uses the actual endpoint and its neighboring point
+      // (the nearest control for a curve), so the extension stays tangent.
+      const terminal=([x,y],[u,v],curved=false)=>{
+        candidates.push({x,y,angle:Math.atan2(y-v,x-u)*180/Math.PI,curved});
+        landmarks.push([x,y]);
+      };
+      function line(points,ends='') {
+        glyph+='M'+points.join('L');
+        if (ends.includes('a')) terminal(points[0],points[1]);
+        if (ends.includes('b')) terminal(points.at(-1),points.at(-2));
+      }
+      const vertical=(x,ends='ab')=>line([[x,-38],[x,38]],ends);
+      const stem=(x=-25)=>{
+        vertical(x);
+        vertical(x+gap,'');
+        return x+gap;
+      };
+      const bar=(x,y,end,ends='b')=>line([[x,y],[end,y]],ends);
+      // Sample an existing bowl to terminate the inset on its boundary.
+      const cubic=(a,b,c,d,t)=>{
+        const u=1-t;
+        return a.map((v,i)=>u**3*v+3*u*u*t*b[i]+3*u*t*t*c[i]+t**3*d[i]);
+      };
+      const span=n(22,31);
+      switch (letter) {
+        case 'A': case 'V': {
+          const sign=letter==='A'?1:-1, foot=38*sign;
+          const a=[-32,foot], b=[peak,-foot], c=[32,foot];
+          line([a,b,c],'ab');
+          const t=gap/64;
+          line([[-32+gap,foot],[peak+(32-peak)*t,-foot+2*foot*t]]);
+          if (letter==='A') {
+            const y=waist+10, f=(y+38)/76;
+            bar(peak+(-32-peak)*f,y,peak+(32-peak)*f,'');
+          }
+          break;
+        }
+        case 'B': case 'P': case 'R': {
+          const x=stem(), y=waist+(letter==='P'?7:0);
+          const upper=n(29,46), lower=n(35,55);
+          glyph+=`M-25 -38H${x}C${upper} -40 ${upper} ${y-2} ${x} ${y}`;
+          if (letter==='B')
+            glyph+=`C${lower} ${y-1} ${lower} 41 ${x} 38H-25`;
+          if (letter==='R') line([[x,y],[span,38]],'b');
+          break;
+        }
+        case 'C': case 'G': {
+          const a=[span,n(-31,-19)], ctrl=[n(-46,-32),-81];
+          const b=[span,n(20,31)], bottom=[n(-49,-38),79];
+          glyph+=`M${a}C${ctrl} ${bottom} ${b}`;
+          terminal(a,ctrl,true);
+          const inset=[];
+          for (let i=0;i<=36;i++) {
+            const t=i/36;
+            const [u,v]=cubic(a,ctrl,bottom,b,0.21+t*0.58);
+            inset.push([fmt(u+gap*Math.sin(t*Math.PI)),fmt(v)]);
+          }
+          line(inset);
+          if (letter==='C') terminal(b,bottom,true);
+          else {
+            const y=waist*0.6+4;
+            line([b,[span,y],[0,y]],'b');
+            const target=span-gap;
+            let t=1;
+            while (t>0.65 && cubic(a,ctrl,bottom,b,t)[0]>target) t-=0.001;
+            line([[target,y],cubic(a,ctrl,bottom,b,t)]);
+          }
+          landmarks.push(b);
+          break;
+        }
+        case 'D': {
+          const x=stem();
+          glyph+=`M-25 -38H${x}C${n(32,49)} -40 ${n(32,49)} 40 ${x} 38H-25`;
+          landmarks.push([26,waist]);
+          break;
+        }
+        case 'E': case 'F': case 'L': {
+          const x=stem();
+          if (letter!=='L') {
+            bar(-25,-38,span);
+            bar(x,waist,n(10,21));
+          }
+          if (letter!=='F') bar(-25,38,n(22,33));
+          break;
+        }
+        case 'H': {
+          const x=stem();
+          vertical(span);
+          bar(x,waist,span,'');
+          break;
+        }
+        case 'I': case 'T': {
+          const w=letter==='I'?n(14,24):n(26,36);
+          bar(-w,-38,w,'ab');
+          for (const x of [-gap/2,gap/2]) vertical(x,'');
+          if (letter==='I') bar(-w,38,w,'ab');
+          else landmarks.push([gap/2,38]);
+          break;
+        }
+        case 'J': {
+          const x=n(12,21), y=n(7,20), hook=n(-27,-18);
+          bar(n(-19,-6),-38,x+n(7,14),'ab');
+          const join=cubic([x,y],[x,48],[hook,47],[hook,y+4],0.5);
+          glyph+=`M${x} -38V${y}C${x} 48 ${hook} 47 ${hook} ${y+4}`+
+            `M${x-gap} -38V${y}Q${x-gap} ${join[1]-3} ${join}`;
+          landmarks.push([hook,y+4]);
+          break;
+        }
+        case 'K': {
+          const x=stem();
+          line([[span,-38],[x,waist],[n(20,32),38]],'ab');
+          break;
+        }
+        case 'M': case 'N': {
+          const w=n(26,34);
+          vertical(-w); vertical(w);
+          if (letter==='M') {
+            const y=n(4,27);
+            line([[-w,-38],[peak,y],[w,-38]]);
+            for (const side of [-1,1]) {
+              const x=side*(w-gap);
+              line([[x,38],[x,-38+(y+38)*gap/(w-side*peak)]]);
+            }
+          } else {
+            line([[-w,-38],[w,38]]);
+            line([[-w,-38+76*gap/(2*w)],[w-gap,38]]);
+          }
+          break;
+        }
+        case 'O': case 'Q': {
+          const top=n(-5,5), bottom=n(-5,5), y=letter==='Q'?33:38;
+          const left=n(33,45), right=n(33,45), inner=left-gap/0.75;
+          glyph+=`M${top} -38C${-left} -38 ${-left} ${y} ${bottom} ${y}`+
+            `C${right} ${y} ${right} -38 ${top} -38`+
+            `M${top} -38C${-inner} -38 ${-inner} ${y} ${bottom} ${y}`;
+          landmarks.push([top,-38],[bottom,y],[-0.75*left,0]);
+          if (letter==='O') {
+            // Horizontal tangents at the two extrema point in opposite
+            // directions, so both curls turn away from the counter.
+            for (const t of [0.36,0.64]) {
+              sidePins.push(cubic([top,-38],[-left,-38],[-left,y],[bottom,y],t));
+              sidePins.push(cubic([top,-38],[right,-38],[right,y],[bottom,y],t));
+            }
+            candidates.push({x:top,y:-38,angle:0},{x:bottom,y,angle:180});
+          } else {
+            // A single descending sweep turns up to the right without
+            // doubling back. No separate ornament on the closed bowl.
+            const end=n(33,47), low=n(40,51), lift=n(6,23);
+            glyph+=`M${n(-1,8)} ${n(13,21)}C16 20 20 ${low} ${end-10} ${low}`+
+              `Q${end-3} ${low} ${end} ${low-lift}`;
+            landmarks.push([end,low-lift]);
+          }
+          break;
+        }
+        case 'S': {
+          const a=[span,-27], b=[-span,27], p=[-13,-61], q=[14,62];
+          const center=[peak,waist], left=[-54,waist], right=[54+2*peak,waist];
+          glyph+=`M${a}C${p} ${left} ${center}C${right} ${q} ${b}`;
+          // Keep the choice independent of letter proportions and flourishes.
+          if (random('Fable:S:side-bars:'+seed)()<0.5) {
+            // Intersect a vertical bar with each bowl. Parameterize both
+            // from the free tip toward the waist, reversing the lower cubic.
+            const doubleSide=(start,control,shoulder,sign)=>{
+              const at=t=>cubic(start,control,shoulder,center,t);
+              const x=at(0.6)[0]-sign*gap;
+              const intersection=(outside,inside)=>{
+                for (let i=0;i<18;i++) {
+                  const t=(outside+inside)/2;
+                  if (sign*(at(t)[0]-x)>0) inside=t;
+                  else outside=t;
+                }
+                return [x,at(inside)[1]];
+              };
+              line([intersection(0,0.6),intersection(1,0.6)]);
+            };
+            doubleSide(a,p,left,-1);
+            doubleSide(b,q,right,1);
+          } else {
+            // Offset one continuous stroke through the waist, tapering into
+            // each bowl so the two strokes never exchange sides.
+            const inset=[];
+            for (let i=0;i<=36;i++) {
+              const t=i/36;
+              const [u,v]=t<0.5 ? cubic(a,p,left,center,0.69+0.62*t)
+                : cubic(center,right,q,b,0.62*(t-0.5));
+              inset.push([fmt(u),fmt(v-gap*0.72*Math.sin(Math.PI*t))]);
+            }
+            line(inset);
+          }
+          terminal(a,p,true); terminal(b,q,true);
+          break;
+        }
+        case 'U': {
+          const y=n(2,17), bottom=(152-y)/3;
+          glyph+=`M-26 -38V${y}C-26 ${bottom} 26 ${bottom} 26 ${y}V-38`+
+            `M${-26+gap} -38V${y}Q${-26+gap} 33 0 ${(y+3*bottom)/4}`;
+          for (const x of [-26,26]) terminal([x,-38],[x,y]);
+          landmarks.push([0,38]);
+          break;
+        }
+        case 'W': {
+          const y=n(-26,-7);
+          line([[-38,-38],[-19,38],[peak,y],[19,38],[38,-38]],'ab');
+          for (const side of [-1,1]) {
+            const t=gap/(19-side*peak+19*(38-y)/76);
+            line([[side*(38-gap),-38],[side*19+(peak-side*19)*t,38+(y-38)*t]]);
+          }
+          landmarks.push([-19,38],[19,38]);
+          break;
+        }
+        case 'X':
+          line([[-span,-38],[span,38]],'ab');
+          line([[-span+gap,-38],[span+gap,38]]);
+          line([[-span,38],[span,-38]],'ab');
+          break;
+        case 'Y':
+          line([[-32,-38],[-gap/2,waist],[-gap/2,38]],'ab');
+          line([[-32+gap,-38],[gap/2,waist],[gap/2,38]]);
+          line([[gap/2,waist],[span,-38]],'b');
+          break;
+        case 'Z':
+          line([[-span,-38],[span,-38],[-span,38],[span,38]],'ab');
+          line([[span-gap,-38],[-span-gap,38]]);
+          break;
+      }
+      oriented(turn*31,group,anchor,pin=>{
+        group(`matrix(${width} 0 ${slant} ${height} 0 0)`,()=>{
+          path(glyph,'none',base,4);
+          const flourish=({x,y,angle,curved},original)=>{
+            const [dx,dy]=polar(angle,1);
+            const side=Math.sign(dx*y-dy*x)||1;
+            group(`translate(${x} ${y}) rotate(${angle}) scale(1 ${side})`,()=>{
+              if (curved) {
+                // Keep the extension monotone along the incoming tangent.
+                const length=n(6,13);
+                path(`M0 0Q${length*0.65} 0 ${length} ${n(2,6)}`,'none',base,4);
+                return;
+              }
+              const {radius,stemLength,stretch,sweep}=original ?? {
+                radius:n(5,9), stemLength:n(2,8), stretch:n(0.75,1.35),
+                sweep:n(0,1)<0.45 ? n(155,245) : n(310,430),
+              };
+              let d=`M0 0H${stemLength}`, u=stemLength, v=0;
+              const segments=Math.ceil(sweep/36), delta=sweep/segments;
+              const velocity=(i)=>{
+                const [a,b]=polar(delta*i,radius*(1-0.78*i/segments)*delta*Math.PI/180);
+                return [a*stretch,b];
+              };
+              for (let i=0;i<segments;i++) {
+                const [a,b]=velocity(i), [c,e]=velocity(i+1), [m,h]=velocity(i+0.5);
+                const endX=u+(a+4*m+c)/6, endY=v+(b+4*h+e)/6;
+                d+=`C${fmt(u+a/3)} ${fmt(v+b/3)} ${fmt(endX-c/3)} ${fmt(endY-e/3)} ${fmt(endX)} ${fmt(endY)}`;
+                u=endX; v=endY;
+              }
+              path(d,'none',base,4);
+            });
+          };
+          if (letter==='O') {
+            // Replay the original O ornament stream independently of the
+            // newer bowl geometry. The first three draws chose letter and pose.
+            const roll=layer('family:Fable:'+seed).n;
+            for (let i=0;i<3;i++) roll(0,1);
+            if (roll(0,1)<0.64) {
+              landmarks.splice(0,landmarks.length,...sidePins);
+              // The original curl used a longer stem and wider sweep.
+              const radius=roll(5,10), stemLength=roll(2,10), stretch=roll(0.63,1.56);
+              roll(0,1); // retired reverse-bend choice
+              const sweep=roll(0,1)<0.4 ? roll(168,260) : roll(340,510);
+              flourish(candidates[0],{radius,stemLength,stretch,sweep});
+              if (n(0,1)<0.4) flourish(candidates[1]);
+            }
+          } else if (candidates.length && n(0,1)<=0.66) {
+            flourish(candidates[integer(0,candidates.length-1)]);
+          }
+        });
+        for (const [u,v] of landmarks) pin(...project(u,v));
+      });
+      return letter;
+    },
+    Oracle({ n, turn, light, ink, base, group, path, circle, anchor }) {
+      const brow=n(0,1)<0.56, hook=n(0,1)<0.46;
+      const w=n(25,35), rise=n(13,23), depth=n(29,46), tilt=n(-7,7);
+      oriented(turn*180,group,anchor,pin => {
+        const lid=`M${-w} ${-tilt}Q0 ${-rise} ${w} ${tilt}`;
+        path(lid+`Q${n(-12,12)} ${depth} ${-w} ${-tilt}Z`,light);
+        const left=n(-55,-43), right=n(43,55);
+        path(`M${left} ${15-tilt} Q${-w-8} ${5-tilt} ${-w} ${-tilt}`,'none',ink,4);
+        path(lid+`Q${w+8} ${tilt+5} ${right} ${tilt+18}`,'none',ink,4);
+        const x=n(-6,6);
+        if (n(0,1)<0.48) circle(x,4,4,ink,'none');
+        else path(`M${x} 0l${n(-5,5)} 9`,'none',ink,4);
+        if (brow) path(`M-40 ${-7-tilt}Q0 ${-rise-23} 41 ${tilt-5}`,'none',base,4);
+        if (hook) path(`M${left+6} ${22-tilt}q9 -12 13 -2`,'none',base);
+        pin(left,15-tilt); pin(right,tilt+18); pin(0,depth/2);
+      });
+      return [brow,hook].join('-');
+    },
+    Yonder({ n, integer, turn, base, accent, light, group, path, circle, anchor }) {
+      const scene=integer(0,2), center=n(-12,12), curve=n(1,9), spread=n(25,42);
+      let route;
+      const horizon=x=>-7-curve*(1-(x/48)**2);
+      oriented(turn*(scene===2 ? 37 : 11),group,anchor,pin => {
+        path(`M-48 -7 Q0 ${-7-2*curve} 48 -7`,'none',base,4);
+        pin(-48,-7); pin(48,-7);
+        if (scene===1) {
+          const x=n(-17,17), r=n(7,12);
+          circle(x,horizon(x)-r-6,r,light,base);
+          pin(x,horizon(x)-2*r-6);
+        } else {
+          const count=integer(5,8);
+          for (let i=0;i<count;i++) {
+            const x=76*((i+0.5)/count-0.5), w=n(0.24,0.47)*76/count;
+            const y=horizon(x)-n(6,scene===2?25:35);
+            const roof=scene===2 ? [x+n(-2,2),y] : [x-w,y,x+w,y];
+            path(`M${x-w} ${horizon(x-w)} L${roof} L${x+w} ${horizon(x+w)}`,light,base);
+          }
+        }
+        route=integer(0,scene===2 ? 2 : 1);
+        if (route===2) return;
+        const top=horizon(center)+6, bend=(n(0,1)<0.5?-1:1)*n(8,18), bottom=n(38,49);
+        const lane=(t,side)=>{
+          const drift=route===0 ? bend*t*t : bend*Math.sin(t*2*Math.PI)*Math.sqrt(t);
+          return [center+drift+side*(3+spread*t**1.4),top+t*(bottom-top)];
+        };
+        const road=(side,start,end,steps,color)=>{
+          const points=Array.from({length:steps+1},(_,i)=>lane(start+(end-start)*i/steps,side));
+          path('M'+points.join('L'),'none',color,side===0?2:4);
+          if (side) pin(...points.at(-1));
+        };
+        for (const side of [-1,1]) road(side,0,1,30,base);
+        if (route===0) for (const t of [0.1,0.36,0.69]) road(0,t,t+0.09+t*0.14,6,accent);
+      });
+      return scene+'-'+['road','trail','none'][route];
+    },
+    Aether({ n, integer, turn, base, accent, group, path, anchor }) {
+      const form=integer(0,2), count=integer(14,24), aspect=n(0.71,1.09);
+      oriented(turn*180,group,anchor,pin => {
+        for (let i=0;i<count;i++) {
+          const a=(i+n(-0.17,0.17))*360/count;
+          const [x,y]=polar(a,n(39,44)), length=n(5,13);
+          const angle=a+n(-38,38), hook=n(0,1)<0.24;
+          group(`translate(${x} ${y*aspect}) rotate(${angle})`,()=>{
+            path(hook ? `M0 0q${length*0.65} 6 ${length} 1` : `M0 0h${length}`,
+              'none',base,n(2,6));
+          });
+          const [dx,dy]=polar(angle,length);
+          if (i%3===0) pin(x+dx,y*aspect+dy);
+        }
+        if (form===2) {
+          for (const side of [-1,1]) {
+            const x=side*17, y=side*n(6,13);
+            path(`M${x-13} ${y+4} c5 -17 18 8 26 -10`,'none',base,4);
+          }
+          path('M-2 2l3 -5','none',accent,4);
+        } else {
+          const angle=n(24,52), jitter=form===0 ? 8 : 1;
+          for (const direction of [angle,angle+n(69,104)]) {
+            const rows=integer(3,5);
+            for (let i=0;i<rows;i++) {
+              const y=46*(i/(rows-1)-0.5), half=Math.sqrt(34**2-y*y);
+              const p=x=>{
+                const [u,v]=rotatePoint(direction,x,y+n(-jitter,jitter));
+                return [u,v*aspect];
+              };
+              path('M'+p(-half)+'L'+p(half),'none',base,0.8,0.58);
+            }
+          }
+        }
+      });
+      return form;
+    },
+  };
+
+  function familyLayer(name, seed, palette, drive = null) {
     const attachments = [];
     const profile = traits.adornments[name];
     const record = (bodyTransform, color, point, extent = profile.suffixRadius * 1.5) => {
@@ -323,65 +1430,29 @@
     bits.push(
       `<g data-layer="family" data-trait="${esc(name)}" stroke-linecap="round" stroke-linejoin="round">`,
     );
-    // Global structures have their own composition instead of repeating a small symbol.
-    const globalStructure = kind === 'lattice' || kind === 'network';
-    const structureTransform = globalStructure
-      ? `translate(400 400) scale(${iconSize / 2}) ${mirrorTransform(seed, 'family', name, 0)} translate(-400 -400)`
-      : '';
-    if (globalStructure)
-      bits.push(
-        `<g data-icon-scale="${iconSize}" transform="translate(400 400) scale(${iconSize / 2}) ${mirrorTransform(seed, 'family', name, 0)} translate(-400 -400)">`,
-      );
-    if (kind === 'lattice') {
-      const rotation = n(0, 180),
-        size = n(0.65, 1.2),
-        spacing = n(32, 72),
-        missing = n(0.08, 0.32);
-      const cells = Math.floor(540 / spacing),
-        half = (cells * spacing) / 2;
-      bits.push(
-        `<g data-lattice="mesh" transform="translate(400 400) rotate(${fmt(rotation)}) scale(${fmt(size)})" data-spacing="${fmt(spacing)}">`,
-      );
-      // Each edge is drawn once: omitted edges stay genuinely empty.
-      for (let row = 0; row <= cells; row++)
-        for (let col = 0; col <= cells; col++) {
-          const x = -half + col * spacing,
-            y = -half + row * spacing;
-          bits.push(`<g color="${palette[(row + col) % palette.length]}">`);
-          if (col < cells && n(0, 1) > missing) line(x, y, x + spacing, y);
-          if (row < cells && n(0, 1) > missing) line(x, y, x, y + spacing);
-          if (n(0, 1) > 0.25) {
-            circle(x, y, 2, 'currentColor', 'none');
-            record(
-              `${structureTransform} translate(400 400) rotate(${fmt(rotation)}) scale(${fmt(size)})`,
-              palette[(row + col) % palette.length],
-              [fmt(x), fmt(y), (Math.atan2(y, x) * 180) / Math.PI],
-              Math.max(56, profile.suffixRadius * 1.5) / fmt(size),
-            );
-          }
-          bits.push('</g>');
-        }
-      bits.push('</g>');
-    } else if (kind === 'network') {
-      const nodes = Array.from({ length: count }, () => [n(140, 660), n(140, 660)]);
-      bits.push(`<g color="${palette[0]}">`);
-      nodes.forEach(([x, y], i) => {
-        nodes
-          .map(([a, b], j) => ({ j, d: Math.hypot(x - a, y - b) }))
-          .filter((v) => v.j !== i)
-          .sort((a, b) => a.d - b.d)
-          .slice(0, 3)
-          .forEach(({ j }) => line(x, y, ...nodes[j], 1));
-        const radius = i % 5 === 0 ? 15 : 6;
-        circle(x, y, radius, 'currentColor');
-        record(`${structureTransform} translate(${fmt(x)} ${fmt(y)})`, palette[0], [
-          0,
-          0,
-          (Math.atan2(y - 400, x - 400) * 180) / Math.PI,
-        ]);
+    if (illustrated[name]) {
+      const pose = random('pose:' + name + ':' + seed);
+      const turn = pose() * 2 - 1;
+      const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : name === 'Yonder' ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const [base, accent, third = base] = palette;
+      const ink = mixHex(base, '#000000', 0.53);
+      const light = mixHex(base, '#ffffff', 0.36);
+      const integer = (lo, hi) => Math.floor(n(lo, hi + 1));
+      const anchor = (x, y, angle = Math.atan2(y, x) * 180 / Math.PI) =>
+        record(transform, accent, [x, y, angle], 11);
+      const group = (movement, draw) => {
+        bits.push(`<g transform="${movement}">`);
+        draw();
+        bits.push('</g>');
+      };
+      bits.push(`<g data-family-body="0" transform="${transform}" color="${ink}">`);
+      const variant = illustrated[name]({
+        drive, seed, n, integer, turn, palette, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
       });
-      bits.push('</g>');
-    } else {
+      bits.push('</g></g>');
+      return { svg: bits.join(''), name, kind, attachments, variant, size };
+    }
       for (let i = 0; i < 1; i++) {
         const angle = n(0, Math.PI * 2),
           radius = Math.sqrt(n(0, 1)) * 12,
@@ -391,21 +1462,12 @@
           color = palette[i % palette.length];
         const rotation = [
           'rain',
-          'icicle',
           'tower',
-          'book',
           'harp',
           'ship',
           'hyrax',
           'ibex',
-          'face',
-          'uvula',
-          'dumpling',
-          'yolk',
-          'notes',
-          'horizon',
           'valley',
-          'fjord',
         ].includes(kind)
           ? n(-12, 12)
           : n(-180, 180);
@@ -413,60 +1475,11 @@
         if (kind !== 'jumble') profile.points.forEach((point) => record(transform, color, point));
         bits.push(`<g data-family-body="0" transform="${transform}" color="${color}">`);
         switch (kind) {
-          case 'spark':
-            star(n(40,50), param + Math.floor(n(-1,2)), n(0.12,0.28));
-            for (let k = 0; k < 3; k++) line(0, -30, k * 13 - 12 + n(-4,4), n(-60,-45));
-            break;
-          case 'echo': {
-            const rings = Math.floor(n(4,7)), spacing = n(8,11), offset = n(2,7);
-            for (let k = 0; k < rings; k++)
-              circle(k * offset, 0, 10 + k * spacing, 'none', 'currentColor', 2, 1 - k * 0.15);
-            break;
-          }
-          case 'face':
-            circle(0, 0, 40, 'currentColor', 'none', 1, 0.18);
-            path(`M-25 -10q10 ${n(-19,-7)} 20 0M8 -10q10 ${n(-19,-7)} 20 0M-22 8Q0 ${n(30,55)} 25 8Z`, 'currentColor');
-            break;
-          case 'glitch':
-            for (let k = 0; k < 6; k++)
-              rect(n(-45, 20), k * 12 - 35, n(15, 70), n(3, 9), 'currentColor', n(0.3, 0.9));
-            line(-45, -40, 25, -40);
-            break;
-          case 'flower': {
-            const petals = param + Math.floor(n(-2,3)), width = n(32,49), length = n(65,80);
-            for (let k = 0; k < petals; k++) {
-              bits.push(`<g transform="rotate(${(k * 360) / petals})">`);
-              path(`M0 0C-${width} -26 -27 -${length} 0 -49C27 -${length} ${width} -26 0 0`, 'currentColor', 'none', 1, 0.5);
-              bits.push('</g>');
-            }
-            circle(0, 0, 10, 'currentColor');
-            break;
-          }
           case 'pulse':
             for (let k = 0; k < 3; k++)
               circle(0, 0, 20 + k * 15, 'none', 'currentColor', 2, 0.7 - k * 0.2);
             path(`M-60 0L-38 0 -29 ${n(-22,-10)} -19 ${n(12,25)} -8 ${n(-48,-28)} 4 ${n(12,30)} 13 0 60 0`, 'none', 'currentColor', 4);
             break;
-          case 'ribbon': {
-            const bend = n(-75,-45);
-            path(
-              `M-65 20C-20 ${bend-20} 20 ${-bend+20} 65 -20C20 ${-bend-15} -20 ${bend+15} -65 20Z`,
-              'currentColor',
-              'none',
-              1,
-              0.25,
-            );
-            path(`M-60 20C-20 ${bend} 20 ${-bend} 60 -20`, 'none', 'currentColor', 1);
-            break;
-          }
-          case 'branch': {
-            path('M-50 48Q-5 5 40 -50M-5 5l-40 -12M10 -12l35 7', 'none', 'currentColor', 4);
-            for (let k = 0; k < 7; k++) {
-              const t = k * 12 - 40;
-              path(`M${t} ${-t}l${n(-18,-7)} ${n(-22,-9)} ${n(15,24)} ${n(3,10)}Z`, 'currentColor');
-            }
-            break;
-          }
           case 'ember': {
             const charred = !!param;
             const count = Math.floor(n(charred ? 5 : 7, charred ? 9 : 12));
@@ -511,36 +1524,6 @@
             }
             break;
           }
-          case 'book': {
-            const height = n(54,72), opening = n(0.76,1);
-            const left = n(44,54)*opening, right = n(44,54)*opening;
-            const top = n(-27,-18), bottom = top+height;
-            const rise = n(8,17), leftBow = n(9,20), rightBow = n(9,20);
-            const layers = Math.floor(n(1,4));
-            for(let k=layers-1;k>=0;k--) {
-              const offset=k*3;
-              path(`M0 ${top+offset}Q${-left/2} ${top-leftBow+offset} ${-left} ${top-rise+offset}V${bottom-rise+offset}Q${-left/2} ${bottom-leftBow+offset} 0 ${bottom+offset}Q${right/2} ${bottom-rightBow+offset} ${right} ${bottom-rise+offset}V${top-rise+offset}Q${right/2} ${top-rightBow+offset} 0 ${top+offset}Z`,'none','currentColor',k?1:3);
-            }
-            line(0,top,0,bottom);
-            for(const side of [-1,1]) {
-              const width=side<0?left:right, rows=Math.floor(n(2,5));
-              const spacing=(height-24)/rows;
-              for(let k=0;k<rows;k++) {
-                const indent=n(7,13), length=n(0.48,0.78)*(width-indent-4);
-                const x=side<0?-width+indent:indent;
-                const y=top+10+k*spacing-rise*(side<0?0.7:0.25);
-                path(`M${x} ${y}q${length/2} ${n(-3,1)} ${length} ${side<0?n(2,6):n(-6,-2)}`);
-              }
-            }
-            const stars=Math.floor(n(1,4));
-            for(let k=0;k<stars;k++) {
-              const x=stars===1?n(12,30): -30+k*60/(stars-1)+n(-4,4);
-              bits.push(`<g transform="translate(${x} ${top-rise-n(8,16)}) rotate(${n(-35,35)}) scale(${n(0.13,0.26)})">`);
-              star();
-              bits.push('</g>');
-            }
-            break;
-          }
           case 'glint':
             star(n(40,50), param, n(0.06,0.19));
             circle(0, 0, n(5,11), 'currentColor', 'none', 1, 0.3);
@@ -553,10 +1536,6 @@
               6,
             );
             path('M-24 0Q-25 -28 2 -28', 'none', 'currentColor', 1);
-            break;
-          case 'icicle':
-            path(`M-24 -45L${n(-19,-8)} ${n(10,30)} 0 65 ${n(8,18)} ${n(-5,15)} 22 -45Z`, 'currentColor', 'currentColor', 2, 0.25);
-            path('M0 -42V62M-20 -35L0 5 17 -28');
             break;
           case 'jumble': {
             const shapes = jumbleGeometry(seed);
@@ -611,28 +1590,6 @@
             }
             break;
           }
-          case 'cloud': {
-            const bumps=Math.floor(n(4,8)), rx=n(46,60), ry=n(28,43);
-            const points=Array.from({length:bumps},(_,k)=>{const a=Math.PI+k*Math.PI/(bumps-1);return [rx*Math.cos(a),ry*Math.sin(a)+8];});
-            let d='M'+points[0].join(' ');
-            for(let k=1;k<points.length;k++){
-              const a=points[k-1], b=points[k], mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2, len=Math.hypot(mx,my-8)||1, puff=n(10,22);
-              d+=`Q${mx+mx/len*puff} ${my+(my-8)/len*puff} ${b.join(' ')}`;
-            }
-            d+=`Q${rx*.8} ${n(25,39)} 0 ${n(24,35)}Q${-rx*.8} 36 ${points[0].join(' ')}Z`;
-            path(d,'currentColor','none',1,n(0.28,0.48));
-            path(`M-${rx*.7} 39H${rx*.7}`,'none','currentColor',2,0.6);
-            break;
-          }
-          case 'eye': {
-            const height = n(40,62), pupil = n(-8,8);
-            path(`M-55 0Q0 -${height} 55 0Q0 ${height} -55 0Z`);
-            circle(pupil, 0, 18);
-            circle(pupil, 0, n(5,9), 'currentColor');
-            circle(0, 0, 60, 'none', 'currentColor', 1, 0.35);
-            for (let k = 0; k < 4; k++) line(-30 + k * 20, -35, -35 + k * 23, -48);
-            break;
-          }
           case 'pollen': {
             circle(0, 0, 28, 'currentColor', 'none', 1, 0.25);
             const spines = Math.floor(n(9,16));
@@ -657,19 +1614,6 @@
               bits.push(
                 `<ellipse cx="0" cy="0" rx="${k * 13}" ry="${k * aspect}" fill="none" stroke="currentColor" opacity="${1 - k * 0.13}"/>`,
               );
-            break;
-          }
-          case 'gear': {
-            const teeth = param + Math.floor(n(-3,4)), root = n(32,41);
-            let d = '';
-            for (let k = 0; k < teeth * 4; k++) {
-              const a = (k * Math.PI * 2) / (teeth * 4),
-                r = k % 4 < 2 ? 48 : root;
-              d += (k ? 'L' : 'M') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
-            }
-            path(d + 'Z', 'currentColor', 'none', 1, 0.65);
-            circle(0, 0, n(17,24), palette[(i + 1) % palette.length]);
-            circle(0, 0, 8);
             break;
           }
           case 'tangle': {
@@ -724,40 +1668,6 @@
             path(d + 'Z', 'currentColor', 'none', 1, 0.55);
             break;
           }
-          case 'wood': {
-            const rings = Math.floor(n(5, 10)), aspect = n(0.72, 1.12);
-            const cx = n(-10, 10), cy = n(-8, 8);
-            const phase = n(0, Math.PI * 2), phase2 = n(0, Math.PI * 2);
-            const warp = n(0.06, 0.16), warp2 = n(0.025, 0.07);
-            const spacing = Array.from({length: rings}, () => n(0.65, 1.4));
-            const total = spacing.reduce((a,b) => a+b, 0);
-            let radius = 0;
-            for (let k = 0; k < rings; k++) {
-              radius += 53 * spacing[k] / total;
-              let d = '';
-              for (let j = 0; j < 96; j++) {
-                const a = j * Math.PI * 2 / 96;
-                const r = radius * (1 + warp * Math.sin(3*a+phase) + warp2*Math.cos(5*a+phase2));
-                const drift = 1-radius/53;
-                d += (j ? 'L' : 'M') + fmt(cx*drift+r*Math.cos(a)) + ' ' + fmt(cy*drift+aspect*r*Math.sin(a));
-              }
-              path(d+'Z', 'none', 'currentColor', n(1.2, 2.5));
-            }
-            break;
-          }
-          case 'horizon': {
-            const bend = n(-45,-25);
-            for (let k = 0; k < 4; k++)
-              path(
-                `M-70 ${k * 18 - 25}q35 ${bend + k * 6} 70 0t70 0`,
-                'none',
-                'currentColor',
-                3,
-                1 - k * 0.2,
-              );
-            circle(n(5,35), -45, n(7,13), 'currentColor', 'none', 1, 0.5);
-            break;
-          }
           case 'wind': {
             const curl = n(32,58);
             path(
@@ -766,16 +1676,6 @@
               'currentColor',
               2,
             );
-            break;
-          }
-          case 'neuron': {
-            const arms = Math.floor(n(5,10));
-            circle(0, 0, 15, 'currentColor', 'none', 1, 0.5);
-            for (let k = 0; k < arms; k++) {
-              bits.push(`<g transform="rotate(${(k * 360) / arms})">`);
-              path(`M0 0L8 -30 -5 -55M8 -30L${n(18,35)} -42M-5 -55L-18 -${n(58,70)}M-5 -55L3 -${n(62,75)}`);
-              bits.push('</g>');
-            }
             break;
           }
           case 'road': {
@@ -797,25 +1697,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'eddy':
-            spiral(50, n(1.8,3.4), n(2,4));
-            path('M35 -30l20 5 -10 -18');
-            break;
-          case 'fjord': {
-            const width=n(46,62), gap=n(12,24);
-            for(const side of [-1,1]){
-              path(`M${side*width} -55L${side*n(16,32)} ${n(-38,-22)} ${side*n(25,43)} ${n(-10,5)} ${side*gap*.35} ${n(17,32)} ${side*gap} 55`,'none','currentColor',n(5,9),n(0.45,0.95));
-            }
-            path(`M0 -55Q${n(-20,-7)} 0 0 15T0 55`,'none','currentColor',n(1,3),n(0.3,0.8));
-            break;
-          }
-          case 'dumpling': {
-            path('M-53 5Q0 -65 53 5Q0 60 -53 5Z', 'currentColor', 'currentColor', 2, 0.3);
-            const pleats = param + Math.floor(n(-2,2));
-            for (let k = 0; k < pleats; k++)
-              path(`M${-38 + k * 76 / (pleats - 1)} ${-10 - Math.sin((k / (pleats - 1)) * Math.PI) * 20}l4 22`);
             break;
           }
           case 'hyrax': {
@@ -850,30 +1731,6 @@
             );
             path('M-12 -7Q0 8 12 -7');
             break;
-          case 'snake': {
-            const amplitude=n(17,32), waves=n(2.5,3.5), bands=param+Math.floor(n(-2,3)), phase=n(-0.3,0.3);
-            const point=t=>[t*120-60,Math.sin(t*Math.PI*waves+phase)*amplitude];
-            const segment=(a,b)=>Array.from({length:13},(_,k)=>{const p=point(a+(b-a)*k/12);return (k?'L':'M')+p.join(' ');}).join(' ');
-            path(segment(0,1),'none','currentColor',12);
-            for(let k=0;k<bands;k++){
-              const t=(k+0.5+n(-0.2,0.2))/bands, half=n(0.018,0.035);
-              bits.push('<g stroke-linecap="butt">');
-              path(segment(Math.max(0,t-half),Math.min(1,t+half)),'none',palette[(i+1)%palette.length],12);
-              bits.push('</g>');
-            }
-            circle(...point(1),10,'currentColor');
-            break;
-          }
-          case 'notes': {
-            const lift = n(-12,12);
-            circle(-25, 25, 11, 'currentColor');
-            line(-15, 25, -15, -35, 3);
-            const beamY = -45 + 2 * lift;
-            line(-15, -35, 28, beamY, 5);
-            line(28, beamY, 28, 15 + lift, 3);
-            circle(18, 15 + lift, 11, 'currentColor');
-            break;
-          }
           case 'resin': {
             const x = n(-10,15), y = n(-10,15);
             path(`M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z`, 'currentColor', 'none', 1, 0.45);
@@ -935,16 +1792,6 @@
             circle(n(-5, 5), n(-5, 5), n(12, 21), palette[(i + 1) % palette.length], 'none');
             break;
           }
-          case 'uvula': {
-            const width = n(38, 52), height = n(43, 60);
-            const shoulder = n(5, 20), curvature = n(6, 19);
-            const neck = n(5, 10), bulb = n(9, 17);
-            const drop = n(-8, 13), roundness = n(15, 29);
-            const lean = n(-9, 9);
-            path(`M-${width} 30Q-${width + curvature} -${height + shoulder} 0 -${height}Q${width + curvature} -${height + shoulder} ${width} 30`, 'none', 'currentColor', 5);
-            path(`M-${neck} -${height - 4}C-${neck} -20 ${lean-bulb} ${drop-12} ${lean-bulb} ${drop}Q${lean} ${drop+roundness} ${lean+bulb} ${drop}C${lean+bulb} ${drop-12} ${neck} -20 ${neck} -${height-4}Z`, 'currentColor', 'none', 1, 0.6);
-            break;
-          }
           case 'cube':
             path('M0 -40L35 -20 35 20 0 40 -35 20 -35 -20Z', 'currentColor', 'none', 1, 0.35);
             path('M-35 -20L0 0 35 -20M0 0V40M0 -40V0');
@@ -987,28 +1834,6 @@
             path(wave);
             break;
           }
-          case 'yolk': {
-            const rx = n(46, 58), ry = n(40, 53);
-            const lobes = Math.floor(n(3, 7)), phase = n(0, Math.PI*2);
-            const phase2 = n(0, Math.PI*2), spread = n(0.07, 0.17);
-            let d = '';
-            for (let k = 0; k < 100; k++) {
-              const a = k*Math.PI*2/100;
-              const r = 1 + spread*Math.sin(lobes*a+phase) + 0.045*Math.cos(2*a+phase2);
-              d += (k ? 'L' : 'M') + fmt(rx*r*Math.cos(a)) + ' ' + fmt(ry*r*Math.sin(a));
-            }
-            const eggWhite = mixHex(color, '#ffffff', 0.82);
-            const yolkFill = mixHex(palette[(i + 1) % palette.length], '#f4be20', 0.55);
-            const yolkHighlight = mixHex(yolkFill, '#ffffff', 0.45);
-            path(d+'Z', eggWhite, 'currentColor', 2);
-            const yolkR = n(18, 27);
-            const clearance = Math.max(0, Math.min(rx,ry)*(1-spread-0.045)-yolkR-3);
-            const angle = n(0, Math.PI*2), offset = n(0, Math.min(13,clearance));
-            const yolkX = Math.cos(angle)*offset, yolkY = Math.sin(angle)*offset;
-            circle(yolkX, yolkY, yolkR, yolkFill, 'none');
-            circle(yolkX-yolkR*0.29, yolkY-yolkR*0.33, yolkR*n(0.18,0.29), yolkHighlight, 'none');
-            break;
-          }
           case 'ferment': {
             const radius = n(23, 32), aspect = n(0.82, 1.15);
             const buds = Math.floor(n(1, 4)), phase = n(0, Math.PI*2);
@@ -1035,37 +1860,6 @@
         }
         bits.push('</g>');
       }
-    }
-    if (globalStructure) {
-      bits.push('</g>');
-      // Keep three well-separated peripheral nodes, rather than internal
-      // intersections. The stored frames still match the SVG node exactly.
-      const center = kind === 'network' ? 400 : 0;
-      const eligible =
-        kind === 'lattice'
-          ? attachments.filter((a) => {
-              const scale = Number(a.bodyTransform.match(/scale\(([\d.]+)\)$/)[1]);
-              return Math.hypot(a.point[0], a.point[1]) * scale <= 205;
-            })
-          : attachments;
-      const candidates = [...(eligible.length >= 3 ? eligible : attachments)].sort(
-        (a, b) =>
-          Math.hypot(b.point[0] - center, b.point[1] - center) -
-          Math.hypot(a.point[0] - center, a.point[1] - center),
-      );
-      const selected = [candidates.shift()];
-      while (selected.length < 3 && candidates.length) {
-        candidates.sort((a, b) => {
-          const distance = (p) =>
-            Math.min(
-              ...selected.map((q) => Math.hypot(p.point[0] - q.point[0], p.point[1] - q.point[1])),
-            );
-          return distance(b) - distance(a);
-        });
-        selected.push(candidates.shift());
-      }
-      attachments.splice(0, attachments.length, ...selected.map((a, id) => ({ ...a, id })));
-    }
     bits.push('</g>');
     return { svg: bits.join(''), name, kind, attachments };
   }
@@ -1933,8 +2727,10 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         if (!stroke || stroke[1] === 'none') return element;
         const width = Number(element.match(/\bstroke-width="([^"]+)"/)?.[1] ?? 1);
         const filled = /\bfill="(?!none")[^"]+"/.test(element);
-        if (thumbnail && !filled && width < 2) return '';
-        const weight = thumbnail
+        // Fine crosshatching is part of Aether's silhouette even in icons.
+        const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
+        if (thumbnail && !filled && width < 2 && !hairline) return '';
+        const weight = hairline ? (thumbnail ? 0.55 : 0.9) : thumbnail
           ? 1
           : category === 'prefix'
             ? Math.max(1.15, Math.min(width, 3))
@@ -1967,13 +2763,44 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const title = [prefix, suffix, family].join(' ');
     const instances = instanceLayout(seed);
     const crowded = instances.length >= 7;
+    const wheels = [];
+    const chainRoll = random('chain:' + seed)();
+    const chainMode = chainRoll < 0.55 ? 'bare' : instances.length === 2 ? 'pair' : 'exit';
+    // A paired drive has a common pitch. Choose an even tooth count for
+    // opposite tangencies and fit a whole number of links between centers.
+    let pair = null;
+    if (family === 'Sprocket' && chainMode === 'pair') {
+      const [a,b]=instances;
+      const dx=fmt(b.x)-fmt(a.x), dy=fmt(b.y)-fmt(a.y);
+      const distance=Math.hypot(dx,dy);
+      const teeth=8+2*Math.floor(random('paired-teeth:'+seed)()*5);
+      const chord=2*Math.sin(Math.PI/teeth);
+      const nominal=39*1.7*iconScale('family',family)*(a.scale+b.scale)/2;
+      const links=Math.max(Math.ceil(2.9/chord),Math.round(distance/(nominal*chord)));
+      pair={ teeth, radius:distance/(links*chord),
+        axis:Math.atan2(dy,dx)*180/Math.PI+90-180/teeth };
+    }
     const specimenArt = instances
       .map((instance, index) => {
         const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
-        const application = familyLayer(family, instanceSeed, palette);
-        // Meshes fill a wider native frame than an individual silhouette.
-        const scale =
-          instance.scale * (['lattice', 'network'].includes(application.kind) ? 0.65 : 1);
+        let drive=null;
+        if (pair) {
+          const [x,y]=polar(pair.axis,1);
+          const mirror=mirrorFor(instanceSeed,'family',family,0);
+          drive={ teeth:pair.teeth, size:pair.radius/(39*fmt(instance.scale)),
+            phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI };
+        }
+        const application = familyLayer(family, instanceSeed, palette, drive);
+        const scale = instance.scale;
+        if (family === 'Sprocket') {
+          const mirror=mirrorFor(instanceSeed,'family',family,0);
+          const [x,y]=application.attachments[0].point;
+          wheels.push({
+            x:fmt(instance.x), y:fmt(instance.y), radius:39*fmt(scale)*application.size,
+            step:360/application.attachments.length,
+            phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI,
+          });
+        }
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
         const adornments = suffixLayer(
           suffix, instanceSeed, palette, application, Number(fmt(scale)), crowded,
@@ -1981,7 +2808,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
       .join('');
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${cropPath(seed)}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${cropPath(seed)}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette), 'family', thumbnail) : ''}</g></svg>`;
   }
   root.FunfectionArt = {
     render,
