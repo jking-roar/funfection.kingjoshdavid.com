@@ -656,15 +656,26 @@
       const mode=integer(0,2);
       oriented(turn*180,group,anchor,pin => {
         if (!mode) {
-          const rows=integer(9,14), aspect=n(0.64,1.1);
-          for (let i=0;i<rows;i++) {
-            const y=35*(2*i/(rows-1)-1), half=aspect*Math.sqrt(37**2-y*y);
-            const x=n(-18,18), gap=n(-half*0.6,half*0.6);
-            rect(x-half,y,half+gap,n(2,4),base);
-            rect(x+gap+4,y+n(-4,4),half-gap,n(2,4),accent);
-            pin(x-half,y);
-            pin(x+half+4,y);
+          // Slice a solid, pointed shield. Only the narrow stolen bands
+          // move, leaving matching gaps between the intact large pieces.
+          const width=n(29,40), shoulder=n(-21,-13);
+          const edge=y=>y<shoulder ? width*(y+43)/(shoulder+43) :
+            y<12 ? width-(y-shoulder)*0.14 : (width-(12-shoulder)*0.14)*(44-y)/32;
+          const section=(top,bottom,offset,fill)=>{
+            const levels=[top,...[shoulder,12].filter(y=>y>top && y<bottom),bottom];
+            const side=sign=>levels.map(y=>[offset+sign*edge(y),y]);
+            path('M'+side(-1).concat(side(1).reverse()).join('L')+'Z',fill);
+          };
+          let top=-43;
+          for (const y of [n(-28,-20),n(-10,-3),n(7,14),n(22,28)]) {
+            const height=n(3,6), shift=(n(0,1)<0.5?-1:1)*n(11,24);
+            section(top,y,0,light);
+            section(y+0.6,y+height-0.6,shift,accent);
+            pin(shift+Math.sign(shift)*edge(y),y);
+            top=y+height;
           }
+          section(top,44,0,light);
+          pin(0,-43); pin(0,44);
         } else if (mode===1) {
           const radius=n(9,14), count=integer(2,4);
           for (let i=0;i<count;i++) {
