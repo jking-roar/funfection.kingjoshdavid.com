@@ -831,6 +831,32 @@
       });
       return Math.floor((turn+1)*2);
     },
+    Lyric({ n, integer, turn, base, accent, light, group, path, circle, anchor }) {
+      const arch=n(0,1)<0.46, count=integer(3,4), radius=n(9,14);
+      const spread=n(10,15), bend=n(0,11);
+      let elongated=false;
+      oriented(turn*180,group,anchor,pin => {
+        for (let i=0;i<count;i++) {
+          const t=i-(count-1)/2, x=n(29,46), y=(arch?2:-23)+spread*t;
+          const color=n(0,1)<0.52 ? base : accent;
+          const last=arch ? -41+spread*t : y+27;
+          path(`M-33 ${20+t*3} C${-28+bend} ${-28+spread*t} ${x-12} ${last} ${x} ${y}`,'none',base,4);
+          const end=y+(arch?5:-5);
+          if (n(0,1)<0.23) {
+            elongated=true;
+            const dy=arch?10:-10;
+            path(`M${x+2} ${end}q-3 ${dy} 6 ${dy}q1 ${-dy} -6 ${-dy}Z`,color,'none');
+          } else circle(x+2,end,n(2.6,4.4),color,'none');
+        }
+        const body=Array.from({length:10},(_,i)=>{
+          const [x,y]=polar(i*36,n(0.86,1.18)*radius);
+          return [x-33,y+20];
+        });
+        path(contour(body),light);
+        for (const i of [3,5,7]) pin(...body[i]);
+      });
+      return (arch?'arch':'sweep')+(elongated?'-long':'-round');
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -931,7 +957,6 @@
           'ship',
           'hyrax',
           'ibex',
-          'notes',
           'horizon',
           'valley',
         ].includes(kind)
@@ -1261,16 +1286,6 @@
             );
             path('M-12 -7Q0 8 12 -7');
             break;
-          case 'notes': {
-            const lift = n(-12,12);
-            circle(-25, 25, 11, 'currentColor');
-            line(-15, 25, -15, -35, 3);
-            const beamY = -45 + 2 * lift;
-            line(-15, -35, 28, beamY, 5);
-            line(28, beamY, 28, 15 + lift, 3);
-            circle(18, 15 + lift, 11, 'currentColor');
-            break;
-          }
           case 'resin': {
             const x = n(-10,15), y = n(-10,15);
             path(`M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z`, 'currentColor', 'none', 1, 0.45);
