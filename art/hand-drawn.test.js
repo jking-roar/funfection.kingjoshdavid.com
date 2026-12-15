@@ -56,3 +56,52 @@ test('Aether keeps its fine strokes and Uvula uses a real cutout', () => {
   assert.match(art.readableStrokes(hatch, 'family', true), /stroke-width="0.55"/);
   assert.match(specimen('Uvula', 11).svg, /ZM[^"]+Z/);
 });
+
+test('Fable covers the alphabet and Yonder separates terrain from route', () => {
+  const letters = new Set(), routes = new Set();
+  for (let i = 0; i < 500; i++) {
+    letters.add(specimen('Fable', i).variant);
+    routes.add(specimen('Yonder', i).variant);
+  }
+  assert.equal([...letters].sort().join(''), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  assert.deepEqual(routes, new Set([
+    '0-road', '0-trail', '1-road', '1-trail', '2-road', '2-trail', '2-none',
+  ]));
+});
+
+test('Spark keeps the perimeter open and shades it with two sets of three strokes', () => {
+  for (let i = 0; i < 50; i++) {
+    const { svg, variant } = specimen('Spark', i);
+    const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(paths.length, variant + 6);
+    assert.ok(paths.every(d => !/[zZ]/.test(d)));
+    assert.ok(paths.slice(-6).every(d => d.includes('L')));
+  }
+});
+
+test('Sprocket chains close at uniform pitch or leave the plate at both ends', () => {
+  let loops = 0, exits = 0;
+  for (let i = 0; i < 100; i++) {
+    const svg = art.render({ family:'Sprocket', prefix:'Neon', suffix:'Crackle', seed:String(i) }, catalog);
+    const chain = svg.split('data-chain="')[1];
+    if (!chain) continue;
+    const joints = [...chain.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)]
+      .map(m => [Number(m[1]), Number(m[2])]);
+    const links = chain.match(/<path /g).length;
+    if (chain.startsWith('pair')) {
+      loops++;
+      assert.equal(joints.length, links);
+      const lengths = joints.map(([x,y], j) => {
+        const next = joints[(j+1) % joints.length];
+        return Math.hypot(x-next[0], y-next[1]);
+      });
+      // Circle coordinates are rounded to two decimal places.
+      assert.ok(Math.max(...lengths)-Math.min(...lengths) < 0.04);
+    } else {
+      exits++;
+      assert.equal(joints.length, links + 1);
+      for (const [x,y] of [joints[0], joints.at(-1)]) assert.ok(Math.hypot(x-400,y-400)>500);
+    }
+  }
+  assert.ok(loops && exits);
+});
