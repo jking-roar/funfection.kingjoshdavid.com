@@ -299,6 +299,47 @@
     return [Math.cos(radians) * radius, Math.sin(radians) * radius];
   }
 
+  function pointAt(angle, radius) {
+    return polar(angle, radius).map(fmt).join(' ');
+  }
+
+  // Route one continuous chain in plate space, following the tooth pitch on
+  // each wheel. A tangent can end in frame, cross the crop, or meet a peer.
+  function sprocketChain(wheels, mode, palette) {
+    if (mode === 'bare') return '';
+    const bits = [], { path, circle } = tools(bits);
+    const [a, b] = wheels;
+    const heading = mode === 'pair' ? Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI : a.phase;
+    const normal = heading - 90;
+    const joint = (wheel, angle) => {
+      const [x,y] = polar(angle, wheel.radius);
+      return [wheel.x+x, wheel.y+y];
+    };
+    const wrap = (wheel, direction) => {
+      const count = Math.round(wheel.teeth * 0.42);
+      return Array.from({length:count+1}, (_, i) => joint(wheel, normal + direction*i*360/wheel.teeth));
+    };
+    const points = wrap(a, -1).reverse();
+    if (mode !== 'wrap') {
+      const [x,y] = points.at(-1), [dx,dy] = polar(heading, 1100);
+      const end = mode === 'pair' ? joint(b, normal) : [x+dx,y+dy];
+      const steps = Math.max(1, Math.round(Math.hypot(end[0]-x,end[1]-y)*a.teeth/(2*Math.PI*a.radius)));
+      for (let i=1; i<steps; i++) {
+        const t=i/steps;
+        points.push([x+(end[0]-x)*t, y+(end[1]-y)*t + 15*Math.sin(Math.PI*t)]);
+      }
+      points.push(...(mode === 'pair' ? wrap(b, 1) : [end]));
+    }
+    const ink = mixHex(palette[0], '#000000', 0.55);
+    for (let i=1; i<points.length; i++) {
+      const [x,y]=points[i-1], [u,v]=points[i];
+      const [nx,ny]=polar(Math.atan2(v-y,u-x)*180/Math.PI+90, a.radius*0.08);
+      path(`M${x+nx} ${y+ny}L${u+nx} ${v+ny} ${u-nx} ${v-ny} ${x-nx} ${y-ny}Z`,palette[i%2],ink);
+    }
+    for (const [x,y] of points) circle(x,y,a.radius*0.075,palette[1],ink);
+    return bits.join('');
+  }
+
   const illustrated = {
     Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
       const count = integer(3, 6), step = 360 / count;
@@ -337,6 +378,27 @@
       if (centers === 2) circle(-5, 1, 4.4, accent);
       circle(centers === 2 ? 5 : 0, -1, centers === 2 ? 4 : 6, accent);
       return [count, pointed, centers].join('-');
+    },
+    Sprocket({ n, integer, turn, base, light, ink, anchor, path, circle }) {
+      const count = integer(6, 16), step = 360 / count;
+      const spiky = n(0,1) < 0.21, holes = n(0,1) < 0.55;
+      let d = '';
+      for (let i=0; i<count; i++) {
+        const a = turn*180 + step*i, w = step*n(0.17,0.29), r=n(40,53);
+        d += (i ? 'L' : 'M') + pointAt(a-w, n(28,31));
+        if (n(0,1)<0.38) d += 'L'+pointAt(a-w*1.22,35)+'L'+pointAt(a-w*0.8,37);
+        if (spiky) d += 'L'+pointAt(a,r);
+        else d += 'L'+pointAt(a-w*0.72,r)+'L'+pointAt(a+w*0.72,r+n(-2,2));
+        d += 'L'+pointAt(a+w,30)+'Q'+pointAt(a+step/2,32)+' '+pointAt(a+step-w,30);
+        anchor(...polar(a,r));
+      }
+      path(d+'Z',base);
+      circle(0,0,n(4,10),light,ink);
+      if (holes) {
+        const total=integer(4,12), radius=n(2,3.7);
+        for (let i=0;i<total;i++) circle(...polar(i*360/total,19),radius,ink,'none');
+      }
+      return [count, spiky, holes].join('-');
     },
   };
 
@@ -392,7 +454,7 @@
         n, integer, turn, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
       });
       bits.push('</g></g>');
-      return { svg: bits.join(''), name, kind, attachments, variant };
+      return { svg: bits.join(''), name, kind, attachments, variant, size };
     }
     // Global structures have their own composition instead of repeating a small symbol.
     const globalStructure = kind === 'lattice' || kind === 'network';
@@ -718,19 +780,6 @@
               bits.push(
                 `<ellipse cx="0" cy="0" rx="${k * 13}" ry="${k * aspect}" fill="none" stroke="currentColor" opacity="${1 - k * 0.13}"/>`,
               );
-            break;
-          }
-          case 'gear': {
-            const teeth = param + Math.floor(n(-3,4)), root = n(32,41);
-            let d = '';
-            for (let k = 0; k < teeth * 4; k++) {
-              const a = (k * Math.PI * 2) / (teeth * 4),
-                r = k % 4 < 2 ? 48 : root;
-              d += (k ? 'L' : 'M') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
-            }
-            path(d + 'Z', 'currentColor', 'none', 1, 0.65);
-            circle(0, 0, n(17,24), palette[(i + 1) % palette.length]);
-            circle(0, 0, 8);
             break;
           }
           case 'tangle': {
@@ -2028,6 +2077,10 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const title = [prefix, suffix, family].join(' ');
     const instances = instanceLayout(seed);
     const crowded = instances.length >= 7;
+    const wheels = [];
+    const chainRoll = random('chain:' + seed)();
+    const chainMode = chainRoll < 0.55 ? 'bare' : chainRoll < 0.76 ? 'wrap'
+      : instances.length === 2 ? 'pair' : 'exit';
     const specimenArt = instances
       .map((instance, index) => {
         const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
@@ -2035,6 +2088,10 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         // Meshes fill a wider native frame than an individual silhouette.
         const scale =
           instance.scale * (['lattice', 'network'].includes(application.kind) ? 0.65 : 1);
+        if (family === 'Sprocket') {
+          wheels.push({ x: instance.x, y: instance.y, radius: 37 * scale * application.size,
+            teeth: application.attachments.length, phase: application.attachments[0].point[2] });
+        }
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
         const adornments = suffixLayer(
           suffix, instanceSeed, palette, application, Number(fmt(scale)), crowded,
@@ -2042,7 +2099,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
       .join('');
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${cropPath(seed)}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${cropPath(seed)}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette), 'family', thumbnail) : ''}</g></svg>`;
   }
   root.FunfectionArt = {
     render,
