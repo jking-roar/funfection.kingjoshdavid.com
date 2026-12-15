@@ -1024,6 +1024,7 @@
     },
     Yonder({ n, integer, turn, base, accent, light, group, path, circle, anchor }) {
       const scene=integer(0,2), center=n(-12,12), curve=n(1,9), spread=n(25,42);
+      let route;
       const horizon=x=>-7-curve*(1-(x/48)**2);
       oriented(turn*(scene===2 ? 37 : 11),group,anchor,pin => {
         path(`M-48 -7 Q0 ${-7-2*curve} 48 -7`,'none',base,4);
@@ -1041,16 +1042,22 @@
             path(`M${x-w} ${horizon(x-w)} L${roof} L${x+w} ${horizon(x+w)}`,light,base);
           }
         }
-        const y=horizon(center)+6;
-        const rays=scene===2 ? [-1,-0.38,0.23,0.94] : [-1,1];
-        for (const side of rays) {
-          const x=center+side*spread, bottom=n(35,50);
-          path(`M${center+side*4} ${y} Q${center+side*spread*0.37} 17 ${x} ${bottom}`,'none',base,4);
-          pin(x,bottom);
-        }
-        if (scene!==2) path(`M${center} ${y+5}v4 m0 7v6 m0 9v8`,'none',accent);
+        route=integer(0,scene===2 ? 2 : 1);
+        if (route===2) return;
+        const top=horizon(center)+6, bend=(n(0,1)<0.5?-1:1)*n(8,18), bottom=n(38,49);
+        const lane=(t,side)=>{
+          const drift=route===0 ? bend*t*t : bend*Math.sin(t*2*Math.PI)*Math.sqrt(t);
+          return [center+drift+side*(3+spread*t**1.4),top+t*(bottom-top)];
+        };
+        const road=(side,start,end,steps,color)=>{
+          const points=Array.from({length:steps+1},(_,i)=>lane(start+(end-start)*i/steps,side));
+          path('M'+points.join('L'),'none',color,side===0?2:4);
+          if (side) pin(...points.at(-1));
+        };
+        for (const side of [-1,1]) road(side,0,1,30,base);
+        if (route===0) for (const t of [0.1,0.36,0.69]) road(0,t,t+0.09+t*0.14,6,accent);
       });
-      return scene;
+      return scene+'-'+['road','trail','none'][route];
     },
     Aether({ n, integer, turn, base, accent, group, path, anchor }) {
       const form=integer(0,2), count=integer(14,24), aspect=n(0.71,1.09);
