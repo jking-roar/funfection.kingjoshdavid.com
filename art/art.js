@@ -425,6 +425,29 @@
       for (const i of [[0,4,7],[0,1,4,6],[0,1,4,8,9,12]][form]) anchor(...points[i]);
       return form;
     },
+    Bramble({ n, integer, turn, base, light, ink, path, anchor }) {
+      const view = integer(0,2), tilt = n(0,0.23) + view*0.38;
+      const count = 5 + Math.floor(n(0,1)**2 * 8);
+      const length = (1-tilt)*n(34,48), width=n(6,12), bend=n(-9,9)*(1-tilt);
+      const root = -length*0.42, end=root+length, foot=width*n(0.86,1.38);
+      const project = (x,y) => polar(turn*180+Math.atan2(y,x)*180/Math.PI, Math.hypot(x,y));
+      const p = (x,y) => project(x,y).map(fmt).join(' ');
+      const spread = 190 + 165*tilt;
+      for (let i=0;i<count;i++) {
+        const angle = -90 + spread*((i+0.5)/count-0.5) + n(-6,6);
+        const [x,y] = polar(angle,n(31,49)), hook=n(-12,12);
+        const mid = p(x*0.53+hook,root+y*0.53);
+        path(`M${p(0,root)}Q${p(x*0.3,root+y*0.25+hook)} ${mid}T${p(x,root+y)}`,'none',base,4);
+        if (n(0,1)<0.23) path(`M${mid}q${p(x*0.2,y*0.2)} ${p(x*0.32+8,y*0.38-6)}`,'none',base);
+        anchor(...project(x,root+y));
+      }
+      path(`M${p(-width,root)} Q${p(0,root-width*1.7)} ${p(width,root)}
+        C${p(width,length*0.2)} ${p(bend+foot,end-foot)} ${p(bend+foot,end)}
+        C${p(bend+foot,end+foot*1.3)} ${p(bend-foot,end+foot*1.3)} ${p(bend-foot,end)}
+        Q${p(bend-width,end-length/2)} ${p(-width,root)}Z`,light);
+      anchor(...project(bend,end+foot));
+      return view;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -604,14 +627,6 @@
               0.25,
             );
             path(`M-60 20C-20 ${bend} 20 ${-bend} 60 -20`, 'none', 'currentColor', 1);
-            break;
-          }
-          case 'branch': {
-            path('M-50 48Q-5 5 40 -50M-5 5l-40 -12M10 -12l35 7', 'none', 'currentColor', 4);
-            for (let k = 0; k < 7; k++) {
-              const t = k * 12 - 40;
-              path(`M${t} ${-t}l${n(-18,-7)} ${n(-22,-9)} ${n(15,24)} ${n(3,10)}Z`, 'currentColor');
-            }
             break;
           }
           case 'ember': {
