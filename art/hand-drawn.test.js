@@ -140,13 +140,12 @@ test('Fable varies intrinsic geometry and keeps ornamentation on eligible stroke
     const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
     if (!outlines.has(variant)) outlines.set(variant, new Set());
     outlines.get(variant).add(paths[0]);
-    if (variant === 'O' || variant === 'Q') {
+    if (variant === 'O') continue;
+    if (variant === 'Q') {
       assert.equal(paths.length, 1);
-      if (variant === 'Q') {
-        const tail = paths[0].split('M').at(-1);
-        const [x,y,u,v] = tail.split('Q')[1].split(/[ ,]/).map(Number);
-        assert.ok(u > x && v < y, 'Q tail turns outward and up');
-      }
+      const tail = paths[0].split('M').at(-1);
+      const [x,y,u,v] = tail.split('Q')[1].split(/[ ,]/).map(Number);
+      assert.ok(u > x && v < y, 'Q tail turns outward and up');
       continue;
     }
     if (paths.length === 1) continue;
@@ -177,4 +176,18 @@ test('Eddy keeps the simple coil and varies the nested contours', () => {
     assert.ok(paths.every(m=>!/[zZ]/.test(m[1])));
   }
   assert.ok(counts.size > 1);
+});
+
+test('Fable O can carry a top curl and a second outward curl at the bottom', () => {
+  const counts = new Set();
+  for (let i=0; i<2000; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    if (variant !== 'O') continue;
+    const count = svg.match(/<path /g).length - 1;
+    counts.add(count);
+    if (count) assert.match(svg, / -38\) rotate\(0\) scale\(1 -1\)/);
+    if (count === 2) assert.match(svg, / 38\) rotate\(180\) scale\(1 -1\)/);
+  }
+  assert.deepEqual(counts, new Set([0,1,2]));
+  assert.match(specimen('Fable', 259).svg, /M0 0H7\.744589/);
 });

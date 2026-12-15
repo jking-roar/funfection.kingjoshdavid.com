@@ -1019,12 +1019,12 @@
       node(n(-1,1),n(-1,1),radius*n(0.48,0.63),base);
       return count;
     },
-    Fable({ n, integer, turn, base, accent, group, path, anchor }) {
+    Fable({ seed, n, integer, turn, base, accent, group, path, anchor }) {
       const letter=String.fromCharCode(65+integer(0,25));
       const width=n(0.78,1.19), height=n(0.88,1.12), slant=n(-0.1,0.1);
       const gap=n(6.5,13.5), waist=n(-10,9), peak=n(-6,6);
       const project=(x,y)=>[x*width+y*slant,y*height];
-      const candidates=[], landmarks=[];
+      const candidates=[], landmarks=[], sidePins=[];
       let glyph='';
       // A candidate uses the actual endpoint and its neighboring point
       // (the nearest control for a curve), so the extension stays tangent.
@@ -1162,7 +1162,15 @@
             `C${right} ${y} ${right} -38 ${top} -38`+
             `M${top} -38C${-inner} -38 ${-inner} ${y} ${bottom} ${y}`;
           landmarks.push([top,-38],[bottom,y],[-0.75*left,0]);
-          if (letter==='Q') {
+          if (letter==='O') {
+            // Horizontal tangents at the two extrema point in opposite
+            // directions, so both curls turn away from the counter.
+            for (const t of [0.36,0.64]) {
+              sidePins.push(cubic([top,-38],[-left,-38],[-left,y],[bottom,y],t));
+              sidePins.push(cubic([top,-38],[right,-38],[right,y],[bottom,y],t));
+            }
+            candidates.push({x:top,y:-38,angle:0},{x:bottom,y,angle:180});
+          } else {
             // A single descending sweep turns up to the right without
             // doubling back. No separate ornament on the closed bowl.
             const end=n(33,47), low=n(40,51), lift=n(6,23);
@@ -1225,33 +1233,52 @@
       oriented(turn*31,group,anchor,pin=>{
         group(`matrix(${width} 0 ${slant} ${height} 0 0)`,()=>{
           path(glyph,'none',base,4);
-          if (!candidates.length || n(0,1)>0.66) return;
-          const {x,y,angle,curved}=candidates[integer(0,candidates.length-1)];
-          const [dx,dy]=polar(angle,1);
-          const side=Math.sign(dx*y-dy*x)||1;
-          group(`translate(${x} ${y}) rotate(${angle}) scale(1 ${side})`,()=>{
-            if (curved) {
-              // Keep the extension monotone along the incoming tangent.
-              const length=n(6,13);
-              path(`M0 0Q${length*0.65} 0 ${length} ${n(2,6)}`,'none',accent,4);
-              return;
+          const flourish=({x,y,angle,curved},original)=>{
+            const [dx,dy]=polar(angle,1);
+            const side=Math.sign(dx*y-dy*x)||1;
+            group(`translate(${x} ${y}) rotate(${angle}) scale(1 ${side})`,()=>{
+              if (curved) {
+                // Keep the extension monotone along the incoming tangent.
+                const length=n(6,13);
+                path(`M0 0Q${length*0.65} 0 ${length} ${n(2,6)}`,'none',accent,4);
+                return;
+              }
+              const {radius,stemLength,stretch,sweep}=original ?? {
+                radius:n(5,9), stemLength:n(2,8), stretch:n(0.75,1.35),
+                sweep:n(0,1)<0.45 ? n(155,245) : n(310,430),
+              };
+              let d=`M0 0H${stemLength}`, u=stemLength, v=0;
+              const segments=Math.ceil(sweep/36), delta=sweep/segments;
+              const velocity=(i)=>{
+                const [a,b]=polar(delta*i,radius*(1-0.78*i/segments)*delta*Math.PI/180);
+                return [a*stretch,b];
+              };
+              for (let i=0;i<segments;i++) {
+                const [a,b]=velocity(i), [c,e]=velocity(i+1), [m,h]=velocity(i+0.5);
+                const endX=u+(a+4*m+c)/6, endY=v+(b+4*h+e)/6;
+                d+=`C${fmt(u+a/3)} ${fmt(v+b/3)} ${fmt(endX-c/3)} ${fmt(endY-e/3)} ${fmt(endX)} ${fmt(endY)}`;
+                u=endX; v=endY;
+              }
+              path(d,'none',accent,4);
+            });
+          };
+          if (letter==='O') {
+            // Replay the original O ornament stream independently of the
+            // newer bowl geometry. The first three draws chose letter and pose.
+            const roll=layer('family:Fable:'+seed).n;
+            for (let i=0;i<3;i++) roll(0,1);
+            if (roll(0,1)<0.64) {
+              landmarks.splice(0,landmarks.length,...sidePins);
+              // The original curl used a longer stem and wider sweep.
+              const radius=roll(5,10), stemLength=roll(2,10), stretch=roll(0.63,1.56);
+              roll(0,1); // retired reverse-bend choice
+              const sweep=roll(0,1)<0.4 ? roll(168,260) : roll(340,510);
+              flourish(candidates[0],{radius,stemLength,stretch,sweep});
+              if (n(0,1)<0.4) flourish(candidates[1]);
             }
-            const radius=n(5,9), stemLength=n(2,8), stretch=n(0.75,1.35);
-            const sweep=n(0,1)<0.45 ? n(155,245) : n(310,430);
-            let d=`M0 0H${stemLength}`, u=stemLength, v=0;
-            const segments=Math.ceil(sweep/36), delta=sweep/segments;
-            const velocity=(i)=>{
-              const [a,b]=polar(delta*i,radius*(1-0.78*i/segments)*delta*Math.PI/180);
-              return [a*stretch,b];
-            };
-            for (let i=0;i<segments;i++) {
-              const [a,b]=velocity(i), [c,e]=velocity(i+1), [m,h]=velocity(i+0.5);
-              const endX=u+(a+4*m+c)/6, endY=v+(b+4*h+e)/6;
-              d+=`C${fmt(u+a/3)} ${fmt(v+b/3)} ${fmt(endX-c/3)} ${fmt(endY-e/3)} ${fmt(endX)} ${fmt(endY)}`;
-              u=endX; v=endY;
-            }
-            path(d,'none',accent,4);
-          });
+          } else if (candidates.length && n(0,1)<=0.66) {
+            flourish(candidates[integer(0,candidates.length-1)]);
+          }
         });
         for (const [u,v] of landmarks) pin(...project(u,v));
       });
