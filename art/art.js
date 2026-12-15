@@ -482,11 +482,23 @@
       const spread = 190 + 165*tilt;
       for (let i=0;i<count;i++) {
         const angle = -90 + spread*((i+0.5)/count-0.5) + n(-6,6);
-        const [x,y] = polar(angle,n(31,49)), hook=n(-12,12);
-        const mid = p(x*0.53+hook,root+y*0.53);
-        path(`M${p(0,root)}Q${p(x*0.3,root+y*0.25+hook)} ${mid}T${p(x,root+y)}`,'none',base,4);
-        if (n(0,1)<0.23) path(`M${mid}q${p(x*0.2,y*0.2)} ${p(x*0.32+8,y*0.38-6)}`,'none',base);
-        anchor(...project(x,root+y));
+        const length=n(33,50), waves=integer(3,5), swing=n(4,9);
+        const side=n(0,1)<0.5 ? -1 : 1, lean=n(-7,7);
+        const at=(t,offset=0)=>{
+          const [x,y]=rotatePoint(angle,t*length,lean*t+offset);
+          return p(x,root+y);
+        };
+        let d='M'+at(0);
+        for (let k=0;k<waves;k++) {
+          const offset=side*(k%2?-1:1)*swing;
+          d+='Q'+at((k+0.5)/waves,offset)+' '+at((k+1)/waves);
+        }
+        path(d,'none',base,4);
+        if (n(0,1)<0.32) {
+          const t=Math.floor(waves/2)/waves;
+          path('M'+at(t)+'Q'+at(t+0.09,side*14)+' '+at(t+0.3,side*11),'none',base);
+        }
+        anchor(...at(1).split(' ').map(Number));
       }
       path(`M${p(-width,root)} Q${p(0,root-width*1.7)} ${p(width,root)}
         C${p(width,length*0.2)} ${p(bend+foot,end-foot)} ${p(bend+foot,end)}
