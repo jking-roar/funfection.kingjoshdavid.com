@@ -600,24 +600,31 @@
       return count;
     },
     Nimbus({ n, integer, turn, base, light, accent, third, ink, path, anchor }) {
-      const layers=integer(2,4), multi=n(0,1)<0.5, offset=n(-13,13);
-      const colors = multi ? [base,third,accent,light] : [ink,base,mixHex(base,light,0.55),light];
+      const count=integer(2,4), multi=n(0,1)<0.5;
+      const colors=multi ? [base,third,accent,light] : [base,mixHex(base,ink,0.38),light,mixHex(base,light,0.45)];
       if (n(0,1)<0.5) colors.reverse();
-      for (let j=0;j<layers;j++) {
-        const count=integer(7,12), t=j/(layers-1);
-        const at=(a,r) => {
-          const [x,y]=polar(a,r*(1-0.45*t));
-          return rotatePoint(turn*180,x+offset*t,y*0.69+12*t);
+      const clouds=[];
+      for (let j=0;j<count;j++) {
+        const x=(j/(count-1)-0.5)*37, y=n(-9,9);
+        const rx=n(27,35), ry=n(18,32), lobes=integer(6,9);
+        const at=(a,r)=>{
+          const [u,v]=polar(a,r);
+          return rotatePoint(turn*180,x+rx*u,y+ry*v);
         };
-        let d='M'+at(0,39);
-        for (let i=0;i<count;i++) {
-          const step=360/count, a=i*step, height=n(49,67);
-          d+='Q'+at(a+step*n(0.35,0.65),height)+' '+at(a+step,i===count-1?39:n(32,43));
-          if (!j) anchor(...at(a+step/2,(height+36)/2));
+        let d='M'+at(0,0.84);
+        for (let i=0;i<lobes;i++) {
+          const step=360/lobes, a=step*(i+0.5);
+          d+='Q'+at(a,n(1.19,1.62))+' '+at(a+step/2,i===lobes-1?0.84:n(0.68,0.94));
+          const p=at(a,1);
+          if (Math.hypot(...p)>35) anchor(...p);
         }
-        path(d+'Z',colors[j],ink,2,0.97);
+        clouds.push(d+'Z');
       }
-      return layers+'-'+multi;
+      // Paint all edges first. Opaque, overlapping masses cover every
+      // internal seam while keeping the outside edge of their union.
+      for (const d of clouds) path(d,'none',ink,4);
+      clouds.forEach((d,i)=>path(d,colors[i],'none'));
+      return count+'-'+multi;
     },
     Lattice({ n, integer, turn, base, light, accent, ink, path, anchor }) {
       const weave=n(0,1)<0.5, count=integer(3,weave?5:7), phase=integer(0,1);
