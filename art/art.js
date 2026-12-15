@@ -693,6 +693,33 @@
       });
       return form;
     },
+    Xyloid({ n, integer, turn, base, accent, ink, group, path, anchor }) {
+      const pointed=n(0,1)<0.46, width=n(31,50), height=n(22,33);
+      const trunk=n(4,10), lean=n(-7,7), wood=mixHex(accent,'#8b5c40',0.16);
+      oriented(turn*46,group,anchor,pin => {
+        const bumps=integer(9,15), crown=[];
+        for (let i=0;i<bumps*2;i++) {
+          const [x,y]=polar(i*180/bumps,i%2?n(1,1.24):n(0.77,0.94));
+          crown.push([x*width,y*height-19]);
+          if (i%2 && y<0.4) pin(x*width*0.94,y*height*0.94-19);
+        }
+        path(contour(crown,pointed?0.07:0.37),base);
+        const roots=integer(2,5);
+        let d=`M${-trunk} 2 Q${lean} 21 ${lean-trunk} 34`;
+        for (let i=0;i<roots;i++) {
+          const t=i/(roots-1)-0.5, x=lean+t*42, y=n(42,55);
+          d+=`Q${x} 40 ${x} ${y} Q${x*0.82} 41 ${lean+(t+0.5/(roots-1))*trunk*1.6} 32`;
+          pin(x,y);
+        }
+        path(d+`Q${lean+trunk} 20 ${trunk} 0 L0 -13Z`,wood);
+        for (const side of [-1,1]) {
+          const x=side*width*n(0.36,0.68);
+          path(`M0 4 Q${x} -5 ${x} -19l${side*4} -6`,'none',ink);
+        }
+        path(`M0 -3Q${lean} 14 ${lean} 29`,'none',ink,1);
+      });
+      return pointed ? 'angular' : 'lobed';
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -1058,27 +1085,6 @@
               d += (k ? 'L' : 'M') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
             }
             path(d + 'Z', 'currentColor', 'none', 1, 0.55);
-            break;
-          }
-          case 'wood': {
-            const rings = Math.floor(n(5, 10)), aspect = n(0.72, 1.12);
-            const cx = n(-10, 10), cy = n(-8, 8);
-            const phase = n(0, Math.PI * 2), phase2 = n(0, Math.PI * 2);
-            const warp = n(0.06, 0.16), warp2 = n(0.025, 0.07);
-            const spacing = Array.from({length: rings}, () => n(0.65, 1.4));
-            const total = spacing.reduce((a,b) => a+b, 0);
-            let radius = 0;
-            for (let k = 0; k < rings; k++) {
-              radius += 53 * spacing[k] / total;
-              let d = '';
-              for (let j = 0; j < 96; j++) {
-                const a = j * Math.PI * 2 / 96;
-                const r = radius * (1 + warp * Math.sin(3*a+phase) + warp2*Math.cos(5*a+phase2));
-                const drift = 1-radius/53;
-                d += (j ? 'L' : 'M') + fmt(cx*drift+r*Math.cos(a)) + ' ' + fmt(cy*drift+aspect*r*Math.sin(a));
-              }
-              path(d+'Z', 'none', 'currentColor', n(1.2, 2.5));
-            }
             break;
           }
           case 'horizon': {
