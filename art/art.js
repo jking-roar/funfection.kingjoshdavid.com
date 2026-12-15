@@ -571,6 +571,32 @@
       }
       return layers+'-'+multi;
     },
+    Lattice({ n, integer, turn, base, light, accent, ink, path, anchor }) {
+      const weave=n(0,1)<0.5, count=integer(3,weave?5:7), phase=integer(0,1);
+      const slope=weave ? n(-0.16,0.16) : n(0.48,1.1);
+      const spacing=60/(count-1), width=spacing*n(0.16,0.24);
+      const coords=Array.from({length:count},(_,i)=>i*spacing-30+n(-1.4,1.4));
+      const at=(x,y)=>rotatePoint(turn*180,(x+slope*y)/(1+Math.abs(slope)*0.6),y);
+      function strand(vertical,c,start,end,color,bridge=false) {
+        const p=(u,v) => vertical ? at(v,u) : at(u,v);
+        if (!weave) path('M'+p(start,c)+'L'+p(end,c),'none',color,4);
+        else {
+          const [a,b,d,e]=[p(start,c-width),p(end,c-width),p(end,c+width),p(start,c+width)];
+          path('M'+[a,b,d,e].join('L')+'Z',color,'none');
+          path(`M${a}L${b}M${d}L${e}`,'none',ink);
+        }
+        if (!bridge) {
+          anchor(...p(start,c));
+          anchor(...p(end,c));
+        }
+      }
+      for (const vertical of [false,true])
+        for (const c of coords) strand(vertical,c,n(-46,-38),n(38,46),vertical?accent:weave?light:base);
+      if (weave) coords.forEach((x,i) => coords.forEach((y,j) => {
+        if ((i+j)%2===phase) strand(false,y,x-width-2,x+width+2,light,true);
+      }));
+      return weave ? 'woven' : 'lines';
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -628,7 +654,7 @@
       return { svg: bits.join(''), name, kind, attachments, variant, size };
     }
     // Global structures have their own composition instead of repeating a small symbol.
-    const globalStructure = kind === 'lattice' || kind === 'network';
+    const globalStructure = kind === 'network';
     const structureTransform = globalStructure
       ? `translate(400 400) scale(${iconSize / 2}) ${mirrorTransform(seed, 'family', name, 0)} translate(-400 -400)`
       : '';
@@ -636,37 +662,7 @@
       bits.push(
         `<g data-icon-scale="${iconSize}" transform="translate(400 400) scale(${iconSize / 2}) ${mirrorTransform(seed, 'family', name, 0)} translate(-400 -400)">`,
       );
-    if (kind === 'lattice') {
-      const rotation = n(0, 180),
-        size = n(0.65, 1.2),
-        spacing = n(32, 72),
-        missing = n(0.08, 0.32);
-      const cells = Math.floor(540 / spacing),
-        half = (cells * spacing) / 2;
-      bits.push(
-        `<g data-lattice="mesh" transform="translate(400 400) rotate(${fmt(rotation)}) scale(${fmt(size)})" data-spacing="${fmt(spacing)}">`,
-      );
-      // Each edge is drawn once: omitted edges stay genuinely empty.
-      for (let row = 0; row <= cells; row++)
-        for (let col = 0; col <= cells; col++) {
-          const x = -half + col * spacing,
-            y = -half + row * spacing;
-          bits.push(`<g color="${palette[(row + col) % palette.length]}">`);
-          if (col < cells && n(0, 1) > missing) line(x, y, x + spacing, y);
-          if (row < cells && n(0, 1) > missing) line(x, y, x, y + spacing);
-          if (n(0, 1) > 0.25) {
-            circle(x, y, 2, 'currentColor', 'none');
-            record(
-              `${structureTransform} translate(400 400) rotate(${fmt(rotation)}) scale(${fmt(size)})`,
-              palette[(row + col) % palette.length],
-              [fmt(x), fmt(y), (Math.atan2(y, x) * 180) / Math.PI],
-              Math.max(56, profile.suffixRadius * 1.5) / fmt(size),
-            );
-          }
-          bits.push('</g>');
-        }
-      bits.push('</g>');
-    } else if (kind === 'network') {
+    if (kind === 'network') {
       const nodes = Array.from({ length: count }, () => [n(140, 660), n(140, 660)]);
       bits.push(`<g color="${palette[0]}">`);
       nodes.forEach(([x, y], i) => {
@@ -2181,7 +2177,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         const application = familyLayer(family, instanceSeed, palette);
         // Meshes fill a wider native frame than an individual silhouette.
         const scale =
-          instance.scale * (['lattice', 'network'].includes(application.kind) ? 0.65 : 1);
+          instance.scale * (application.kind === 'network' ? 0.65 : 1);
         if (family === 'Sprocket') {
           wheels.push({ x: instance.x, y: instance.y, radius: 37 * scale * application.size,
             teeth: application.attachments.length, phase: application.attachments[0].point[2] });
