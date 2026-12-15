@@ -303,40 +303,63 @@
     return polar(angle, radius).map(fmt).join(' ');
   }
 
-  // Route one continuous chain in plate space, following the tooth pitch on
-  // each wheel. A tangent can end in frame, cross the crop, or meet a peer.
+  // Rollers sit in the gaps between teeth. Each engaged link straddles
+  // one tooth. Work in plate coordinates after applying both mirror axes.
   function sprocketChain(wheels, mode, palette) {
     if (mode === 'bare') return '';
     const bits = [], { path, circle } = tools(bits);
-    const [a, b] = wheels;
-    const heading = mode === 'pair' ? Math.atan2(b.y-a.y, b.x-a.x)*180/Math.PI : a.phase;
-    const normal = heading - 90;
-    const joint = (wheel, angle) => {
-      const [x,y] = polar(angle, wheel.radius);
-      return [wheel.x+x, wheel.y+y];
+    const [a,b] = wheels;
+    const joint = (wheel, index) => {
+      const [dx,dy] = polar(wheel.phase + (index+0.5)*wheel.step, wheel.radius);
+      return [wheel.x+dx,wheel.y+dy];
     };
-    const wrap = (wheel, direction) => {
-      const count = Math.round(wheel.teeth * 0.42);
-      return Array.from({length:count+1}, (_, i) => joint(wheel, normal + direction*i*360/wheel.teeth));
+    const indexAt = (wheel, angle) => Math.round((angle-wheel.phase)/wheel.step-0.5);
+    const points=[];
+    const wrap = (wheel, start, count) => {
+      for (let i=0;i<=count;i++) points.push(joint(wheel,start+i));
     };
-    const points = wrap(a, -1).reverse();
-    if (mode !== 'wrap') {
-      const [x,y] = points.at(-1), [dx,dy] = polar(heading, 1100);
-      const end = mode === 'pair' ? joint(b, normal) : [x+dx,y+dy];
-      const steps = Math.max(1, Math.round(Math.hypot(end[0]-x,end[1]-y)*a.teeth/(2*Math.PI*a.radius)));
-      for (let i=1; i<steps; i++) {
-        const t=i/steps;
-        points.push([x+(end[0]-x)*t, y+(end[1]-y)*t + 15*Math.sin(Math.PI*t)]);
-      }
-      points.push(...(mode === 'pair' ? wrap(b, 1) : [end]));
+    const run = (start,end,pitch) => {
+      const dx=end[0]-start[0], dy=end[1]-start[1];
+      const count=Math.max(1,Math.round(Math.hypot(dx,dy)/pitch));
+      for (let i=1;i<count;i++) points.push([start[0]+i*dx/count,start[1]+i*dy/count]);
+    };
+    const pitch = wheel => 2*wheel.radius*Math.sin(wheel.step*Math.PI/360);
+    if (mode === 'pair') {
+      // Quantize the two external tangencies to the nearest roller on
+      // each gear, then close both straight runs back onto those rollers.
+      const dx=b.x-a.x, dy=b.y-a.y, heading=Math.atan2(dy,dx)*180/Math.PI;
+      const tangent=Math.acos((a.radius-b.radius)/Math.hypot(dx,dy))*180/Math.PI;
+      const a0=indexAt(a,heading+tangent), a1=indexAt(a,heading+360-tangent);
+      const b0=indexAt(b,heading-tangent), b1=indexAt(b,heading+tangent);
+      const straightPitch=(pitch(a)+pitch(b))/2;
+      wrap(a,a0,a1-a0);
+      run(points.at(-1),joint(b,b0),straightPitch);
+      wrap(b,b0,b1-b0);
+      run(points.at(-1),points[0],straightPitch);
+      points.push(points[0]);
+    } else {
+      const count=Math.floor(180/a.step);
+      const exit=(index,side) => {
+        const [x,y]=joint(a,index);
+        const [dx,dy]=polar(a.phase+(index+0.5)*a.step+side*90,1400);
+        return [x+dx,y+dy];
+      };
+      const start=exit(0,-1), end=exit(count,1);
+      points.push(start);
+      run(start,joint(a,0),pitch(a));
+      wrap(a,0,count);
+      run(points.at(-1),end,pitch(a));
+      points.push(end);
     }
-    const ink = mixHex(palette[0], '#000000', 0.55);
-    for (let i=1; i<points.length; i++) {
+    const ink=mixHex(palette[0],'#000000',0.55), width=a.radius*0.073;
+    bits.push(`<g data-chain="${mode}" stroke-linejoin="round">`);
+    for (let i=1;i<points.length;i++) {
       const [x,y]=points[i-1], [u,v]=points[i];
-      const [nx,ny]=polar(Math.atan2(v-y,u-x)*180/Math.PI+90, a.radius*0.08);
+      const [nx,ny]=polar(Math.atan2(v-y,u-x)*180/Math.PI+90,width);
       path(`M${x+nx} ${y+ny}L${u+nx} ${v+ny} ${u-nx} ${v-ny} ${x-nx} ${y-ny}Z`,palette[i%2],ink);
     }
-    for (const [x,y] of points) circle(x,y,a.radius*0.075,palette[1],ink);
+    for (const [x,y] of points.slice(mode==='pair'?1:0)) circle(x,y,width*1.22,palette[1],ink);
+    bits.push('</g>');
     return bits.join('');
   }
 
@@ -414,12 +437,12 @@
       circle(centers === 2 ? 5 : 0, -1, centers === 2 ? 4 : 6, accent);
       return [count, pointed, centers].join('-');
     },
-    Sprocket({ n, integer, turn, base, light, ink, anchor, path, circle }) {
-      const count = integer(6, 16), step = 360 / count;
+    Sprocket({ drive, n, integer, turn, base, light, ink, anchor, path, circle }) {
+      const count = drive?.teeth ?? integer(6, 16), step = 360 / count;
       const spiky = n(0,1) < 0.21, holes = n(0,1) < 0.55;
       let d = '';
       for (let i=0; i<count; i++) {
-        const a = turn*180 + step*i, w = step*n(0.17,0.29), r=n(40,53);
+        const a = (drive?.phase ?? turn*180) + step*i, w = step*n(0.17,0.29), r=n(42,53);
         d += (i ? 'L' : 'M') + pointAt(a-w, n(28,31));
         if (n(0,1)<0.38) d += 'L'+pointAt(a-w*1.22,35)+'L'+pointAt(a-w*0.8,37);
         if (spiky) d += 'L'+pointAt(a,r);
@@ -1032,7 +1055,7 @@
     },
   };
 
-  function familyLayer(name, seed, palette) {
+  function familyLayer(name, seed, palette, drive = null) {
     const attachments = [];
     const profile = traits.adornments[name];
     const record = (bodyTransform, color, point, extent = profile.suffixRadius * 1.5) => {
@@ -1066,7 +1089,7 @@
     if (illustrated[name]) {
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
-      const size = 1.7 * iconSize * (0.96 + pose() * 0.08);
+      const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
       const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : name === 'Yonder' ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
@@ -1081,7 +1104,7 @@
       };
       bits.push(`<g data-family-body="0" transform="${transform}" color="${ink}">`);
       const variant = illustrated[name]({
-        seed, n, integer, turn, palette, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
+        drive, seed, n, integer, turn, palette, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
       });
       bits.push('</g></g>');
       return { svg: bits.join(''), name, kind, attachments, variant, size };
@@ -2398,16 +2421,41 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const crowded = instances.length >= 7;
     const wheels = [];
     const chainRoll = random('chain:' + seed)();
-    const chainMode = chainRoll < 0.55 ? 'bare' : chainRoll < 0.76 ? 'wrap'
-      : instances.length === 2 ? 'pair' : 'exit';
+    const chainMode = chainRoll < 0.55 ? 'bare' : instances.length === 2 ? 'pair' : 'exit';
+    // A paired drive has a common pitch. Choose an even tooth count for
+    // opposite tangencies and fit a whole number of links between centers.
+    let pair = null;
+    if (family === 'Sprocket' && chainMode === 'pair') {
+      const [a,b]=instances;
+      const dx=fmt(b.x)-fmt(a.x), dy=fmt(b.y)-fmt(a.y);
+      const distance=Math.hypot(dx,dy);
+      const teeth=8+2*Math.floor(random('paired-teeth:'+seed)()*5);
+      const chord=2*Math.sin(Math.PI/teeth);
+      const nominal=39*1.7*iconScale('family',family)*(a.scale+b.scale)/2;
+      const links=Math.max(Math.ceil(2.9/chord),Math.round(distance/(nominal*chord)));
+      pair={ teeth, radius:distance/(links*chord),
+        axis:Math.atan2(dy,dx)*180/Math.PI+90-180/teeth };
+    }
     const specimenArt = instances
       .map((instance, index) => {
         const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
-        const application = familyLayer(family, instanceSeed, palette);
+        let drive=null;
+        if (pair) {
+          const [x,y]=polar(pair.axis,1);
+          const mirror=mirrorFor(instanceSeed,'family',family,0);
+          drive={ teeth:pair.teeth, size:pair.radius/(39*fmt(instance.scale)),
+            phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI };
+        }
+        const application = familyLayer(family, instanceSeed, palette, drive);
         const scale = instance.scale;
         if (family === 'Sprocket') {
-          wheels.push({ x: instance.x, y: instance.y, radius: 37 * scale * application.size,
-            teeth: application.attachments.length, phase: application.attachments[0].point[2] });
+          const mirror=mirrorFor(instanceSeed,'family',family,0);
+          const [x,y]=application.attachments[0].point;
+          wheels.push({
+            x:fmt(instance.x), y:fmt(instance.y), radius:39*fmt(scale)*application.size,
+            step:360/application.attachments.length,
+            phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI,
+          });
         }
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
         const adornments = suffixLayer(
