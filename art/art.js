@@ -351,6 +351,11 @@
     }).join('') + 'Z';
   }
 
+  function rotatePoint(angle, x, y) {
+    const [c,s] = polar(angle,1);
+    return [x*c-y*s, x*s+y*c];
+  }
+
   const illustrated = {
     Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
       const count = integer(3, 6), step = 360 / count;
@@ -489,6 +494,35 @@
       circle(...polar(turn*180,offset),radius,accent);
       if (twin) circle(...polar(turn*180,-offset),radius,accent);
       return twin ? 'double' : 'single';
+    },
+    Krait({ n, integer, turn, light, ink, accent, path, circle, anchor }) {
+      const shape = integer(0,2), pattern = integer(0,2);
+      const girth = n(6,9), amplitude = n(12,18), phase = n(-0.6,0.6);
+      const spine = t => {
+        if (shape===2) return polar(390*t, 47-34*t);
+        return [t*92-46, amplitude*Math.sin(phase+t*(shape ? 2.4 : 1.3)*Math.PI)];
+      };
+      const section = (t,side,forward=0) => {
+        const [x,y]=spine(t), [u,v]=spine(t+0.001);
+        const angle=Math.atan2(v-y,u-x)*180/Math.PI;
+        const [dx,dy]=rotatePoint(angle,forward,side*girth*(0.12+0.88*Math.sqrt(t)));
+        return rotatePoint(turn*180,x+dx,y+dy);
+      };
+      const edge = side => Array.from({length:49}, (_,i) => section(i/48,side));
+      const head = Array.from({length:9}, (_,i) => section(1,Math.cos(i*Math.PI/8),girth*Math.sin(i*Math.PI/8)));
+      path(contour([...edge(1),...head,...edge(-1).reverse()]),light);
+      const count=integer(4,8);
+      for (let i=1;i<=count;i++) {
+        const t = (i+n(-0.16,0.16))/(count+1);
+        if (pattern===1) {
+          const width=n(0.012,0.026);
+          const corners = [section(t-width,-1),section(t-width,1),section(t+width,1),section(t+width,-1)];
+          path('M'+corners.join('L')+'Z',accent,ink,1);
+        } else if (pattern===2) circle(...section(t,n(-0.32,0.32)),girth*n(0.2,0.43)*Math.sqrt(t),ink,'none');
+      }
+      for (const side of [-1,1]) circle(...section(1,side*0.4,1),1.45,ink,'none');
+      for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
+      return ['extended','wave','coil'][shape]+'-'+pattern;
     },
   };
 
@@ -1032,20 +1066,6 @@
             );
             path('M-12 -7Q0 8 12 -7');
             break;
-          case 'snake': {
-            const amplitude=n(17,32), waves=n(2.5,3.5), bands=param+Math.floor(n(-2,3)), phase=n(-0.3,0.3);
-            const point=t=>[t*120-60,Math.sin(t*Math.PI*waves+phase)*amplitude];
-            const segment=(a,b)=>Array.from({length:13},(_,k)=>{const p=point(a+(b-a)*k/12);return (k?'L':'M')+p.join(' ');}).join(' ');
-            path(segment(0,1),'none','currentColor',12);
-            for(let k=0;k<bands;k++){
-              const t=(k+0.5+n(-0.2,0.2))/bands, half=n(0.018,0.035);
-              bits.push('<g stroke-linecap="butt">');
-              path(segment(Math.max(0,t-half),Math.min(1,t+half)),'none',palette[(i+1)%palette.length],12);
-              bits.push('</g>');
-            }
-            circle(...point(1),10,'currentColor');
-            break;
-          }
           case 'notes': {
             const lift = n(-12,12);
             circle(-25, 25, 11, 'currentColor');
