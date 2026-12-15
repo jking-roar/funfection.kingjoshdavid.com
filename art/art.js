@@ -507,31 +507,27 @@
       anchor(...project(bend,end+foot));
       return view;
     },
-    Spark({ n, integer, turn, base, ink, light, path, circle, anchor }) {
-      const count = integer(2,7), step=360/count;
-      const radius = n(9,14);
-      if (count === 2) {
-        const w = n(17,30);
-        const points = [[-40,-w],[-7,-12],[38,-w-9],[16,0],[36,w],[2,12],[-38,w+6],[-18,0]]
-          .map(([x,y]) => polar(turn*180+Math.atan2(y,x)*180/Math.PI,Math.hypot(x,y)));
-        path(contour(points,0.38),light);
-        points.forEach((p,i) => { if (i%2===0) anchor(...p); });
-      } else {
-        let d = '';
-        const round = n(0.3,3);
-        for (let i=0;i<count;i++) {
-          const a=turn*180+i*step, r=n(45,54);
-          d += (i?'':'M')+pointAt(a-round,r-4)+'Q'+pointAt(a,r+4)+' '+pointAt(a+round,r-4);
-          const depth = (radius*1.6-0.25*r*Math.cos(step*Math.PI/360))/0.75;
-          const offset = step*n(0.13,0.24);
-          d += 'C'+pointAt(a+offset,depth)+' '+pointAt(a+step-offset,depth)+' ';
-          anchor(...polar(a,r));
+    Spark({ n, integer, turn, base, ink, path, anchor }) {
+      const count=integer(2,7), step=360/count, phase=turn*180;
+      const gap=n(6,9);
+      for (let i=0;i<count;i++) {
+        const a=phase+i*step, start=polar(a+gap,n(42,51)), end=polar(a+step-gap,n(42,51));
+        if (count===2) {
+          const p=(x,y)=>rotatePoint(a,x,y);
+          path(`M${start} C${p(27,49)} ${p(4,10)} ${p(-12,19)} S${p(-37,32)} ${end}`,'none',base,4);
+        } else {
+          const depth=n(15,21);
+          const control=(depth-12*Math.cos((step/2-gap)*Math.PI/180))/0.75;
+          path(`M${start} C${pointAt(a+step*0.28,control)} ${pointAt(a+step*0.72,control)} ${end}`,'none',base,4);
         }
-        path(d+d.slice(1,d.indexOf('Q'))+'Z',light);
+        anchor(...start);
       }
-      circle(0,0,radius,base,'none');
-      for (let x=-radius/2;x<radius;x+=5)
-        path(`M${x-3} 5l6 -10`,'none',ink,1,0.75);
+      for (const angle of [phase+28,phase+108]) {
+        for (const y of [-6,0,6]) {
+          const left=rotatePoint(angle,-10,y), right=rotatePoint(angle,10,y+n(-1,1));
+          path(`M${left}L${right}`,'none',ink,2,0.76);
+        }
+      }
       return count;
     },
     Yolk({ n, turn, light, accent, ink, path, anchor, circle, seed }) {
