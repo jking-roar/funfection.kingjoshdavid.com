@@ -700,31 +700,35 @@
       return mode;
     },
     Eddy({ n, integer, turn, base, accent, group, path, anchor }) {
-      const mode=integer(0,2), turns=n(1.15,2.35);
-      const radius=mode===2 ? 16 : n(23,32), aspect=n(0.72,1.12);
+      const mode=integer(0,2), turns=n(1.2,2.2);
+      const radius=mode===2 ? 16 : n(22,28), aspect=n(0.78,1.06);
       oriented(turn*180,group,anchor,pin => {
-        const x=mode===2 ? -29 : -10;
-        let d='';
-        for (let i=0;i<=96;i++) {
-          const [u,v]=polar(-90+turns*360*(i/96-1),2+(radius-2)*i/96);
-          d+=(i?'L':'M')+[fmt(x+u),fmt(v*aspect)];
+        const x=mode===2 ? -30 : -9, y=-radius*aspect;
+        const spiral=[];
+        for (let i=0;i<=120;i++) {
+          const [u,v]=polar(-90+turns*360*(i/120-1),2+(radius-2)*i/120);
+          spiral.push([fmt(x+u),fmt(v*aspect)]);
         }
-        const end=n(41,54), y=-radius*aspect;
-        d+=mode===2 ? `C-2 ${y} 19 -46 ${end} -5` : `C${x+24} ${y-1} ${end-18} 7 ${end} -5`;
-        path(d,'none',base,4);
-        pin(end,-5);
-        pin(x-radius,0);
-        pin(x,radius*aspect);
+        // Keep the tail above the spiral until it has cleared its bounds.
+        // The nested waves share a baseline, separated by fixed offsets.
+        const end=n(42,53), lift=n(11,21);
+        const tail=`M${x} ${fmt(y)} C${x+radius} ${fmt(y-2)} ${end-18} ${fmt(y-lift)} ${end} ${fmt(y-2)}`;
+        path('M'+spiral.join('L')+tail.slice(tail.indexOf('C')),'none',base,4);
+        pin(end,y-2); pin(x-radius,0); pin(x,-y);
         if (mode===1) {
-          for (const side of [-1,1]) {
-            const r=radius+8;
-            path(`M${x+side*r} 34 Q${x+side*(r+13)} 1 ${x+side*r} -19 T${x+side*8} -48`,'none',accent);
+          for (const offset of [9,18]) {
+            const arc=[];
+            for (let i=0;i<=48;i++) {
+              const [u,v]=polar(28+212*i/48,radius+offset);
+              arc.push([x+u,v*aspect]);
+            }
+            path('M'+arc.join('L'),'none',accent);
           }
         } else if (mode===2) {
-          const count=integer(2,4);
-          for (let i=0;i<count;i++) {
-            const l=-8+6*i,r=end-3*i,h=36-i*8;
-            path(`M${l} 2 Q${l+10} ${-h} ${r} -4 Q${r-14} ${h+7} ${l} 7`,'none',i%2?accent:base);
+          const amount=integer(3,5);
+          for (let i=0;i<amount;i++) {
+            const level=i*8-6;
+            path(`M-6 ${level} C9 ${level+16} 25 ${level-7} 46 ${level+3}`,'none',i%2?accent:base);
           }
         }
       });
