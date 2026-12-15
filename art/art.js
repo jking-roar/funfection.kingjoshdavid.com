@@ -733,36 +733,71 @@
       return mode;
     },
     Eddy({ n, integer, turn, base, accent, group, path, anchor }) {
-      const mode=integer(0,2), turns=n(1.2,2.2);
-      const radius=mode===2 ? 16 : n(22,28), aspect=n(0.78,1.06);
+      const mode=integer(0,2);
+      const turns=mode===2 ? n(1.02,1.65) : n(1.16,2.45);
+      const growth=n(0.81,1.38), aspect=n(0.68,1.2);
       oriented(turn*180,group,anchor,pin => {
-        const x=mode===2 ? -30 : -9, y=-radius*aspect;
-        const spiral=[];
-        for (let i=0;i<=120;i++) {
-          const [u,v]=polar(-90+turns*360*(i/120-1),2+(radius-2)*i/120);
-          spiral.push([fmt(x+u),fmt(v*aspect)]);
+        // Ease the radial growth to zero at the exit so the tail starts
+        // tangent to the last turn. Each successive turn stays outside it.
+        function spiral(x,y,r,down=false) {
+          let d='';
+          for (let i=0;i<=112;i++) {
+            const t=i/112, progress=t**growth;
+            const eased=progress<0.9 ? progress : 1-5*(1-progress)**2-0.05;
+            const radius=2+(r-2)*eased/0.95;
+            const angle=(down?180:-90)+(down?-1:1)*turns*360*(t-1);
+            const [u,v]=polar(angle,radius);
+            d+=(i?'L':'M')+[fmt(x+u),fmt(y+v*aspect)];
+          }
+          return d;
         }
-        // Keep the tail above the spiral until it has cleared its bounds.
-        // The nested waves share a baseline, separated by fixed offsets.
-        const end=n(42,53), lift=n(11,21);
-        const tail=`M${x} ${fmt(y)} C${x+radius} ${fmt(y-2)} ${end-18} ${fmt(y-lift)} ${end} ${fmt(y-2)}`;
-        path('M'+spiral.join('L')+tail.slice(tail.indexOf('C')),'none',base,4);
-        pin(end,y-2); pin(x-radius,0); pin(x,-y);
-        if (mode===1) {
-          for (const offset of [9,18]) {
-            const arc=[];
-            for (let i=0;i<=48;i++) {
-              const [u,v]=polar(28+212*i/48,radius+offset);
-              arc.push([x+u,v*aspect]);
+        if (mode===0) {
+          const r=n(17,30), x=-48+r, y=n(-1,15), top=fmt(y-r*aspect);
+          const length=n(34,55), lift=n(-20,22), tip=top+lift;
+          const bend=n(-21,-3);
+          // A horizontal departure feeds a single uninterrupted sweep.
+          const d=spiral(x,y,r)+`C${x+r} ${top} ${length-22} ${top+bend} ${length} ${tip}`;
+          path(d,'none',base,4);
+          pin(length,tip); pin(x-r,y); pin(x,y+r*aspect);
+        } else if (mode===1) {
+          // Two opposed tails peel away from a common vortex. The lower
+          // sweep leaves from the left, the upper contour hugs the right.
+          const r=n(16,23), h=r*aspect, shell=r+n(6,10);
+          const bottom=n(43,57), top=-n(43,56), lean=n(-10,8);
+          const d=spiral(0,0,r,true)+`C${-r} ${h+9} ${lean+22} ${h+2} ${lean+13} ${bottom}`;
+          path(d,'none',base,4);
+          const start=n(16,26), reach=n(3,16);
+          path(`M${shell-5} ${start} C${shell-5} ${start-8} ${shell+4} 1 ${shell} -8`+
+            `C${shell-6} ${-h-16} ${-reach} ${-h-3} ${-reach} ${top}`,'none',base,4);
+          path(`M${-shell} 5 C${-shell-6} ${-h} ${-reach-7} ${-h-1} ${-reach-7} ${top+10}`,'none',accent);
+          pin(lean+13,bottom); pin(-reach,top); pin(shell,-8);
+        } else {
+          // Nested, open leaf contours taper toward the same two corners.
+          // A common shear and bow preserve their ordering.
+          const r=n(12,16), x=-52+r, h=n(18,26), end=n(37,51);
+          const drop=n(23,41), arch=n(-5,6), tailY=drop*0.42;
+          const wave=(t,level)=>{
+            const u=x+(end-x)*t;
+            // Both the baseline and the width start flat. The first
+            // quarter of the lower contour carries the tail into the leaf.
+            const center=tailY-drop*t*t*(3-2*t)+arch*Math.sin(Math.PI*t)**2;
+            const width=h*Math.sin(Math.PI*t)**1.65;
+            return [fmt(u),fmt(center+width*level)];
+          };
+          const coil=spiral(x,tailY+r*aspect,r);
+          const edge=Array.from({length:65},(_,i)=>wave(i/64,1));
+          path(coil+'L'+edge.slice(1).join('L'),'none',base,4);
+          const pairs=integer(3,4);
+          for (let i=0;i<pairs;i++) {
+            for (const side of [-1,1]) {
+              if (i===0 && side===1) continue;
+              const level=side*(1-i/(pairs+0.15));
+              const start=0.16+i*0.083+n(0,0.046), stop=0.94-i*0.082-n(0.01,0.06);
+              const points=Array.from({length:49},(_,j)=>wave(start+(stop-start)*j/48,level));
+              path('M'+points.join('L'),'none',i%2?accent:base,i?2:4);
             }
-            path('M'+arc.join('L'),'none',accent);
           }
-        } else if (mode===2) {
-          const amount=integer(3,5);
-          for (let i=0;i<amount;i++) {
-            const level=i*8-6;
-            path(`M-6 ${level} C9 ${level+16} 25 ${level-7} 46 ${level+3}`,'none',i%2?accent:base);
-          }
+          pin(...edge.at(-1)); pin(x-r,tailY+r*aspect); pin(...wave(0.5,-1));
         }
       });
       return mode;

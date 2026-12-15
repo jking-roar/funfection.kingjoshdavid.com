@@ -146,3 +146,15 @@ test('Fable varies the curl for each capital and starts on its local tangent', (
   assert.equal(curls.size, 26);
   for (const shapes of curls.values()) assert.ok(shapes.size >= 2);
 });
+
+test('Eddy keeps the simple coil and varies the nested contours', () => {
+  const counts=new Set();
+  for (let i=0; i<120; i++) {
+    const { svg, variant }=specimen('Eddy',i);
+    const paths=[...svg.matchAll(/<path d="([^"]+)"/g)];
+    if (variant===0) assert.equal(paths.length,1);
+    if (variant===2) counts.add(paths.length);
+    assert.ok(paths.every(m=>!/[zZ]/.test(m[1])));
+  }
+  assert.ok(counts.size > 1);
+});
