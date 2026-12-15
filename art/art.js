@@ -777,9 +777,17 @@
           pin(x,y);
         }
         path(d+`Q${lean+trunk} 20 ${trunk} 0 L0 -13Z`,wood);
-        for (const side of [-1,1]) {
-          const x=side*width*n(0.36,0.68);
-          path(`M0 4 Q${x} -5 ${x} -19l${side*4} -6`,'none',ink);
+        const split=n(-0.21,0.21)*width, arms=integer(2,4);
+        const forkY=n(-20,-10);
+        path(`M0 4 Q${split*0.2} -6 ${split} ${forkY}`,'none',ink);
+        for (let i=0;i<arms;i++) {
+          const t=i/(arms-1)*2-1;
+          const x=width*(t*n(0.39,0.64)+n(-0.08,0.08));
+          const y=-19-height*n(0.24,0.67)*(1-0.52*Math.abs(t));
+          const midX=(x+split)/2+n(-4,4), midY=(forkY+y)/2+n(-3,3);
+          path(`M${split} ${forkY} Q${midX} ${forkY+4} ${midX} ${midY} T${x} ${y}`,'none',ink);
+          if (n(0,1)<0.45)
+            path(`M${midX} ${midY} q${n(-7,7)} -2 ${n(-9,9)} ${n(-11,-5)}`,'none',ink,1);
         }
         path(`M0 -3Q${lean} 14 ${lean} 29`,'none',ink,1);
       });
