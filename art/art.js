@@ -905,6 +905,24 @@
       });
       return letter;
     },
+    Oracle({ n, turn, light, ink, base, group, path, circle, anchor }) {
+      const brow=n(0,1)<0.56, hook=n(0,1)<0.46;
+      const w=n(25,35), rise=n(13,23), depth=n(29,46), tilt=n(-7,7);
+      oriented(turn*180,group,anchor,pin => {
+        const lid=`M${-w} ${-tilt}Q0 ${-rise} ${w} ${tilt}`;
+        path(lid+`Q${n(-12,12)} ${depth} ${-w} ${-tilt}Z`,light);
+        const left=n(-55,-43), right=n(43,55);
+        path(`M${left} ${15-tilt} Q${-w-8} ${5-tilt} ${-w} ${-tilt}`,'none',ink,4);
+        path(lid+`Q${w+8} ${tilt+5} ${right} ${tilt+18}`,'none',ink,4);
+        const x=n(-6,6);
+        if (n(0,1)<0.48) circle(x,4,4,ink,'none');
+        else path(`M${x} 0l${n(-5,5)} 9`,'none',ink,4);
+        if (brow) path(`M-40 ${-7-tilt}Q0 ${-rise-23} 41 ${tilt-5}`,'none',base,4);
+        if (hook) path(`M${left+6} ${22-tilt}q9 -12 13 -2`,'none',base);
+        pin(left,15-tilt); pin(right,tilt+18); pin(0,depth/2);
+      });
+      return [brow,hook].join('-');
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -1109,15 +1127,6 @@
               const y=(k-(count-1)/2)*spacing;
               path(`M-${width} ${y}Q${n(-5,5)} ${y-bend+n(-3,3)} ${width} ${y}`,'none','currentColor',1,0.75-k*0.11);
             }
-            break;
-          }
-          case 'eye': {
-            const height = n(40,62), pupil = n(-8,8);
-            path(`M-55 0Q0 -${height} 55 0Q0 ${height} -55 0Z`);
-            circle(pupil, 0, 18);
-            circle(pupil, 0, n(5,9), 'currentColor');
-            circle(0, 0, 60, 'none', 'currentColor', 1, 0.35);
-            for (let k = 0; k < 4; k++) line(-30 + k * 20, -35, -35 + k * 23, -48);
             break;
           }
           case 'pollen': {
