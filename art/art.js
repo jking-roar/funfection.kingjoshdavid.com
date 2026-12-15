@@ -809,6 +809,28 @@
       }
       return form;
     },
+    Mirth({ n, turn, light, accent, ink, group, path, anchor }) {
+      const w=n(36,51), h=n(35,50), span=n(58,80), depth=Math.min(n(9,15),(h-8)*(1-Math.cos(span*Math.PI/180))*0.64);
+      oriented(turn*180,group,anchor,pin => {
+        const boundary = (a,inset) => {
+          const [x,y]=polar(a,1);
+          return [x*(w-inset),y*(h-inset)];
+        };
+        const shell=Array.from({length:16},(_,i)=>boundary(i*22.5,n(-3,1)));
+        path(contour(shell),light);
+        shell.forEach(([x,y],i)=>{if (i%3===0) pin(x,y);});
+        const start=90-span, end=90+span+n(-6,6);
+        const rim=[], inside=[];
+        for (let i=0;i<=22;i++) {
+          const t=i/22, a=start+t*(end-start);
+          const [x,y]=boundary(a,8);
+          rim.push([x,y]);
+          inside.unshift([x,y-depth*4*t*(1-t)]);
+        }
+        path('M'+rim.concat(inside).join('L')+'Z',mixHex(accent,ink,0.24));
+      });
+      return Math.floor((turn+1)*2);
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -909,7 +931,6 @@
           'ship',
           'hyrax',
           'ibex',
-          'face',
           'notes',
           'horizon',
           'valley',
@@ -920,10 +941,6 @@
         if (kind !== 'jumble') profile.points.forEach((point) => record(transform, color, point));
         bits.push(`<g data-family-body="0" transform="${transform}" color="${color}">`);
         switch (kind) {
-          case 'face':
-            circle(0, 0, 40, 'currentColor', 'none', 1, 0.18);
-            path(`M-25 -10q10 ${n(-19,-7)} 20 0M8 -10q10 ${n(-19,-7)} 20 0M-22 8Q0 ${n(30,55)} 25 8Z`, 'currentColor');
-            break;
           case 'pulse':
             for (let k = 0; k < 3; k++)
               circle(0, 0, 20 + k * 15, 'none', 'currentColor', 2, 0.7 - k * 0.2);
