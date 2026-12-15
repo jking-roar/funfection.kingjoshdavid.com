@@ -292,6 +292,54 @@
     });
   }
   // Family geometry: whole compositions and repeated silhouettes.
+  // Illustrated families share a 50-unit radius. Landmarks are expressed
+  // in the same local coordinates as the paths, before rotation and mirroring.
+  function polar(angle, radius) {
+    const radians = angle * Math.PI / 180;
+    return [Math.cos(radians) * radius, Math.sin(radians) * radius];
+  }
+
+  const illustrated = {
+    Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
+      const count = integer(3, 6), step = 360 / count;
+      const pointed = n(0, 1) < 0.5, centers = integer(1, 2);
+      const rear = mixHex(third, ink, 0.32);
+      const aspect = n(0.75, 1);
+      group(`scale(1 ${aspect})`, () => {
+        for (const back of [true, false]) {
+          let outline = '';
+          const marks = [];
+          for (let i = 0; i < count; i++) {
+            const angle = turn * 180 + (i + (back ? 0.5 : 0)) * step;
+            const tip = angle + step * n(-0.07, 0.07);
+            const length = back ? n(39, 51) : n(43, 53);
+            const shoulder = step * n(0.27, 0.35);
+            const at = (a, r) => polar(a, r).map(fmt).join(' ');
+            if (!i) outline = 'M' + at(angle - step / 2, 14);
+            const end = at(angle + step / 2, 14);
+            if (back && pointed) {
+              outline += `Q${at(angle - shoulder, 28)} ${at(tip, length)} Q${at(angle + shoulder, 30)} ${end}`;
+            } else {
+              const control = length * 1.29 / Math.cos(shoulder * Math.PI / 180);
+              outline += `C${at(tip - shoulder, control)} ${at(tip + shoulder, control)} ${end}`;
+            }
+            if (!back) {
+              const [x, y] = polar(tip, length);
+              anchor(x, y * aspect);
+              if (i === 0 || n(0, 1) < 0.36)
+                marks.push(`M${at(tip - shoulder, 22)} Q${at(tip - shoulder, 36)} ${at(tip, length - 7)}`);
+            }
+          }
+          path(outline + 'Z', back ? rear : light);
+          for (const mark of marks) path(mark, 'none', ink, 1, 0.6);
+        }
+      });
+      if (centers === 2) circle(-5, 1, 4.4, accent);
+      circle(centers === 2 ? 5 : 0, -1, centers === 2 ? 4 : 6, accent);
+      return [count, pointed, centers].join('-');
+    },
+  };
+
   function familyLayer(name, seed, palette) {
     const attachments = [];
     const profile = traits.adornments[name];
@@ -323,6 +371,29 @@
     bits.push(
       `<g data-layer="family" data-trait="${esc(name)}" stroke-linecap="round" stroke-linejoin="round">`,
     );
+    if (illustrated[name]) {
+      const pose = random('pose:' + name + ':' + seed);
+      const turn = pose() * 2 - 1;
+      const size = 1.7 * iconSize * (0.96 + pose() * 0.08);
+      const transform = `translate(400 400) scale(${size}) ${mirrorTransform(seed, 'family', name, 0)}`;
+      const [base, accent, third = base] = palette;
+      const ink = mixHex(base, '#000000', 0.53);
+      const light = mixHex(base, '#ffffff', 0.36);
+      const integer = (lo, hi) => Math.floor(n(lo, hi + 1));
+      const anchor = (x, y, angle = Math.atan2(y, x) * 180 / Math.PI) =>
+        record(transform, accent, [x, y, angle], 11);
+      const group = (movement, draw) => {
+        bits.push(`<g transform="${movement}">`);
+        draw();
+        bits.push('</g>');
+      };
+      bits.push(`<g data-family-body="0" transform="${transform}" color="${ink}">`);
+      const variant = illustrated[name]({
+        n, integer, turn, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
+      });
+      bits.push('</g></g>');
+      return { svg: bits.join(''), name, kind, attachments, variant };
+    }
     // Global structures have their own composition instead of repeating a small symbol.
     const globalStructure = kind === 'lattice' || kind === 'network';
     const structureTransform = globalStructure
@@ -432,16 +503,6 @@
               rect(n(-45, 20), k * 12 - 35, n(15, 70), n(3, 9), 'currentColor', n(0.3, 0.9));
             line(-45, -40, 25, -40);
             break;
-          case 'flower': {
-            const petals = param + Math.floor(n(-2,3)), width = n(32,49), length = n(65,80);
-            for (let k = 0; k < petals; k++) {
-              bits.push(`<g transform="rotate(${(k * 360) / petals})">`);
-              path(`M0 0C-${width} -26 -27 -${length} 0 -49C27 -${length} ${width} -26 0 0`, 'currentColor', 'none', 1, 0.5);
-              bits.push('</g>');
-            }
-            circle(0, 0, 10, 'currentColor');
-            break;
-          }
           case 'pulse':
             for (let k = 0; k < 3; k++)
               circle(0, 0, 20 + k * 15, 'none', 'currentColor', 2, 0.7 - k * 0.2);
