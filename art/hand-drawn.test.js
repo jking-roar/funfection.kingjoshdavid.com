@@ -105,3 +105,17 @@ test('Sprocket chains close at uniform pitch or leave the plate at both ends', (
   }
   assert.ok(loops && exits);
 });
+
+test('Fable varies the curl for each capital and starts on its local tangent', () => {
+  const curls = new Map();
+  for (let i=0; i<1000; i++) {
+    const { svg, variant } = specimen('Fable', i);
+    const paths = [...svg.matchAll(/<path d="([^"]+)"/g)];
+    if (paths.length === 1) continue;
+    assert.match(paths[1][1], /^M0 0H[0-9.]+/);
+    if (!curls.has(variant)) curls.set(variant, new Set());
+    curls.get(variant).add(paths[1][1]);
+  }
+  assert.equal(curls.size, 26);
+  for (const shapes of curls.values()) assert.ok(shapes.size >= 2);
+});

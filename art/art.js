@@ -954,45 +954,71 @@
     Fable({ n, integer, turn, base, accent, group, path, anchor }) {
       // Each glyph carries its own doubled stems, bowls or diagonals. Keep
       // the counters open and place a possible curl on an actual terminal.
+      // [path, terminal x/y, preceding point or Bezier control x/y].
+      // For a stroke start the tangent runs backwards from its first control.
       const alphabet = {
-        A: ['M-32 38L0 -38L32 38M-22 38L5 -26M-20 12H20', -32,38],
-        B: ['M-24 38V-38H-7C30 -40 31 -4 -5 -2H-15M-5 -2C39 -4 35 38 -4 38H-24M-15 -38V38',-24,-38],
-        C: ['M27 -26C-37 -82 -47 78 27 27M-5 -36C-24 -26 -26 23 -6 36',27,-26],
-        D: ['M-25 -38V38C48 47 46 -48 -25 -38M-16 -38V38',-25,38],
-        E: ['M26 -38H-24V38H26M-15 -38V38M-15 0H17',26,-38],
-        F: ['M26 -38H-24V38M-15 -38V38M-15 0H17',26,-38],
-        G: ['M26 -27C-34 -79 -49 76 24 30V4H2M15 4V34M-6 -35C-24 -24 -26 24 -6 36',26,-27],
-        H: ['M-26 -38V38M-17 -38V38M-17 0H25M25 -38V38',25,-38],
-        I: ['M-20 -38H20M-5 -38V38M5 -38V38M-20 38H20',20,-38],
-        J: ['M-9 -38H30M19 -38V16C19 46 -26 45 -26 19M10 -38V17Q10 34 -5 37',-26,19],
-        K: ['M-25 -38V38M-16 -38V38M27 -38L-16 4M-6 -6L28 38',27,-38],
-        L: ['M-23 -38V38H28M-14 -38V38',28,38],
-        M: ['M-32 38V-38L0 18L32 -38V38M-23 38V-22M23 -22V38',-32,38],
-        N: ['M-26 38V-38L26 38V-38M-26 -22L15 38',26,-38],
-        O: ['M0 -38C-40 -38 -40 38 0 38C40 38 40 -38 0 -38M0 -38C-26 -37 -26 37 0 38',0,-38],
-        P: ['M-22 38V-38C44 -49 44 12 -13 5M-13 -38V38',-22,38],
-        Q: ['M0 -38C-40 -38 -40 35 0 35C40 35 40 -38 0 -38M0 -38C-26 -36 -26 34 0 35M6 16L34 44',34,44],
-        R: ['M-23 38V-38C40 -47 40 5 -14 0M-14 -38V38M-5 0L28 38',28,38],
-        S: ['M24 -28C-14 -61 -51 -5 -1 1C50 8 17 61 -26 27M-19 -29C-32 9 29 -18 19 27',24,-28],
-        T: ['M-31 -38H31M-5 -38V38M5 -38V38',31,-38],
-        U: ['M-26 -38V12C-26 47 26 47 26 12V-38M-17 -38V12Q-17 33 0 38',26,-38],
-        V: ['M-31 -38L0 38L31 -38M-21 -38L5 26',31,-38],
-        W: ['M-39 -38L-19 38L0 -15L19 38L39 -38M-29 -38L-14 24M-3 -7L14 38',39,-38],
-        X: ['M-28 -38L27 38M-17 -38L38 38M-28 38L28 -38',28,-38],
-        Y: ['M-32 -38L-5 3V38M-21 -38L5 3V38M5 3L32 -38',32,-38],
-        Z: ['M-26 -38H28L-27 38H28M17 -38L-38 38',28,38],
+        A: ['M-32 38L0 -38L32 38M-22 38L5 -26M-20 12H20', -32,38,0,-38],
+        B: ['M-24 38V-38H-7C30 -40 31 -4 -5 -2H-15M-5 -2C39 -4 35 38 -4 38H-24M-15 -38V38',-24,-38,-24,38],
+        C: ['M27 -26C-37 -82 -47 78 27 27M-5 -36C-24 -26 -26 23 -6 36',27,-26,-37,-82],
+        D: ['M-25 -38V38C48 47 46 -48 -25 -38M-16 -38V38',-25,38,-25,-38],
+        E: ['M26 -38H-24V38H26M-15 -38V38M-15 0H17',26,-38,-24,-38],
+        F: ['M26 -38H-24V38M-15 -38V38M-15 0H17',26,-38,-24,-38],
+        G: ['M26 -27C-34 -79 -49 76 24 30V4H2M15 4V34M-6 -35C-24 -24 -26 24 -6 36',26,-27,-34,-79],
+        H: ['M-26 -38V38M-17 -38V38M-17 0H25M25 -38V38',25,-38,25,38],
+        I: ['M-20 -38H20M-5 -38V38M5 -38V38M-20 38H20',20,-38,-20,-38],
+        J: ['M-9 -38H30M19 -38V16C19 46 -26 45 -26 19M10 -38V17Q10 34 -5 37',-26,19,-26,45],
+        K: ['M-25 -38V38M-16 -38V38M27 -38L-16 4M-6 -6L28 38',27,-38,-16,4],
+        L: ['M-23 -38V38H28M-14 -38V38',28,38,-23,38],
+        M: ['M-32 38V-38L0 18L32 -38V38M-23 38V-22M23 -22V38',-32,38,-32,-38],
+        N: ['M-26 38V-38L26 38V-38M-26 -22L15 38',26,-38,26,38],
+        O: ['M0 -38C-40 -38 -40 38 0 38C40 38 40 -38 0 -38M0 -38C-26 -37 -26 37 0 38',0,-38,-40,-38],
+        P: ['M-22 38V-38C44 -49 44 12 -13 5M-13 -38V38',-22,38,-22,-38],
+        Q: ['M0 -38C-40 -38 -40 35 0 35C40 35 40 -38 0 -38M0 -38C-26 -36 -26 34 0 35M6 16L34 44',34,44,6,16],
+        R: ['M-23 38V-38C40 -47 40 5 -14 0M-14 -38V38M-5 0L28 38',28,38,-5,0],
+        S: ['M24 -28C-14 -61 -51 -5 -1 1C50 8 17 61 -26 27M-19 -29C-32 9 29 -18 19 27',24,-28,-14,-61],
+        T: ['M-31 -38H31M-5 -38V38M5 -38V38',31,-38,-31,-38],
+        U: ['M-26 -38V12C-26 47 26 47 26 12V-38M-17 -38V12Q-17 33 0 38',26,-38,26,12],
+        V: ['M-31 -38L0 38L31 -38M-21 -38L5 26',31,-38,0,38],
+        W: ['M-39 -38L-19 38L0 -15L19 38L39 -38M-29 -38L-14 24M-3 -7L14 38',39,-38,19,38],
+        X: ['M-28 -38L27 38M-17 -38L38 38M-28 38L28 -38',28,-38,-28,38],
+        Y: ['M-32 -38L-5 3V38M-21 -38L5 3V38M5 3L32 -38',32,-38,5,3],
+        Z: ['M-26 -38H28L-27 38H28M17 -38L-38 38',28,38,-27,38],
       };
       const letter = String.fromCharCode(65 + integer(0,25));
-      const [glyph,x,y] = alphabet[letter];
+      const [glyph,x,y,px,py] = alphabet[letter];
       const width=n(0.88,1.12), slant=n(-0.07,0.07);
       const project=(u,v)=>[u*width+v*slant,v];
       oriented(turn*31,group,anchor,pin => {
         group(`matrix(${width} 0 ${slant} 1 0 0)`,()=>{
           path(glyph,'none',base,4);
           if (n(0,1)<0.64) {
-            const sign=x<0?-1:1, up=y<0?-1:1;
-            group(`translate(${x} ${y}) scale(${sign} ${up})`,()=>{
-              path('M0 0c16 0 14 16 5 12q-5 -3 0 -6','none',accent);
+            const direction=Math.atan2(y-py,x-px)*180/Math.PI;
+            const side=Math.sign((x-px)*y-(y-py)*x) || 1;
+            const radius=n(5,10), stem=n(2,10), stretch=n(0.63,1.56);
+            const swash=n(0,1)<0.32;
+            const sweep=n(0,1)<0.4 ? n(168,260) : n(340,510);
+            // Integrate a continuously turning tangent. The radius tightens
+            // toward the tip. Cubic handles share the tangent at each join.
+            let d=`M0 0H${stem}`, u=stem, v=0;
+            if (swash) {
+              // A reverse bend before the curl. Both ends are horizontal.
+              v=-n(3,8);
+              d+=`c4 0 5 ${v} 10 ${v}`;
+              u+=10;
+            }
+            const segments=Math.ceil(sweep/36), delta=sweep/segments;
+            const velocity=(i)=>{
+              const [a,b]=polar(delta*i,radius*(1-0.78*i/segments)*delta*Math.PI/180);
+              return [a*stretch,b];
+            };
+            for (let i=0;i<segments;i++) {
+              const [a,b]=velocity(i), [c,e]=velocity(i+1), [m,h]=velocity(i+0.5);
+              const endX=u+(a+4*m+c)/6, endY=v+(b+4*h+e)/6;
+              d+=`C${fmt(u+a/3)} ${fmt(v+b/3)} ${fmt(endX-c/3)} ${fmt(endY-e/3)} ${fmt(endX)} ${fmt(endY)}`;
+              u=endX; v=endY;
+            }
+            group(`translate(${x} ${y}) rotate(${direction}) scale(1 ${side})`,()=>{
+              path(d,'none',accent,4);
             });
           }
         });
