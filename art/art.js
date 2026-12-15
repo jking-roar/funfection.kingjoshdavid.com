@@ -509,23 +509,56 @@
     },
     Spark({ n, integer, turn, base, ink, path, anchor }) {
       const count=integer(2,7), step=360/count, phase=turn*180;
-      const gap=n(6,9);
-      for (let i=0;i<count;i++) {
-        const a=phase+i*step, start=polar(a+gap,n(42,51)), end=polar(a+step-gap,n(42,51));
-        if (count===2) {
-          const p=(x,y)=>rotatePoint(a,x,y);
-          path(`M${start} C${p(27,49)} ${p(4,10)} ${p(-12,19)} S${p(-37,32)} ${end}`,'none',base,4);
-        } else {
-          const depth=n(15,21);
-          const control=(depth-12*Math.cos((step/2-gap)*Math.PI/180))/0.75;
-          path(`M${start} C${pointAt(a+step*0.28,control)} ${pointAt(a+step*0.72,control)} ${end}`,'none',base,4);
+      const gap=n(5,9);
+      let clearance=Infinity;
+      if (count===2) {
+        // Opposing waves with staggered crests and separated, flared tails.
+        // All controls stay on their own side of the hatching.
+        const waist=n(9,12), offset=n(-6,6);
+        // The flanks dip near the tips. A wide central interval between
+        // the shoulders leaves room for a larger patch of hatching.
+        clearance=14;
+        for (const side of [-1,1]) {
+          const p=(x,y)=>rotatePoint(phase,side*x,side*y);
+          const peak=n(24,35), left=p(-n(43,52),waist+n(-4,4));
+          const right=p(n(42,51),waist+n(-4,4));
+          const crest=p(offset,peak), shoulder=n(17,22);
+          const d=`M${left} Q${p(-32,waist-9)} ${p(-shoulder,waist)}`+
+            `C${p(-10,waist+6)} ${p(offset-10,peak)} ${crest}`+
+            `C${p(offset+10,peak)} ${p(12,waist+7)} ${p(shoulder,waist)}`+
+            `Q${p(30,waist-8)} ${right}`;
+          path(d,'none',base,4);
+          anchor(...left); anchor(...right);
         }
-        anchor(...start);
+      } else {
+        for (let i=0;i<count;i++) {
+          const angle=phase+i*step, mid=angle+step/2;
+          const start=polar(angle+gap,n(43,51)), end=polar(angle+step-gap,n(43,51));
+          const depth=n(14,21), span=n(0.29,0.46)*step;
+          const control=(depth-12*Math.cos((step/2-gap)*Math.PI/180))/0.75;
+          const a=polar(mid-span*0.5,control), b=polar(mid+span*0.5,control);
+          path(`M${start} C${a} ${b} ${end}`,'none',base,4);
+          anchor(...start);
+          // Project the cubic onto its bisector. Replace its two endpoint
+          // projections by the smaller one to bound the minimum analytically.
+          const outer=43*Math.cos((step/2-gap)*Math.PI/180);
+          const inner=control*Math.cos(span*Math.PI/360);
+          clearance=Math.min(clearance,outer*0.25+inner*0.75);
+        }
       }
-      for (const angle of [phase+28,phase+108]) {
-        for (const y of [-6,0,6]) {
-          const left=rotatePoint(angle,-10,y), right=rotatePoint(angle,10,y+n(-1,1));
-          path(`M${left}L${right}`,'none',ink,2,0.76);
+      // Trim both sets of strokes to chords of a disk inside every scoop.
+      const radius=(clearance-2.2)*n(0.83,1);
+      const tilt=phase+n(-80,80), hatch=mixHex(base,ink,0.34);
+      for (const angle of [tilt,tilt+n(48,108)]) {
+        const strokes=integer(2,radius>10 ? 5 : 4);
+        const spread=n(0.43,0.77)*radius;
+        for (let i=0;i<strokes;i++) {
+          const y=spread*(2*(i+n(-0.1,0.1))/(strokes-1)-1);
+          const half=Math.sqrt(radius*radius-y*y);
+          const axis=angle+n(-5,5);
+          const from=rotatePoint(axis,-half*n(0.75,1),y);
+          const to=rotatePoint(axis,half*n(0.75,1),y);
+          path(`M${from}L${to}`,'none',hatch,2,n(0.62,0.86));
         }
       }
       return count;

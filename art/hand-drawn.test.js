@@ -69,14 +69,41 @@ test('Fable covers the alphabet and Yonder separates terrain from route', () => 
   ]));
 });
 
-test('Spark keeps the perimeter open and shades it with two sets of three strokes', () => {
-  for (let i = 0; i < 50; i++) {
+test('Spark varies crosshatching inside its open perimeter', () => {
+  const counts = new Set();
+  for (let i=0; i<250; i++) {
     const { svg, variant } = specimen('Spark', i);
     const paths = [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
-    assert.equal(paths.length, variant + 6);
+    const hatching = paths.slice(variant);
+    counts.add(hatching.length);
+    assert.ok(hatching.length >= 4 && hatching.length <= 10);
     assert.ok(paths.every(d => !/[zZ]/.test(d)));
-    assert.ok(paths.slice(-6).every(d => d.includes('L')));
+    // Sample each quadratic or cubic and bound the entire hatch by its
+    // farthest endpoint. Each straight chord then lies inside that disk.
+    let clearance = Infinity;
+    for (const outline of paths.slice(0, variant)) {
+      let start;
+      for (const command of outline.match(/[MQC][^MQC]+/g)) {
+        const values = command.slice(1).trim().split(/[ ,]+/).map(Number);
+        const points = start ? [start] : [];
+        for (let j=0; j<values.length; j+=2) points.push(values.slice(j,j+2));
+        start = points.at(-1);
+        for (let k=0; k<=40; k++) {
+          const t=k/40;
+          let row=points;
+          while (row.length>1) {
+            row=row.slice(1).map((p,j)=>p.map((v,d)=>v*t+row[j][d]*(1-t)));
+          }
+          clearance=Math.min(clearance, Math.hypot(...row[0]));
+        }
+      }
+    }
+    for (const stroke of hatching) {
+      const [x,y,u,v]=stroke.slice(1).split(/[,L]/).map(Number);
+      assert.ok(Math.max(Math.hypot(x,y),Math.hypot(u,v)) < clearance-1.8);
+    }
   }
+  assert.ok(counts.size >= 4);
 });
 
 test('Sprocket chains close at uniform pitch or leave the plate at both ends', () => {
