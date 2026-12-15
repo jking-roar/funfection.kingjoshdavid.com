@@ -953,6 +953,43 @@
       });
       return scene;
     },
+    Aether({ n, integer, turn, base, accent, group, path, anchor }) {
+      const form=integer(0,2), count=integer(14,24), aspect=n(0.71,1.09);
+      oriented(turn*180,group,anchor,pin => {
+        for (let i=0;i<count;i++) {
+          const a=(i+n(-0.17,0.17))*360/count;
+          const [x,y]=polar(a,n(39,44)), length=n(5,13);
+          const angle=a+n(-38,38), hook=n(0,1)<0.24;
+          group(`translate(${x} ${y*aspect}) rotate(${angle})`,()=>{
+            path(hook ? `M0 0q${length*0.65} 6 ${length} 1` : `M0 0h${length}`,
+              'none',base,n(2,6));
+          });
+          const [dx,dy]=polar(angle,length);
+          if (i%3===0) pin(x+dx,y*aspect+dy);
+        }
+        if (form===2) {
+          for (const side of [-1,1]) {
+            const x=side*17, y=side*n(6,13);
+            path(`M${x-13} ${y+4} c5 -17 18 8 26 -10`,'none',base,4);
+          }
+          path('M-2 2l3 -5','none',accent,4);
+        } else {
+          const angle=n(24,52), jitter=form===0 ? 8 : 1;
+          for (const direction of [angle,angle+n(69,104)]) {
+            const rows=integer(3,5);
+            for (let i=0;i<rows;i++) {
+              const y=46*(i/(rows-1)-0.5), half=Math.sqrt(34**2-y*y);
+              const p=x=>{
+                const [u,v]=rotatePoint(direction,x,y+n(-jitter,jitter));
+                return [u,v*aspect];
+              };
+              path('M'+p(-half)+'L'+p(half),'none',base,0.8,0.58);
+            }
+          }
+        }
+      });
+      return form;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -1036,18 +1073,6 @@
               circle(0, 0, 20 + k * 15, 'none', 'currentColor', 2, 0.7 - k * 0.2);
             path(`M-60 0L-38 0 -29 ${n(-22,-10)} -19 ${n(12,25)} -8 ${n(-48,-28)} 4 ${n(12,30)} 13 0 60 0`, 'none', 'currentColor', 4);
             break;
-          case 'ribbon': {
-            const bend = n(-75,-45);
-            path(
-              `M-65 20C-20 ${bend-20} 20 ${-bend+20} 65 -20C20 ${-bend-15} -20 ${bend+15} -65 20Z`,
-              'currentColor',
-              'none',
-              1,
-              0.25,
-            );
-            path(`M-60 20C-20 ${bend} 20 ${-bend} 60 -20`, 'none', 'currentColor', 1);
-            break;
-          }
           case 'ember': {
             const charred = !!param;
             const count = Math.floor(n(charred ? 5 : 7, charred ? 9 : 12));
@@ -2295,8 +2320,10 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         if (!stroke || stroke[1] === 'none') return element;
         const width = Number(element.match(/\bstroke-width="([^"]+)"/)?.[1] ?? 1);
         const filled = /\bfill="(?!none")[^"]+"/.test(element);
-        if (thumbnail && !filled && width < 2) return '';
-        const weight = thumbnail
+        // Fine crosshatching is part of Aether's silhouette even in icons.
+        const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
+        if (thumbnail && !filled && width < 2 && !hairline) return '';
+        const weight = hairline ? (thumbnail ? 0.55 : 0.9) : thumbnail
           ? 1
           : category === 'prefix'
             ? Math.max(1.15, Math.min(width, 3))
