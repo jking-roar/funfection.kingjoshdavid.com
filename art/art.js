@@ -879,29 +879,55 @@
       return count;
     },
     Fable({ n, integer, turn, base, accent, group, path, anchor }) {
-      // Draw the double strokes explicitly so the gaps survive without a font.
-      const letter='ABDR'[integer(0,3)], gap=n(7,11), width=n(23,34);
-      const waist=n(-8,3), flourish=n(0,1)<0.66;
-      oriented(turn*54,group,anchor,pin => {
-        const stroke=d=>path(d,'none',base,4);
-        if (letter==='A') {
-          stroke(`M${-width} 38 L-2 -41 L${width} 38 M${-width+gap} 38 L3 -28 M-14 10 H16 M-16 17 H18`);
-          if (flourish) path(`M-10 -31 q-19 -16 -4 -18 q8 1 4 6 M${width-10} 43 q18 0 14 8q-4 6 -8 0`,'none',accent);
-          pin(-2,-41); pin(-width,38); pin(width,38);
-        } else {
-          stroke(`M-24 -38 Q-27 -1 -23 38 M${-24+gap} -37 Q-17 0 ${-23+gap} 38`);
-          if (letter==='D') {
-            stroke(`M-24 -38 C${width+26} -54 ${width+24} 49 -23 38`);
-            if (flourish) for (let i=0;i<5;i++) path(`M-26 ${i*14-35}q-14 8 0 14`,'none',accent);
-          } else {
-            stroke(`M-24 -38 C${width+9} -51 ${width+8} ${waist-3} -15 ${waist}`);
-            stroke(letter==='B' ? `M-15 ${waist} C${width+36} -9 ${width+15} 46 -23 38`
-              : `M-12 ${waist} Q3 5 ${width} 38 M0 ${waist} L${width+9} 35`);
-            if (flourish) path('M-25 -42 c-18 -13 -1 -17 1 -10 M-24 41 q-20 6 -9 12 q6 1 5 -4','none',accent);
+      // Each glyph carries its own doubled stems, bowls or diagonals. Keep
+      // the counters open and place a possible curl on an actual terminal.
+      const alphabet = {
+        A: ['M-32 38L0 -38L32 38M-22 38L5 -26M-20 12H20', -32,38],
+        B: ['M-24 38V-38H-7C30 -40 31 -4 -5 -2H-15M-5 -2C39 -4 35 38 -4 38H-24M-15 -38V38',-24,-38],
+        C: ['M27 -26C-37 -82 -47 78 27 27M-5 -36C-24 -26 -26 23 -6 36',27,-26],
+        D: ['M-25 -38V38C48 47 46 -48 -25 -38M-16 -38V38',-25,38],
+        E: ['M26 -38H-24V38H26M-15 -38V38M-15 0H17',26,-38],
+        F: ['M26 -38H-24V38M-15 -38V38M-15 0H17',26,-38],
+        G: ['M26 -27C-34 -79 -49 76 24 30V4H2M15 4V34M-6 -35C-24 -24 -26 24 -6 36',26,-27],
+        H: ['M-26 -38V38M-17 -38V38M-17 0H25M25 -38V38',25,-38],
+        I: ['M-20 -38H20M-5 -38V38M5 -38V38M-20 38H20',20,-38],
+        J: ['M-9 -38H30M19 -38V16C19 46 -26 45 -26 19M10 -38V17Q10 34 -5 37',-26,19],
+        K: ['M-25 -38V38M-16 -38V38M27 -38L-16 4M-6 -6L28 38',27,-38],
+        L: ['M-23 -38V38H28M-14 -38V38',28,38],
+        M: ['M-32 38V-38L0 18L32 -38V38M-23 38V-22M23 -22V38',-32,38],
+        N: ['M-26 38V-38L26 38V-38M-26 -22L15 38',26,-38],
+        O: ['M0 -38C-40 -38 -40 38 0 38C40 38 40 -38 0 -38M0 -38C-26 -37 -26 37 0 38',0,-38],
+        P: ['M-22 38V-38C44 -49 44 12 -13 5M-13 -38V38',-22,38],
+        Q: ['M0 -38C-40 -38 -40 35 0 35C40 35 40 -38 0 -38M0 -38C-26 -36 -26 34 0 35M6 16L34 44',34,44],
+        R: ['M-23 38V-38C40 -47 40 5 -14 0M-14 -38V38M-5 0L28 38',28,38],
+        S: ['M24 -28C-14 -61 -51 -5 -1 1C50 8 17 61 -26 27M-19 -29C-32 9 29 -18 19 27',24,-28],
+        T: ['M-31 -38H31M-5 -38V38M5 -38V38',31,-38],
+        U: ['M-26 -38V12C-26 47 26 47 26 12V-38M-17 -38V12Q-17 33 0 38',26,-38],
+        V: ['M-31 -38L0 38L31 -38M-21 -38L5 26',31,-38],
+        W: ['M-39 -38L-19 38L0 -15L19 38L39 -38M-29 -38L-14 24M-3 -7L14 38',39,-38],
+        X: ['M-28 -38L27 38M-17 -38L38 38M-28 38L28 -38',28,-38],
+        Y: ['M-32 -38L-5 3V38M-21 -38L5 3V38M5 3L32 -38',32,-38],
+        Z: ['M-26 -38H28L-27 38H28M17 -38L-38 38',28,38],
+      };
+      const letter = String.fromCharCode(65 + integer(0,25));
+      const [glyph,x,y] = alphabet[letter];
+      const width=n(0.88,1.12), slant=n(-0.07,0.07);
+      const project=(u,v)=>[u*width+v*slant,v];
+      oriented(turn*31,group,anchor,pin => {
+        group(`matrix(${width} 0 ${slant} 1 0 0)`,()=>{
+          path(glyph,'none',base,4);
+          if (n(0,1)<0.64) {
+            const sign=x<0?-1:1, up=y<0?-1:1;
+            group(`translate(${x} ${y}) scale(${sign} ${up})`,()=>{
+              path('M0 0c16 0 14 16 5 12q-5 -3 0 -6','none',accent);
+            });
           }
-          pin(-24,-38); pin(-23,38);
-          if (letter==='R') pin(width,38);
-        }
+        });
+        pin(...project(x,y));
+        // Find two other boundary points from the rendered stroke endpoints.
+        const ends=Array.from(glyph.matchAll(/[ML](-?\d+) (-?\d+)/g), m=>[+m[1],+m[2]]);
+        for (const [u,v] of ends.filter(([u,v])=>Math.hypot(u-x,v-y)>30 && Math.hypot(u,v)>30).slice(0,2))
+          pin(...project(u,v));
       });
       return letter;
     },
