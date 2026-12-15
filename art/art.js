@@ -785,6 +785,30 @@
       });
       return form;
     },
+    Echo({ n, integer, turn, base, ink, group, path, anchor }) {
+      const form=integer(0,3), angle=n(0,360);
+      // One guaranteed repeat plus a Poisson draw (Knuth's product method).
+      let repeats=1;
+      for (let product=n(0,1);product>Math.exp(-1.45);product*=n(0,1)) repeats++;
+      const spacing=Math.min(n(10,16),44/repeats);
+      const radius=50-spacing*repeats/2;
+      const count=[10,5,3,12][form], aspect=n(0.7,1.03);
+      const points=Array.from({length:count},(_,i)=>{
+        const r=form===0 && i%2 ? n(0.43,0.73) : n(0.9,1.1);
+        const [x,y]=polar(turn*180+i*360/count,r*radius);
+        return [x,y*aspect];
+      });
+      if (form===1) points.splice(0,5,[radius,0],[-radius*0.9,-radius*aspect],[-radius*0.43,0],[-radius*0.9,radius*aspect]);
+      const d=contour(points,[0.25,0.25,0.05,0.48][form]);
+      for (let i=repeats;i>=0;i--) {
+        const [x,y]=polar(angle,(i-repeats/2)*spacing), fade=0.58*i/repeats;
+        group(`translate(${x} ${y})`,()=>path(d,mixHex(base,'#ffffff',fade),mixHex(ink,'#ffffff',fade)));
+        if (i===0 || i===repeats) for (const [u,v] of points) {
+          if (x*u+y*v>=0) anchor(x+u*0.9,y+v*0.9);
+        }
+      }
+      return form;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -896,12 +920,6 @@
         if (kind !== 'jumble') profile.points.forEach((point) => record(transform, color, point));
         bits.push(`<g data-family-body="0" transform="${transform}" color="${color}">`);
         switch (kind) {
-          case 'echo': {
-            const rings = Math.floor(n(4,7)), spacing = n(8,11), offset = n(2,7);
-            for (let k = 0; k < rings; k++)
-              circle(k * offset, 0, 10 + k * spacing, 'none', 'currentColor', 2, 1 - k * 0.15);
-            break;
-          }
           case 'face':
             circle(0, 0, 40, 'currentColor', 'none', 1, 0.18);
             path(`M-25 -10q10 ${n(-19,-7)} 20 0M8 -10q10 ${n(-19,-7)} 20 0M-22 8Q0 ${n(30,55)} 25 8Z`, 'currentColor');
