@@ -669,6 +669,30 @@
       });
       return mode;
     },
+    Gyoza({ n, integer, turn, light, group, path, anchor }) {
+      const form=integer(0,2), w=[49,46,35][form], h=[n(23,32),n(30,39),35][form];
+      const count=integer(5,10), skew=n(-6,6);
+      oriented(turn*180,group,anchor,pin => {
+        const at=(angle,depth=0) => {
+          const [x,y]=polar(angle,1);
+          return [(w+depth)*x,(h+depth)*y+skew*x];
+        };
+        let d='M'+at(180);
+        const steps=form===2 ? count*2 : count;
+        for (let i=0;i<steps;i++) {
+          const a=180+i*180/count, b=a+180/count;
+          const tip=at((a+b)/2,n(9,17));
+          d+='Q'+tip+' '+at(b);
+          pin(...at((a+b)/2,6));
+        }
+        if (form!==2) d+=`Q0 ${form===0 ? -h*0.68 : h*0.79} ${at(180)}`;
+        path(d+'Z',light);
+        const start=integer(217,225);
+        path(`M${at(start,-9)}A${w-9} ${h-9} 0 0 1 ${at(540-start,-9)}`);
+        if (form===2) path('M-23 -2 Q0 44 23 2 M-19 0 Q0 -10 19 0');
+      });
+      return form;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -771,7 +795,6 @@
           'ibex',
           'face',
           'uvula',
-          'dumpling',
           'notes',
           'horizon',
           'valley',
@@ -1108,13 +1131,6 @@
               path(`M${side*width} -55L${side*n(16,32)} ${n(-38,-22)} ${side*n(25,43)} ${n(-10,5)} ${side*gap*.35} ${n(17,32)} ${side*gap} 55`,'none','currentColor',n(5,9),n(0.45,0.95));
             }
             path(`M0 -55Q${n(-20,-7)} 0 0 15T0 55`,'none','currentColor',n(1,3),n(0.3,0.8));
-            break;
-          }
-          case 'dumpling': {
-            path('M-53 5Q0 -65 53 5Q0 60 -53 5Z', 'currentColor', 'currentColor', 2, 0.3);
-            const pleats = param + Math.floor(n(-2,2));
-            for (let k = 0; k < pleats; k++)
-              path(`M${-38 + k * 76 / (pleats - 1)} ${-10 - Math.sin((k / (pleats - 1)) * Math.PI) * 20}l4 22`);
             break;
           }
           case 'hyrax': {
