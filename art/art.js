@@ -340,6 +340,17 @@
     return bits.join('');
   }
 
+  // Round corners locally, retaining long stretches between narrow tips.
+  function contour(points, softness = 0.42) {
+    const between = (a,b,t) => a.map((v,i) => fmt(v+(b[i]-v)*t)).join(' ');
+    return points.map((p,i) => {
+      const before = points[(i+points.length-1)%points.length];
+      const after = points[(i+1)%points.length];
+      const t = typeof softness === 'function' ? softness(i) : softness;
+      return (i ? 'L' : 'M') + between(p,before,t) + 'Q' + p.join(' ') + ' ' + between(p,after,t);
+    }).join('') + 'Z';
+  }
+
   const illustrated = {
     Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
       const count = integer(3, 6), step = 360 / count;
@@ -400,6 +411,20 @@
       }
       return [count, spiky, holes].join('-');
     },
+    Icicle({ n, integer, turn, light, path, anchor }) {
+      const form = integer(0,2), wide = n(0.8,1.24);
+      const vertices = [
+        [[-4,54],[-5,1],[-11,-4],[-13,-44],[-6,-48],[-2,-6],[3,-5],[5,-54],[12,-52],[10,0],[5,4],[4,54]],
+        [[-10,54],[-11,-28],[-5,-10],[0,-11],[5,-54],[12,-54],[10,18],[5,4],[0,4],[-3,54]],
+        [[-16,30],[-20,-37],[-10,-20],[-5,-20],[-3,-54],[3,-54],[6,-14],[10,-14],[16,-42],[20,22],[13,3],[9,3],[9,54],[2,54],[-5,-9],[-10,-9],[-10,30]],
+      ][form];
+      const project = ([x,y]) => polar(turn*180 + Math.atan2(y,x*wide)*180/Math.PI, Math.hypot(x*wide,y));
+      const points = vertices.map(([x,y]) => project([x+n(-0.75,0.75),y*n(0.88,1.05)]));
+      const sharpness = n(0.09,0.44);
+      path(contour(points, i => Math.abs(vertices[i][1])>35 ? sharpness : 0.37),light);
+      for (const i of [[0,4,7],[0,1,4,6],[0,1,4,8,9,12]][form]) anchor(...points[i]);
+      return form;
+    },
   };
 
   function familyLayer(name, seed, palette) {
@@ -451,7 +476,7 @@
       };
       bits.push(`<g data-family-body="0" transform="${transform}" color="${ink}">`);
       const variant = illustrated[name]({
-        n, integer, turn, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
+        seed, n, integer, turn, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
       });
       bits.push('</g></g>');
       return { svg: bits.join(''), name, kind, attachments, variant, size };
@@ -524,7 +549,6 @@
           color = palette[i % palette.length];
         const rotation = [
           'rain',
-          'icicle',
           'tower',
           'book',
           'harp',
@@ -676,10 +700,6 @@
               6,
             );
             path('M-24 0Q-25 -28 2 -28', 'none', 'currentColor', 1);
-            break;
-          case 'icicle':
-            path(`M-24 -45L${n(-19,-8)} ${n(10,30)} 0 65 ${n(8,18)} ${n(-5,15)} 22 -45Z`, 'currentColor', 'currentColor', 2, 0.25);
-            path('M0 -42V62M-20 -35L0 5 17 -28');
             break;
           case 'jumble': {
             const shapes = jumbleGeometry(seed);
