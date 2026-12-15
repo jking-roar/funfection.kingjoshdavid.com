@@ -574,32 +574,30 @@
       for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
       return ['extended','wave','coil'][shape]+'-'+pattern;
     },
-    Axon({ n, integer, turn, light, ink, accent, path, anchor }) {
-      const form=integer(0,2), pair=form===2, gap=n(6,9);
-      const rotate=(x,y) => rotatePoint(turn*180,x,y);
-      for (const sign of pair ? [-1,1] : [1]) {
-        const center=pair ? -31 : 0, radius=pair ? 9 : 15;
-        const count=pair ? integer(1,4) : integer(3,6);
-        const p=(x,y) => rotate(sign*(x+center),y);
-        const at=(a,r) => p(...polar(a,r)).map(fmt).join(' ');
-        let d='';
-        for (let i=0;i<count;i++) {
-          const a=i*360/count, w= Math.min(32,125/count);
-          const length=pair ? (i===0 ? 31-gap : n(16,23)) : n(38,52)*(form===0 && i>1 ? 0.58 : 1);
-          const bend=pair && !i ? 0 : n(-17,17);
-          const tip=p(...polar(a+bend,length));
-          if (!i) d='M'+at(a-w,radius);
-          d+='C'+at(a-w*0.3,radius)+' '+at(a-w*0.28-bend*0.5,length*0.8)+' '+tip;
-          d+='C'+at(a+w*0.28-bend*0.5,length*0.8)+' '+at(a+w*0.3,radius)+' '+at(a+w,radius);
-          d+=`A${radius} ${radius} 0 ${count===1?1:0} ${sign>0?1:0} ${at((i+1)*360/count-w,radius)}`;
-          if (!pair || i) anchor(...tip);
-        }
-        path(d+'Z',light);
-        path('M'+p(-2,-5)+'q'+rotate(-7,4)+' '+rotate(0,9),'none',ink,1);
-        if (pair) anchor(...p(-radius,0));
+    Axon({ n, integer, turn, light, ink, path, anchor }) {
+      const count=integer(3,6), radius=n(13,17);
+      // Unequal sectors leave room for a tuft on one side and an isolated
+      // long arm on the other. Each arm tapers back into the same bulb.
+      const weights=Array.from({length:count},()=>n(0.5,1.45));
+      weights[0]=n(1.7,2.35);
+      const total=weights.reduce((a,b)=>a+b,0);
+      const gaps=weights.map(w=>32+(360-32*count)*w/total);
+      let angle=turn*180, d='';
+      for (let i=0;i<count;i++) {
+        const gap=gaps[i], previous=gaps[(i+count-1)%count];
+        const width=Math.min(14,0.28*Math.min(gap,previous));
+        const length=i===0?n(57,64):n(35,60), bend=n(-0.29,0.29)*Math.min(gap,previous,82);
+        const tip=polar(angle+bend,length);
+        d+=(i ? `A${radius} ${radius} 0 ${previous-2*width>180?1:0} 1 ` : 'M')+pointAt(angle-width,radius);
+        d+='C'+pointAt(angle-width*0.6,24)+' '+pointAt(angle-bend*0.34-3,length*0.71)+' '+tip;
+        d+='C'+pointAt(angle-bend*0.34+3,length*0.71)+' '+pointAt(angle+width*0.6,24)+' '+pointAt(angle+width,radius);
+        anchor(...tip);
+        angle+=gap;
       }
-      if (pair) path('M'+rotate(-gap,0)+'L'+[rotate(1,-4),rotate(-1,4),rotate(gap,0)].join('L'),'none',accent,4);
-      return form;
+      const firstWidth=Math.min(14,0.28*Math.min(gaps[0],gaps.at(-1)));
+      path(d+`A${radius} ${radius} 0 0 1 ${pointAt(turn*180-firstWidth,radius)}Z`,light);
+      path('M-3 -8Q-12 -2 -5 6','none',ink,1);
+      return count;
     },
     Nimbus({ n, integer, turn, base, light, accent, third, ink, path, anchor }) {
       const layers=integer(2,4), multi=n(0,1)<0.5, offset=n(-13,13);
