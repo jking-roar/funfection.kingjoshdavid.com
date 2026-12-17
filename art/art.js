@@ -479,19 +479,31 @@
       const root = -length*0.42, end=root+length, foot=width*n(0.86,1.38);
       const project = (x,y) => polar(turn*180+Math.atan2(y,x)*180/Math.PI, Math.hypot(x,y));
       const p = (x,y) => project(x,y).map(fmt).join(' ');
+      // Fill the rounded crown without drawing a line across the fronds.
+      // The two outside tendrils start exactly where the open outline ends.
+      const crown=width*(0.32+0.5*tilt);
+      const stalk=`M${p(width,root)}
+        C${p(width,length*0.2)} ${p(bend+foot,end-foot)} ${p(bend+foot,end)}
+        C${p(bend+foot,end+foot*1.3)} ${p(bend-foot,end+foot*1.3)} ${p(bend-foot,end)}
+        Q${p(bend-width,end-length/2)} ${p(-width,root)}`;
       const spread = 190 + 165*tilt;
       for (let i=0;i<count;i++) {
         const angle = -90 + spread*((i+0.5)/count-0.5) + n(-6,6);
         const length=n(33,50), waves=integer(3,5), swing=n(4,9);
         const side=n(0,1)<0.5 ? -1 : 1, lean=n(-7,7);
+        // Space the roots along the unstroked quadratic cap. Fade the
+        // displacement toward each tip to preserve the original landmarks.
+        const u=2*i/(count-1)-1;
         const at=(t,offset=0)=>{
           const [x,y]=rotatePoint(angle,t*length,lean*t+offset);
-          return p(x,root+y);
+          return p(x+width*u*(1-t),root+y-crown*(1-u*u)*(1-t));
         };
         let d='M'+at(0);
         for (let k=0;k<waves;k++) {
           const offset=side*(k%2?-1:1)*swing;
-          d+='Q'+at((k+0.5)/waves,offset)+' '+at((k+1)/waves);
+          const control=k===0 && Math.abs(u)===1
+            ? p(u*width,root-5*(1-tilt)) : at((k+0.5)/waves,offset);
+          d+='Q'+control+' '+at((k+1)/waves);
         }
         path(d,'none',base,4);
         if (n(0,1)<0.32) {
@@ -500,10 +512,8 @@
         }
         anchor(...at(1).split(' ').map(Number));
       }
-      path(`M${p(-width,root)} Q${p(0,root-width*1.7)} ${p(width,root)}
-        C${p(width,length*0.2)} ${p(bend+foot,end-foot)} ${p(bend+foot,end)}
-        C${p(bend+foot,end+foot*1.3)} ${p(bend-foot,end+foot*1.3)} ${p(bend-foot,end)}
-        Q${p(bend-width,end-length/2)} ${p(-width,root)}Z`,light);
+      path(stalk+` Q${p(0,root-2*crown)} ${p(width,root)}Z`,light,'none');
+      path(stalk,'none',ink);
       anchor(...project(bend,end+foot));
       return view;
     },
