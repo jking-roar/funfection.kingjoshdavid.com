@@ -241,3 +241,21 @@ test('Fable double strokes can converge, diverge or stay parallel without detach
   }
   assert.deepEqual(angles, new Set([-1, 0, 1]));
 });
+
+test('Bramble keeps its crown open between the two outer fronds', () => {
+  for (let i = 0; i < 100; i++) {
+    const { svg } = specimen('Bramble', i);
+    const paths = [...svg.matchAll(/<path d="([^"]+)" fill="([^"]+)" stroke="([^"]+)"/g)];
+    const [,outline,fill,stroke] = paths.pop();
+    const [,body,tissue,border] = paths.pop();
+    assert.equal(fill, 'none');
+    assert.notEqual(stroke, 'none');
+    assert.notEqual(tissue, 'none');
+    assert.equal(border, 'none');
+    assert.ok(body.startsWith(outline) && body.endsWith('Z'));
+    assert.ok(!outline.includes('Z'));
+    const roots = paths.map(([,d]) => d.slice(1,d.indexOf('Q')));
+    assert.ok(roots.includes(outline.slice(1,outline.indexOf('C')).trim()));
+    assert.ok(outline.endsWith(' '+roots[0]));
+  }
+});
