@@ -106,6 +106,37 @@ test('Spark varies crosshatching inside its open perimeter', () => {
   assert.ok(counts.size >= 4);
 });
 
+test('Sprocket outline advances continuously and closes each groove at its tooth root', () => {
+  for (let i=0; i<2000; i++) {
+    const { svg, variant } = specimen('Sprocket', i);
+    const d = svg.match(/<path d="([^"]+)"/)[1];
+    const commands = [...d.matchAll(/([MLQ])([^MLQZ]+)/g)];
+    const count = Number(variant.split('-')[0]);
+    assert.equal(commands.filter(m => m[1]==='Q').length, count);
+    assert.equal(commands[0][1], 'M');
+    assert.equal(commands.at(-1)[1], 'Q');
+    assert.ok(d.endsWith('Z'));
+    const points = commands.flatMap(m => {
+      const v = m[2].trim().split(/\s+/).map(Number);
+      return Array.from({ length:v.length/2 }, (_,j) => v.slice(j*2,j*2+2));
+    });
+    assert.deepEqual(points.at(-1), points[0], 'final groove returns to the first root');
+    let rotation = 0;
+    for (let j=1; j<points.length; j++) {
+      const [x,y]=points[j-1], [u,v]=points[j];
+      const delta=Math.atan2(x*v-y*u,x*u+y*v);
+      assert.ok(delta>0, 'outline must not reverse or repeat: seed '+i+' point '+j);
+      rotation+=delta;
+    }
+    assert.ok(Math.abs(rotation-2*Math.PI)<1e-8);
+    for (const m of commands.filter(m => m[1]==='Q')) {
+      const [cx,cy,x,y]=m[2].trim().split(/\s+/).map(Number);
+      assert.ok(Math.abs(Math.hypot(cx,cy)-32)<0.02);
+      assert.ok(Math.hypot(x,y)>=27.98 && Math.hypot(x,y)<=31.02);
+    }
+  }
+});
+
 test('Sprocket chains close at uniform pitch or leave the plate at both ends', () => {
   let loops = 0, exits = 0;
   for (let i = 0; i < 100; i++) {
