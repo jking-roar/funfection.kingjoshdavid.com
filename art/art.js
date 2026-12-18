@@ -440,14 +440,26 @@
     Sprocket({ drive, n, integer, turn, base, light, ink, anchor, path, circle }) {
       const count = drive?.teeth ?? integer(6, 16), step = 360 / count;
       const spiky = n(0,1) < 0.21, holes = n(0,1) < 0.55;
-      let d = '';
-      for (let i=0; i<count; i++) {
+      // Sample each tooth before building the outline so every groove
+      // ends at the actual root of its neighbor. Keep the seeded draws
+      // in their original order.
+      const teeth = Array.from({ length: count }, (_, i) => {
         const a = (drive?.phase ?? turn*180) + step*i, w = step*n(0.17,0.29), r=n(42,53);
-        d += (i ? 'L' : 'M') + pointAt(a-w, n(28,31));
-        if (n(0,1)<0.38) d += 'L'+pointAt(a-w*1.22,35)+'L'+pointAt(a-w*0.8,37);
+        const root = n(28,31), rough = n(0,1)<0.38;
+        const tip = spiky ? r : r+n(-2,2);
+        return { a, w, r, root, rough, tip };
+      });
+      let d = 'M'+pointAt(teeth[0].a-teeth[0].w, teeth[0].root);
+      for (let i=0; i<count; i++) {
+        const { a, w, r, rough, tip } = teeth[i];
+        // Texture stays on the tooth wall, in angular order.
+        if (rough) d += 'L'+pointAt(a-w*0.94,35)+'L'+pointAt(a-w*0.8,37);
         if (spiky) d += 'L'+pointAt(a,r);
-        else d += 'L'+pointAt(a-w*0.72,r)+'L'+pointAt(a+w*0.72,r+n(-2,2));
-        d += 'L'+pointAt(a+w,30)+'Q'+pointAt(a+step/2,32)+' '+pointAt(a+step-w,30);
+        else d += 'L'+pointAt(a-w*0.72,r)+'L'+pointAt(a+w*0.72,tip);
+        const next = teeth[(i+1)%count];
+        const end = next.a-next.w, right = a+w;
+        const mid = (right+end+(i===count-1 ? 360 : 0))/2;
+        d += 'L'+pointAt(right,30)+'Q'+pointAt(mid,32)+' '+pointAt(end,next.root);
         anchor(...polar(a,r));
       }
       path(d+'Z',base);
