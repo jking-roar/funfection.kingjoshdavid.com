@@ -19,7 +19,7 @@ Numerical defaults are provisional and subject to visual tuning.
 | Tooth width | Independently variable within angular spacing constraints |
 | Tooth profile | Flat-ended preferred; pointed/spiky also allowed |
 | Tooth texture | Smooth, rough or irregular edge treatment; vary across teeth |
-| Body shape | Circular to mildly irregular |
+| Body shape | Circular, with one shared root radius per cog |
 | Axis | Exactly one central rotational axis per cog; mark or aperture varies in size and shape |
 | Rotation measurement holes | Optional ring of 4–12 holes, approximately equally spaced at a common radius around the axis |
 | Hole size | Variable between specimens; approximately consistent within a ring |
@@ -32,6 +32,7 @@ Numerical defaults are provisional and subject to visual tuning.
 
 ## Structural and rendering rules
 - Generate the cog and its axis first, then the optional concentric hole ring and optional chain.
+- All grooves between teeth follow circular arcs centered on the axis at a single root radius per cog. Tooth-wall texture may vary smoothly without introducing angular reversals.
 - Flat tooth profiles must predominate statistically; exact flat/spiky weighting is not specified. Preserve recognizable cog anatomy even with spiky teeth.
 - Ensure holes remain inside the body and separate from the axis and teeth. Align the hole ring with the projected axis when foreshortened.
 - Chain links should follow a coherent path and approximately match the cog pitch where engaged. For inter-specimen engagement, construct the path at composition level after cog positions and orientations are known; clip frame-exiting chains at the microscope boundary, not the individual specimen boundary.
