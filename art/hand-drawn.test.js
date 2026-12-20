@@ -300,33 +300,68 @@ test('Bramble keeps its crown open between the two outer fronds', () => {
   }
 });
 
-test('Krait retains its three original postures and adds a compact inward coil', () => {
+test('Krait retains its three original postures and adds a dense inward coil', () => {
   const variants = new Set();
   const cross = (a,b,c) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const pointsOf = d => [...d.matchAll(/Q([^ ]+) ([^ ]+) /g)].map(m=>[+m[1],+m[2]]);
+  const contains = (p,x,y) => {
+    let inside=false;
+    for (let i=0,j=p.length-1;i<p.length;j=i++) {
+      const [a,b]=p[i], [c,d]=p[j];
+      if ((b>y)!==(d>y) && x<(c-a)*(y-b)/(d-b)+a) inside=!inside;
+    }
+    return inside;
+  };
+  const hull = points => {
+    const p=points.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const half=ordered=>{
+      const h=[];
+      for (const q of ordered) {
+        while (h.length>=2 && cross(h.at(-2),h.at(-1),q)<=0) h.pop();
+        h.push(q);
+      }
+      return h.slice(0,-1);
+    };
+    return [...half(p),...half(p.reverse())];
+  };
   for (let i=0; i<400; i++) {
     const { svg, variant, attachments } = specimen('Krait',i);
     variants.add(variant);
     if (!variant.startsWith('tight-coil-')) continue;
-    const d = svg.match(/<path d="([^"]+)"/)[1];
-    const points = [...d.matchAll(/Q([^ ]+) ([^ ]+) /g)].map(m=>[+m[1],+m[2]]);
-    assert.equal(points.length,107);
-    assert.ok(points.every(p=>p.every(Number.isFinite)));
-    assert.ok(Math.max(...points.map(p=>Math.hypot(...p)))<50);
-    // The silhouette must not cross itself, even at the inward bend.
-    // Ignore the intentionally duplicated endpoints of the rounded head.
-    for (let j=0;j<points.length;j++) {
-      const a=points[j], b=points[(j+1)%points.length];
-      for (let k=j+2;k<points.length;k++) {
-        const c=points[k], d=points[(k+1)%points.length];
-        assert.ok(!(cross(a,b,c)*cross(a,b,d)<-1e-8 &&
-          cross(c,d,a)*cross(c,d,b)<-1e-8), 'crossing at seed '+i);
+    const paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1]);
+    const body=pointsOf(paths[0]), head=pointsOf(paths.at(-1));
+    assert.equal(body.length,147);
+    assert.equal(head.length,48);
+    for (const points of [body,head]) {
+      assert.ok(points.every(p=>p.every(Number.isFinite)));
+      assert.ok(Math.max(...points.map(p=>Math.hypot(...p)))<50);
+      for (let j=0;j<points.length;j++) {
+        const a=points[j], b=points[(j+1)%points.length];
+        for (let k=j+2;k<points.length;k++) {
+          const c=points[k], d=points[(k+1)%points.length];
+          assert.ok(!(cross(a,b,c)*cross(a,b,d)<-1e-8 &&
+            cross(c,d,a)*cross(c,d,b)<-1e-8), 'crossing at seed '+i);
+        }
       }
     }
-    const eyes = [...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)].slice(-2);
+    // The rounded head is intentionally drawn in front of the neck cap.
+    assert.ok(contains(head,...body[73]), 'exposed neck cap at seed '+i);
+    const outline=hull([...body,...head]);
+    let total=0, filled=0;
+    for (let x=-48;x<=48;x+=1.5) for (let y=-48;y<=48;y+=1.5) {
+      if (!contains(outline,x,y)) continue;
+      total++;
+      if (contains(body,x,y)||contains(head,x,y)) filled++;
+    }
+    assert.ok(filled/total>=0.85,'too much negative space at seed '+i);
+    const eyes=[...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)].slice(-2);
     assert.equal(eyes.length,2);
-    for (const [,x,y] of eyes) assert.ok(Math.hypot(+x,+y)<10);
+    for (const [,x,y] of eyes) {
+      assert.ok(Math.hypot(+x,+y)<10);
+      assert.ok(contains(head,+x,+y));
+    }
     assert.equal(attachments.length,4);
-    for (const {point:[x,y]} of attachments) assert.ok(Math.hypot(x,y)>28);
+    for (const {point:[x,y]} of attachments) assert.ok(Math.hypot(x,y)>24);
   }
   assert.deepEqual(variants,new Set(
     ['extended','wave','coil','tight-coil'].flatMap(p=>[0,1,2].map(n=>p+'-'+n))
