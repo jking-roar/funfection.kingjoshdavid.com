@@ -299,3 +299,36 @@ test('Bramble keeps its crown open between the two outer fronds', () => {
     assert.ok(outline.endsWith(' '+roots[0]));
   }
 });
+
+test('Krait retains its three original postures and adds a compact inward coil', () => {
+  const variants = new Set();
+  const cross = (a,b,c) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  for (let i=0; i<400; i++) {
+    const { svg, variant, attachments } = specimen('Krait',i);
+    variants.add(variant);
+    if (!variant.startsWith('tight-coil-')) continue;
+    const d = svg.match(/<path d="([^"]+)"/)[1];
+    const points = [...d.matchAll(/Q([^ ]+) ([^ ]+) /g)].map(m=>[+m[1],+m[2]]);
+    assert.equal(points.length,107);
+    assert.ok(points.every(p=>p.every(Number.isFinite)));
+    assert.ok(Math.max(...points.map(p=>Math.hypot(...p)))<50);
+    // The silhouette must not cross itself, even at the inward bend.
+    // Ignore the intentionally duplicated endpoints of the rounded head.
+    for (let j=0;j<points.length;j++) {
+      const a=points[j], b=points[(j+1)%points.length];
+      for (let k=j+2;k<points.length;k++) {
+        const c=points[k], d=points[(k+1)%points.length];
+        assert.ok(!(cross(a,b,c)*cross(a,b,d)<-1e-8 &&
+          cross(c,d,a)*cross(c,d,b)<-1e-8), 'crossing at seed '+i);
+      }
+    }
+    const eyes = [...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)].slice(-2);
+    assert.equal(eyes.length,2);
+    for (const [,x,y] of eyes) assert.ok(Math.hypot(+x,+y)<10);
+    assert.equal(attachments.length,4);
+    for (const {point:[x,y]} of attachments) assert.ok(Math.hypot(x,y)>28);
+  }
+  assert.deepEqual(variants,new Set(
+    ['extended','wave','coil','tight-coil'].flatMap(p=>[0,1,2].map(n=>p+'-'+n))
+  ));
+});

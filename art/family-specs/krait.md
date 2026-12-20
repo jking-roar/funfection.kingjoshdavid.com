@@ -9,7 +9,7 @@
 ## Proposed parameterization
 | Parameter | Behavior |
 | --- | --- |
-| Body spine | Smooth continuous curve; extended, S-curved or coiled |
+| Body spine | Smooth continuous curve; extended, S-curved, loose coil or tight inward curl |
 | Length and girth | Variable, retaining elongated snake-like proportions |
 | Taper | Gradual toward tail; head may be subtly broader |
 | Pattern | Striped, spotted or plain; probabilities unspecified |
@@ -21,4 +21,5 @@
 ## Rendering rules
 Build a smooth spine and derive a continuous tapered body outline from it. Apply markings in body-local coordinates so they follow curvature. Plain specimens must remain recognizable through posture and silhouette alone. For coils, maintain legible overlaps and avoid unintended self-intersections. Preserve hand-drawn irregularity. Seed all choices deterministically.
 
-Pattern weights, geometry ranges and head treatment are provisional. No renderer changes yet.
+## Tight inward curl
+The second drawing is represented by an additional compact, oval posture, with the tapered tail close to the outside and the rounded head tucked toward the center. This posture uses a nearly closed elliptical arc and a smooth inward bend; suffix attachment points remain on the outside of the coil. It is selected independently for approximately one quarter of seeds, leaving the existing artwork unchanged for all other seeds. All three original postures and marking treatments remain available.
