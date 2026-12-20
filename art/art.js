@@ -610,28 +610,71 @@
       const legacyShape = integer(0,2), pattern = integer(0,2);
       const shape = random('krait-tight-coil:' + seed)() < 0.25 ? 3 : legacyShape;
       const girth = n(6,9), amplitude = n(12,18), phase = n(-0.6,0.6);
-      const tightRadius = shape===3 ? n(29,33) : 0;
-      const tightAspect = shape===3 ? n(1.08,1.2) : 1;
-      const tightEnd = shape===3 ? n(-112,-108) : 0;
-      const curlStart = polar(tightEnd,1);
-      const curlTangent = polar(tightEnd-90,0.38);
-      const curlControl = curlStart.map((v,i)=>v+curlTangent[i]);
-      const spine = t => {
-        if (shape===3) {
-          // A nearly closed oval followed by a tangent-matched inward bend:
-          // the tapered tail hugs the outside and the rounded head is tucked
-          // into the middle, as in the second hand-drawn specimen.
-          let point;
-          if (t<=0.76) {
-            point=polar(205+(tightEnd-205)*t/0.76,1);
-          } else {
+      if (shape===3) {
+        // Compact oval with an intentionally broad head in front of the
+        // neck. The separate head contour avoids a folded inner edge as
+        // the thick body bends inward, and matches the hand-drawn seam.
+        const radius=n(25,27), aspect=n(1.04,1.12);
+        const endAngle=n(-112,-108), startAngle=n(205,210);
+        const width=n(10.5,12), headWidth=n(16,18), headLength=n(17,19);
+        const taper=n(0.40,0.50);
+        const start=polar(endAngle,1);
+        const tangent=polar(endAngle-90,0.38);
+        const control=start.map((v,i)=>v+tangent[i]);
+        const spine=t=>{
+          let p;
+          if (t<=0.76) p=polar(startAngle+(endAngle-startAngle)*t/0.76,1);
+          else {
             const u=(t-0.76)/0.24, v=1-u;
             const second=[-0.55,-0.36], end=[-0.08,0.04];
-            point=curlStart.map((p,i)=>v**3*p+3*v*v*u*curlControl[i]+
+            p=start.map((q,i)=>v**3*q+3*v*v*u*control[i]+
               3*v*u*u*second[i]+u**3*end[i]);
           }
-          return [point[0]*tightRadius,point[1]*tightRadius*tightAspect];
+          return [p[0]*radius,p[1]*radius*aspect];
+        };
+        const frame=t=>{
+          const [x,y]=spine(t), [u,v]=spine(t+0.00001);
+          return [x,y,Math.atan2(v-y,u-x)*180/Math.PI];
+        };
+        const local=(t,side,forward=0)=>{
+          const [x,y,angle]=frame(t);
+          const [dx,dy]=rotatePoint(angle,forward,side);
+          return rotatePoint(turn*180,x+dx,y+dy);
+        };
+        const bodyWidth=t=>{
+          const z=Math.max(0,Math.min(1,(t-0.62)/0.28));
+          return width*(0.025+0.975*Math.sin(Math.PI*t/2)**taper)*
+            (1-0.62*z*z*(3-2*z));
+        };
+        const section=(t,side,forward=0)=>local(t,side*bodyWidth(t),forward);
+        const edge=side=>Array.from({length:65},(_,i)=>section(0.9*i/64,side));
+        const cap=Array.from({length:17},(_,i)=>{
+          const a=(i+1)*Math.PI/18;
+          return section(0.9,Math.cos(a),5*Math.sin(a));
+        });
+        path(contour([...edge(1),...cap,...edge(-1).reverse()]),light);
+        const count=integer(4,8);
+        for (let i=1;i<=count;i++) {
+          const t=0.86*(i+n(-0.16,0.16))/(count+1);
+          if (pattern===1) {
+            const w=n(0.012,0.026);
+            const corners=[section(t-w,-1),section(t-w,1),section(t+w,1),section(t+w,-1)];
+            path('M'+corners.join('L')+'Z',accent,ink,1);
+          } else if (pattern===2) {
+            circle(...section(t,n(-0.32,0.32)),bodyWidth(t)*n(0.2,0.43),ink,'none');
+          }
         }
+        // The head covers the end cap and any markings beneath it.
+        const head=Array.from({length:48},(_,i)=>{
+          const a=i*Math.PI/24;
+          return local(1,headWidth*Math.sin(a),headLength*Math.cos(a));
+        });
+        path(contour(head),light);
+        for (const side of [-1,1]) circle(...local(1,side*headWidth*0.29,headLength*0.27),1.65,ink,'none');
+        for (const t of [0,0.24,0.48,0.70]) anchor(...section(t,1));
+        return 'tight-coil-'+pattern;
+      }
+      const spine = t => {
         if (shape===2) return polar(390*t, 47-34*t);
         return [t*92-46, amplitude*Math.sin(phase+t*(shape ? 2.4 : 1.3)*Math.PI)];
       };
@@ -654,12 +697,8 @@
         } else if (pattern===2) circle(...section(t,n(-0.32,0.32)),girth*n(0.2,0.43)*Math.sqrt(t),ink,'none');
       }
       for (const side of [-1,1]) circle(...section(1,side*0.4,1),1.45,ink,'none');
-      if (shape===3) {
-        for (const t of [0,0.24,0.48,0.70]) anchor(...section(t,1));
-      } else {
-        for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
-      }
-      return ['extended','wave','coil','tight-coil'][shape]+'-'+pattern;
+      for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
+      return ['extended','wave','coil'][shape]+'-'+pattern;
     },
     Axon({ n, integer, turn, light, ink, path, anchor }) {
       const count=integer(3,6), radius=n(13,17);
