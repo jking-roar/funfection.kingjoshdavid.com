@@ -367,6 +367,10 @@ test('Krait retains its original postures and joins the dense coil head seamless
     }
     // Check both joins approach the head in the same tangent direction.
     const control=headPath.split('C').map(s=>s.slice(s.startsWith('M')?1:0).trim().split(/ +/).map(Number));
+    // The neck must remain substantial relative to the widest head section.
+    const neckWidth=Math.hypot(...body[0].map((v,k)=>v-body.at(-1)[k]));
+    const headWidth=Math.hypot(...control[1].slice(-2).map((v,k)=>v-control[3].slice(-2)[k]));
+    assert.ok(neckWidth/headWidth>=0.44,'pinched neck at seed '+i);
     for (const [join,bodyNeighbor,headControl] of [
       [body[0],body[1],control[1].slice(0,2)],
       [body.at(-1),body.at(-2),control.at(-1).slice(2,4)]

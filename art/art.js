@@ -613,7 +613,7 @@
       if (shape===3) {
         const radius=n(25,27), aspect=n(1.04,1.12);
         const endAngle=n(-137,-133), startAngle=n(205,210);
-        const width=n(10.5,12), headWidth=n(19,21), headLength=n(17,19);
+        const width=n(10.5,12), headWidth=n(18,20), headLength=n(17,19);
         const taper=n(0.40,0.50);
         // A single polar curve contracts smoothly into the neck; the cubic
         // radial contraction has zero first and second derivatives at onset.
@@ -632,10 +632,11 @@
           const [dx,dy]=rotatePoint(angle,forward,side);
           return rotatePoint(turn*180,x+dx,y+dy);
         };
+        // Retain a stout neck so the tucked head blends into the coil.
         const bodyWidth=t=>{
           const z=Math.max(0,Math.min(1,(t-0.64)/0.36));
           return width*(0.025+0.975*Math.sin(Math.PI*t/2)**taper)*
-            (1-0.48*z*z*(3-2*z));
+            (1-0.15*z*z*(3-2*z));
         };
         const section=(t,side)=>local(t,side*bodyWidth(t));
         const edge=side=>Array.from({length:65},(_,i)=>section(i/64,side));
