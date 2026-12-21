@@ -611,26 +611,17 @@
       const shape = random('krait-tight-coil:' + seed)() < 0.25 ? 3 : legacyShape;
       const girth = n(6,9), amplitude = n(12,18), phase = n(-0.6,0.6);
       if (shape===3) {
-        // Compact oval with an intentionally broad head in front of the
-        // neck. The separate head contour avoids a folded inner edge as
-        // the thick body bends inward, and matches the hand-drawn seam.
         const radius=n(25,27), aspect=n(1.04,1.12);
-        const endAngle=n(-112,-108), startAngle=n(205,210);
-        const width=n(10.5,12), headWidth=n(16,18), headLength=n(17,19);
+        const endAngle=n(-137,-133), startAngle=n(205,210);
+        const width=n(10.5,12), headWidth=n(19,21), headLength=n(17,19);
         const taper=n(0.40,0.50);
-        const start=polar(endAngle,1);
-        const tangent=polar(endAngle-90,0.38);
-        const control=start.map((v,i)=>v+tangent[i]);
+        // A single polar curve contracts smoothly into the neck; the cubic
+        // radial contraction has zero first and second derivatives at onset.
         const spine=t=>{
-          let p;
-          if (t<=0.76) p=polar(startAngle+(endAngle-startAngle)*t/0.76,1);
-          else {
-            const u=(t-0.76)/0.24, v=1-u;
-            const second=[-0.55,-0.36], end=[-0.08,0.04];
-            p=start.map((q,i)=>v**3*q+3*v*v*u*control[i]+
-              3*v*u*u*second[i]+u**3*end[i]);
-          }
-          return [p[0]*radius,p[1]*radius*aspect];
+          const u=Math.max(0,(t-0.69)/(1-0.69));
+          const r=radius*(1-0.57*u*u*u);
+          const [x,y]=polar(startAngle+(endAngle-startAngle)*t,r);
+          return [x,y*aspect];
         };
         const frame=t=>{
           const [x,y]=spine(t), [u,v]=spine(t+0.00001);
@@ -642,17 +633,45 @@
           return rotatePoint(turn*180,x+dx,y+dy);
         };
         const bodyWidth=t=>{
-          const z=Math.max(0,Math.min(1,(t-0.62)/0.28));
+          const z=Math.max(0,Math.min(1,(t-0.64)/0.36));
           return width*(0.025+0.975*Math.sin(Math.PI*t/2)**taper)*
-            (1-0.62*z*z*(3-2*z));
+            (1-0.48*z*z*(3-2*z));
         };
-        const section=(t,side,forward=0)=>local(t,side*bodyWidth(t),forward);
-        const edge=side=>Array.from({length:65},(_,i)=>section(0.9*i/64,side));
-        const cap=Array.from({length:17},(_,i)=>{
-          const a=(i+1)*Math.PI/18;
-          return section(0.9,Math.cos(a),5*Math.sin(a));
-        });
-        path(contour([...edge(1),...cap,...edge(-1).reverse()]),light);
+        const section=(t,side)=>local(t,side*bodyWidth(t));
+        const edge=side=>Array.from({length:65},(_,i)=>section(i/64,side));
+        const openContour=points=>{
+          const at=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t).join(' ');
+          let d='M'+points[0].join(' ');
+          for (let i=1;i<points.length-1;i++) {
+            const p=points[i];
+            d+='L'+at(p,points[i-1],0.42)+'Q'+p.join(' ')+' '+at(p,points[i+1],0.42);
+          }
+          return d+'L'+points.at(-1).join(' ');
+        };
+        // Open fill paths do not stroke their implicit closing edge.
+        // Head and body share the same neck endpoints.
+        const body=[...edge(1).reverse(),...edge(-1)];
+        const join=side=>section(1,side);
+        const tangent=side=>{
+          const p=join(side), q=section(0.9999,side);
+          const d=p.map((v,i)=>v-q[i]), m=Math.hypot(...d);
+          return p.map((v,i)=>v+5*d[i]/m);
+        };
+        const center=headLength*0.7;
+        const at=(side,forward)=>local(1,side,forward);
+        const p=(side,forward)=>at(side,forward).join(' ');
+        const k=0.5522847498, nose=headLength;
+        let head='M'+join(1).join(' ');
+        head+='C'+tangent(1).join(' ')+' '+p(headWidth,center-6)+' '+p(headWidth,center);
+        head+='C'+p(headWidth,center+k*nose)+' '+p(k*headWidth,center+nose)+' '+p(0,center+nose);
+        head+='C'+p(-k*headWidth,center+nose)+' '+p(-headWidth,center+k*nose)+' '+p(-headWidth,center);
+        head+='C'+p(-headWidth,center-6)+' '+tangent(-1).join(' ')+' '+join(-1).join(' ');
+        path(openContour(body),light);
+        // A short fill-only bridge covers any antialiasing gap between the
+        // two open fills without erasing either side of the neck outline.
+        const bridge=[local(1,-bodyWidth(1)*0.7,-1),local(1,bodyWidth(1)*0.7,-1),
+          local(1,bodyWidth(1)*0.7,1),local(1,-bodyWidth(1)*0.7,1)];
+        path('M'+bridge.join('L')+'Z',light,'none');
         const count=integer(4,8);
         for (let i=1;i<=count;i++) {
           const t=0.86*(i+n(-0.16,0.16))/(count+1);
@@ -664,14 +683,11 @@
             circle(...section(t,n(-0.32,0.32)),bodyWidth(t)*n(0.2,0.43),ink,'none');
           }
         }
-        // The head covers the end cap and any markings beneath it.
-        const head=Array.from({length:48},(_,i)=>{
-          const a=i*Math.PI/24;
-          return local(1,headWidth*Math.sin(a),headLength*Math.cos(a));
-        });
-        path(contour(head),light);
-        for (const side of [-1,1]) circle(...local(1,side*headWidth*0.29,headLength*0.27),1.65,ink,'none');
-        for (const t of [0,0.24,0.48,0.70]) anchor(...section(t,1));
+        // Keep the face in front of adjacent turns, but do not close its
+        // stroke across the neck. The cubic starts along the body tangent.
+        path(head,light);
+        for (const side of [-1,1]) circle(...at(side*headWidth*0.29,center+headLength*0.18),1.65,ink,'none');
+        for (const t of [0,0.23,0.46,0.68]) anchor(...section(t,1));
         return 'tight-coil-'+pattern;
       }
       const spine = t => {

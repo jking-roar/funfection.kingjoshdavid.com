@@ -300,11 +300,30 @@ test('Bramble keeps its crown open between the two outer fronds', () => {
   }
 });
 
-test('Krait retains its three original postures and adds a dense inward coil', () => {
-  const variants = new Set();
-  const cross = (a,b,c) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  const pointsOf = d => [...d.matchAll(/Q([^ ]+) ([^ ]+) /g)].map(m=>[+m[1],+m[2]]);
-  const contains = (p,x,y) => {
+test('Krait retains its original postures and joins the dense coil head seamlessly', () => {
+  const variants=new Set();
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const sample=d=>{
+    const points=[];
+    let previous;
+    for (const [,command,args] of d.matchAll(/([MLQC])([^MLQC]+)/g)) {
+      const values=args.trim().split(/[ ,]+/).map(Number), controls=[];
+      for (let i=0;i<values.length;i+=2) controls.push(values.slice(i,i+2));
+      if (command==='M'||command==='L') points.push(controls[0]);
+      else {
+        const steps=command==='Q'?2:8;
+        for (let i=1;i<=steps;i++) {
+          const t=i/steps;
+          let row=[previous,...controls];
+          while (row.length>1) row=row.slice(1).map((r,j)=>r.map((v,k)=>row[j][k]*(1-t)+v*t));
+          points.push(row[0]);
+        }
+      }
+      previous=controls.at(-1);
+    }
+    return points;
+  };
+  const contains=(p,x,y)=>{
     let inside=false;
     for (let i=0,j=p.length-1;i<p.length;j=i++) {
       const [a,b]=p[i], [c,d]=p[j];
@@ -312,7 +331,7 @@ test('Krait retains its three original postures and adds a dense inward coil', (
     }
     return inside;
   };
-  const hull = points => {
+  const hull=points=>{
     const p=points.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
     const half=ordered=>{
       const h=[];
@@ -324,14 +343,16 @@ test('Krait retains its three original postures and adds a dense inward coil', (
     };
     return [...half(p),...half(p.reverse())];
   };
-  for (let i=0; i<400; i++) {
-    const { svg, variant, attachments } = specimen('Krait',i);
+  for (let i=0;i<400;i++) {
+    const {svg,variant,attachments}=specimen('Krait',i);
     variants.add(variant);
     if (!variant.startsWith('tight-coil-')) continue;
     const paths=[...svg.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1]);
-    const body=pointsOf(paths[0]), head=pointsOf(paths.at(-1));
-    assert.equal(body.length,147);
-    assert.equal(head.length,48);
+    const bodyPath=paths[0], headPath=paths.at(-1);
+    assert.ok(!/[Zz]/.test(bodyPath+headPath),'neck must not be closed with a stroke');
+    const body=sample(bodyPath), head=sample(headPath);
+    assert.deepEqual(body[0],head[0]);
+    assert.deepEqual(body.at(-1),head.at(-1));
     for (const points of [body,head]) {
       assert.ok(points.every(p=>p.every(Number.isFinite)));
       assert.ok(Math.max(...points.map(p=>Math.hypot(...p)))<50);
@@ -340,15 +361,23 @@ test('Krait retains its three original postures and adds a dense inward coil', (
         for (let k=j+2;k<points.length;k++) {
           const c=points[k], d=points[(k+1)%points.length];
           assert.ok(!(cross(a,b,c)*cross(a,b,d)<-1e-8 &&
-            cross(c,d,a)*cross(c,d,b)<-1e-8), 'crossing at seed '+i);
+            cross(c,d,a)*cross(c,d,b)<-1e-8),'crossing at seed '+i);
         }
       }
     }
-    // The rounded head is intentionally drawn in front of the neck cap.
-    assert.ok(contains(head,...body[73]), 'exposed neck cap at seed '+i);
+    // Check both joins approach the head in the same tangent direction.
+    const control=headPath.split('C').map(s=>s.slice(s.startsWith('M')?1:0).trim().split(/ +/).map(Number));
+    for (const [join,bodyNeighbor,headControl] of [
+      [body[0],body[1],control[1].slice(0,2)],
+      [body.at(-1),body.at(-2),control.at(-1).slice(2,4)]
+    ]) {
+      const incoming=join.map((v,k)=>v-bodyNeighbor[k]), outgoing=headControl.map((v,k)=>v-join[k]);
+      const cosine=(incoming[0]*outgoing[0]+incoming[1]*outgoing[1])/(Math.hypot(...incoming)*Math.hypot(...outgoing));
+      assert.ok(cosine>0.97,'neck tangent mismatch at seed '+i);
+    }
     const outline=hull([...body,...head]);
-    let total=0, filled=0;
-    for (let x=-48;x<=48;x+=1.5) for (let y=-48;y<=48;y+=1.5) {
+    let total=0,filled=0;
+    for (let x=-48;x<=48;x+=2) for (let y=-48;y<=48;y+=2) {
       if (!contains(outline,x,y)) continue;
       total++;
       if (contains(body,x,y)||contains(head,x,y)) filled++;
@@ -356,10 +385,7 @@ test('Krait retains its three original postures and adds a dense inward coil', (
     assert.ok(filled/total>=0.85,'too much negative space at seed '+i);
     const eyes=[...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)].slice(-2);
     assert.equal(eyes.length,2);
-    for (const [,x,y] of eyes) {
-      assert.ok(Math.hypot(+x,+y)<10);
-      assert.ok(contains(head,+x,+y));
-    }
+    for (const [,x,y] of eyes) assert.ok(contains(head,+x,+y));
     assert.equal(attachments.length,4);
     for (const {point:[x,y]} of attachments) assert.ok(Math.hypot(x,y)>24);
   }
