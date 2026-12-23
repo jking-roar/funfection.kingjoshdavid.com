@@ -530,7 +530,7 @@
       }
       path(stalk+` Q${p(0,root-2*crown)} ${p(width,root)}Z`,light,'none');
       path(stalk,'none',ink);
-      anchor(...project(bend,end+foot));
+      // Keep suffix details on the fronds and the rounded stalk foot bare.
       return view;
     },
     Spark({ n, integer, turn, base, ink, path, anchor }) {
