@@ -385,6 +385,78 @@
   }
 
   const illustrated = {
+    Cinder({ n, integer, turn, base, light, ink, third, anchor, path }) {
+      // Partition a single irregular stone in a common coordinate system,
+      // then warp every cell and the outer rim by the same smooth field.
+      const form=integer(0,3), count=[4,3,6,4][form];
+      const aspect=form===2?n(1.35,1.8):form===1?n(.87,1.12):n(.65,.88);
+      const rx=46*Math.min(1,aspect),ry=46/Math.max(1,aspect);
+      const phase=n(0,Math.PI*2), amp=n(.04,.10), rough=n(.015,.035);
+      const exponent=form===2?n(2.7,3.8):n(2,2.6);
+      const boundary=Array.from({length:24},(_,i)=>{
+        const a=2*Math.PI*i/24, x=Math.cos(a),y=Math.sin(a);
+        const r=1+amp*Math.sin(3*a+phase)+rough*Math.sin(7*a-phase);
+        return [r*Math.sign(x)*Math.abs(x)**(2/exponent),r*Math.sign(y)*Math.abs(y)**(2/exponent)];
+      });
+      const layouts=[
+        [[-.48,-.27],[.34,-.48],[.48,.10],[0,.62]],
+        [[-.45,0],[.43,-.43],[.46,.51]],
+        [[-.65,-.36],[0,-.5],[.65,-.35],[-.56,.46],[.15,.43],[.78,.48]],
+        [[-.52,-.27],[.08,-.66],[.53,.10],[-.28,.58]]
+      ];
+      const sites=layouts[form].map(([x,y])=>[x+n(-.09,.09),y+n(-.09,.09)]);
+      const wx=n(.08,.19),wy=n(.07,.16),p2=n(0,Math.PI*2),p3=n(0,Math.PI*2);
+      const warp=([x,y])=>[rx*(x+wx*Math.sin(3.5*y+p2)*Math.cos(2*x)),ry*(y+wy*Math.sin(4*x+p3)*Math.cos(2*y))];
+      // Convex half-plane clipping produces an exhaustive partition before
+      // the shared warp introduces the organic bends and concavities.
+      function clip(poly,a,b){
+        const dx=b[0]-a[0],dy=b[1]-a[1],k=(b[0]**2+b[1]**2-a[0]**2-a[1]**2)/2;
+        const dist=p=>p[0]*dx+p[1]*dy-k, out=[];
+        for(let i=0;i<poly.length;i++){
+          const p=poly[i],q=poly[(i+1)%poly.length],u=dist(p),v=dist(q);
+          if(u<=0)out.push(p);
+          if((u<0&&v>0)||(u>0&&v<0)){const t=u/(u-v);out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);}
+        }return out;
+      }
+      // Clip against all sides of a conservative convex base polygon,
+      // then inset using a fixed physical gap rather than a percentage.
+      const domain=Array.from({length:24},(_,i)=>{
+        const a=2*Math.PI*i/24,x=Math.cos(a),y=Math.sin(a);
+        return [.94*Math.sign(x)*Math.abs(x)**(2/exponent),.94*Math.sign(y)*Math.abs(y)**(2/exponent)];
+      });
+      const pose=turn*180, project=p=>rotatePoint(pose,...warp(p));
+      const outer=boundary.map(project);
+      path(contour(outer,.38),light,ink,1.8);
+      for(let i=0;i<count;i++){
+        let poly=domain.slice();
+        for(let j=0;j<count;j++)if(j!==i)poly=clip(poly,sites[i],sites[j]);
+        if(poly.length<3)continue;
+        // Inset each edge by a fixed distance in physical coordinates.
+        const original=poly.slice(), gap=n(2.7,3.5);
+        for(let j=0;j<original.length&&poly.length>=3;j++){
+          const a=original[j],b=original[(j+1)%original.length];
+          const dx=(b[0]-a[0])*rx,dy=(b[1]-a[1])*ry,len=Math.hypot(dx,dy);
+          if(len<1e-6)continue;
+          const nx=dy/len*rx,ny=-dx/len*ry,k=nx*a[0]+ny*a[1]-gap;
+          const normal=[nx,ny],norm2=nx*nx+ny*ny;
+          const mid=normal.map(v=>v*k/norm2);
+          poly=clip(poly,mid.map((v,k)=>v-normal[k]),mid.map((v,k)=>v+normal[k]));
+        }
+        if(poly.length<3)continue;
+        // Subdivide edges before the warp; curved shared boundaries remain
+        // correlated, while a slight corner rounding preserves rock facets.
+        const pts=[];
+        for(let j=0;j<poly.length;j++){
+          const a=poly[j],b=poly[(j+1)%poly.length],steps=Math.max(1,Math.ceil(Math.hypot((b[0]-a[0])*rx,(b[1]-a[1])*ry)/9));
+          for(let k=0;k<steps;k++)pts.push(project(a.map((v,l)=>v+(b[l]-v)*k/steps)));
+        }
+        path(contour(pts,.28),mixHex(base,third,n(.12,.62)),ink,1.5);
+      }
+      for(const i of [1,5,9,13,17,21]){
+        const p=outer[i];anchor(...p,Math.atan2(p[1],p[0])*180/Math.PI);
+      }
+      return ['cinder',form,count,Math.round(aspect*100)].join('-');
+    },
     Byway({ n, integer, turn, light, ink, anchor, path }) {
       // A narrow, swept, three-ended body. Sample a curved centerline for
       // each limb and trace both sides at nearly constant thickness.
