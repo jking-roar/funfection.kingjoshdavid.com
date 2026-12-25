@@ -385,6 +385,50 @@
   }
 
   const illustrated = {
+    Cwm({n,integer,turn,light,ink,anchor,path}){
+  const form=integer(0,2),aspect=form===1?n(.68,.85):form===2?n(1.18,1.44):n(.90,1.10);
+  const rx=47*Math.min(1,aspect),ry=47/Math.max(1,aspect);
+  const phase=n(0,Math.PI*2),phase2=n(0,Math.PI*2),a=n(.025,.075),b=n(.015,.035);
+  const pose=turn*180, project=([x,y])=>rotatePoint(pose,x,y);
+  const radius=t=>1+a*Math.sin(3*t+phase)+b*Math.sin(5*t+phase2);
+  // Shared radial mapping keeps every contour inside the irregular body.
+  const map=([x,y])=>{const s=radius(Math.atan2(y,x));return project([rx*x*s,ry*y*s]);};
+  const f=p=>map(p).map(fmt).join(' ');
+  const outline=Array.from({length:64},(_,i)=>{const t=i*Math.PI/32;return [Math.cos(t),Math.sin(t)];});
+  path('M'+outline.map(f).join('L')+'Z',light,ink,2.1);
+  const count=form===1?integer(2,3):integer(3,4),sign=form===1?-1:1;
+  const amplitude=form===1?n(.38,.57):n(.22,.37),center=n(-.20,.16),spread=n(.34,.57),slant=n(-.16,.16);
+  const shift=n(-.10,.10),shoulder=n(.07,.18),gap=form===1?n(.27,.34):n(.20,.26);
+  const profile=x=>sign*(amplitude*Math.exp(-Math.pow((x-center)/spread,2))-shoulder*Math.exp(-Math.pow((x-center-.64)/.27,2)))+slant*x+shift;
+  const base=form===1?n(-.05,.07):n(.12,.25);
+  for(let i=0;i<count;i++){
+    const level=base-sign*i*gap,y=x=>profile(x)+level;
+    const inside=x=>x*x+y(x)**2<=1;
+    const runs=[];let start=null;
+    for(let k=0;k<=400;k++){
+      const x=-1+2*k/400,ok=inside(x);
+      if(ok&&start===null)start=x;
+      if((!ok||k===400)&&start!==null){runs.push([start,ok?x:x-.005]);start=null;}
+    }
+    if(!runs.length)continue;
+    let [l,h]=runs.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0];
+    const refine=(x,out)=>{let u=x,v=out;for(let k=0;k<14;k++){const m=(u+v)/2;if(inside(m))u=m;else v=m;}return u;};
+    l=refine(l,Math.max(-1,l-.005));h=refine(h,Math.min(1,h+.005));
+    if(i>0&&form!==1){const shrink=Math.min(.29,i*n(.045,.095)),span=h-l;l+=shrink*span;h-=shrink*span;}
+    else if(i>0&&form===1&&n(0,1)<.55){h-=n(.05,.13)*(h-l);}
+    if(h-l<.20)continue;
+    const intervals=form===2&&i>0&&n(0,1)<.38?[[l,l+(h-l)*.44],[l+(h-l)*.58,h]]:[[l,h]];
+    for(const [u,v] of intervals){
+      const pts=Array.from({length:49},(_,k)=>{const x=u+(v-u)*k/48;return [x,y(x)];});
+      path('M'+pts.map(f).join('L'),'none',ink,n(1.45,1.85));
+    }
+  }
+  for(const angle of [20,90,160,230,300]){
+    const t=angle*Math.PI/180,p=map([Math.cos(t),Math.sin(t)]);
+    anchor(...p,Math.atan2(p[1],p[0])*180/Math.PI);
+  }
+  return ['cwm',form,count,Math.round(aspect*100)].join('-');
+},
     Cinder({ n, integer, turn, base, light, ink, third, anchor, path }) {
   const form=integer(0,3), count=[4,3,6,4][form];
   const aspect=form===2?n(1.35,1.8):form===1?n(.87,1.12):n(.65,.88);
