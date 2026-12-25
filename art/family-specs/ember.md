@@ -1,10 +1,10 @@
-# Ember — parameterization proposal
+# Ember — parameterization
 
 ![Original hand-drawn reference](../drawn/ember.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-Irregular rounded outer envelope with one smaller, darker-outlined lobed nucleus. References show oblong bilobed core, three-pronged core in angular shell, and compact lobed core with paired lines running toward shell. Shell aspect 0.65–1.2, 6–12 correlated perimeter nodes; core span 35–65% of shell, 2–3 rounded lobes, variable lobe lengths, rotation and offset. Optional paired curved connectors (0 or 2) terminate at shell and core without crossing. Faint outer outline in sketch interpreted as lighter palette-derived shell outline, not random gaps. Contrasting core fill; suffix sites on shell perimeter or quiet annulus, excluding connectors.
+An irregular shell with one contrasting nucleus. The bilobed nucleus sits in a rounded shell, the three-pronged nucleus sits in a more angular shell, and the compact lobed nucleus joins its rounded shell with two curved strands. Correlated radial variation and a shared spline tangent at each landmark preserve the shell outline. The two strands start and finish on contour landmarks in the same order. The shell uses a lighter palette-derived outline than the nucleus. Connected specimens reserve the strand side of the shell for those details.
 
 ## Validation
 
