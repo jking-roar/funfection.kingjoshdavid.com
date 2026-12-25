@@ -1,10 +1,10 @@
-# Glimmer — parameterization proposal
+# Glimmer — parameterization
 
 ![Original hand-drawn reference](../drawn/glimmer.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-Four long tapered rays joined by a small concave diamond center with a tiny central mark. Variants show near orthogonal cross, skewed rotated cross, and diagonal X. Ray lengths 0.65–1.2 relative to mean; angular gaps 65–115 degrees summing to 360; central radius 12–25% of mean ray length; mild ray curvature. Use a single continuous star contour with smoothly concave inter-ray valleys and narrow tips. Central mark circle or small diamond; Select one of three coordinated accent arrangements: short curved or wavy strokes alongside rays; curved hooks beyond ray tips; or four small detached terminal dots/dashes, one beyond each tip. Vary offset, length and curvature within the selected arrangement; avoid crossings. Prefix contrast for center and rays; suffix sites near broad ray roots or outside along ray normals, distinct from accents. Original family 2.pdf page 10 confirms the complete third sketch has four detached terminal marks, including both lower rays; the extracted PNG crops the lower portion.
+Four tapered rays share one continuous contour with concave valleys and a tiny circular or diamond-shaped central mark. The near-orthogonal cross has four offset side strokes. The skewed cross has four hooks beyond the ray tips. The diagonal X has four detached terminal dots or dashes. Original family 2.pdf page 10 shows both lower terminal marks beyond the extracted PNG crop. Seeded ray length, curvature and spacing preserve the gesture of each reference. Shared tangents join the ray shafts and valleys. Suffix sites sit in the open valleys between rays.
 
 ## Validation
 
