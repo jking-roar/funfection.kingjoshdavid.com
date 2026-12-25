@@ -385,6 +385,62 @@
   }
 
   const illustrated = {
+    Byway({ n, integer, turn, light, ink, anchor, path }) {
+      // Three arms share one junction; the two trunk arms and the side
+      // branch form a single closed silhouette, never overlapping strokes.
+      const form = integer(0, 2);
+      const junction = n(.30, .70), trunk = n(74, 92);
+      const branchLength = trunk * n(.40, .85);
+      const width = n(5, 11), bend = n(-.18, .18);
+      const side = n(0, 1) < .5 ? -1 : 1;
+      const forward = form === 0 ? n(-12, 12) : form === 1 ? n(-35, -12) : n(-25, 15);
+      const fork = form === 0 ? n(75, 110) : form === 1 ? n(30, 55) : n(40, 80);
+      const arms = [
+        { angle: forward, length: trunk * (1-junction), curve: bend, round: false },
+        { angle: forward + side*fork, length: branchLength, curve: n(-.24,.24), round: false },
+        { angle: forward + 180 + n(-18,18), length: trunk*junction, curve: n(-.20,.20), round: n(0,1)<.45 },
+      ].map(a => ({...a, angle:(a.angle+360)%360})).sort((a,b)=>a.angle-b.angle);
+      const add = (a,b) => [a[0]+b[0],a[1]+b[1]];
+      const mul = (a,k) => [a[0]*k,a[1]*k];
+      const pose = turn*180 + (form === 2 ? -90 : 0);
+      for (const a of arms) {
+        a.u = polar(a.angle,1);
+        a.v = polar(a.angle+90,1);
+        // Smooth centerline with a correlated lateral displacement.
+        a.at = t => add(mul(a.u,a.length*t),mul(a.v,a.length*a.curve*t*t));
+        a.normal = t => {
+          const tangent = add(a.u,mul(a.v,2*a.curve*t));
+          return [-tangent[1]/Math.hypot(...tangent),tangent[0]/Math.hypot(...tangent)];
+        };
+        a.edge = (t,s) => add(a.at(t),mul(a.normal(t),s*width*.5*(1-t)**.65));
+      }
+      // Concave joins sit on the bisectors between consecutive arms.
+      const valleys = arms.map((a,i)=>{
+        const next = arms[(i+1)%3], gap = (next.angle-a.angle+360)%360;
+        return polar(a.angle+gap/2, Math.min(width*1.65,width*.5/Math.max(.3,Math.sin(gap*Math.PI/360))));
+      });
+      const ends = arms.map(a=>a.at(1));
+      const center = [0,1].map(k=>(Math.min(0,...ends.map(p=>p[k]))+Math.max(0,...ends.map(p=>p[k])))/2);
+      const scale = 94 / Math.max(...[0,1].map(k=>Math.max(0,...ends.map(p=>p[k]))-Math.min(0,...ends.map(p=>p[k]))),94);
+      const project = p => rotatePoint(pose,(p[0]-center[0])*scale,(p[1]-center[1])*scale);
+      const f = p => project(p).map(fmt).join(' ');
+      let d = 'M'+f(valleys[2]);
+      for (let i=0;i<3;i++) {
+        const a=arms[i], tip=a.at(1), normal=a.normal(1);
+        const cap=a.round ? width*.20 : 0;
+        const left=add(tip,mul(normal,-cap)), right=add(tip,mul(normal,cap));
+        d += `C${f(a.edge(.27,-1))} ${f(a.edge(.76,-1))} ${f(left)}`;
+        if(cap) d += `Q${f(add(tip,mul(a.u,cap)))} ${f(right)}`;
+        d += `C${f(a.edge(.76,1))} ${f(a.edge(.27,1))} ${f(valleys[i])}`;
+        for(const t of [.40,.65]) {
+          const p=project(a.edge(t,i%2 ? 1 : -1));
+          const normalAngle=Math.atan2(a.normal(t)[1],a.normal(t)[0])*180/Math.PI+pose+(i%2?0:180);
+          anchor(...p,normalAngle);
+        }
+      }
+      path(d+'Z',light,ink,2);
+      return ['byway',form,Math.round(junction*100),Math.round(fork)].join('-');
+    },
     Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
       const count = integer(3, 6), step = 360 / count;
       const pointed = n(0, 1) < 0.5, centers = integer(1, 2);
