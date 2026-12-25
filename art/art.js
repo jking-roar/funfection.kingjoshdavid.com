@@ -387,28 +387,31 @@
   const illustrated = {
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
-  const neck=form===1?w*n(.17,.24):form===2?w*n(.48,.62):w*n(.30,.44);
-  const y0=-tail*.48, y1=y0+h*.82, end=y1+tail;
+  const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
+  const y0=-tail*.48,y1=y0+h*.82,end=y1+tail,x0=form===2?side*w*.15:0,tilt=turn*28;
   const shift=form===2?side*w*n(.95,1.55):form===1?side*w*n(.25,.55):side*w*n(.08,.28);
-  const x0=form===2?side*w*.15:0, tilt=turn*28;
   const f=(x,y)=>rotatePoint(tilt,x,y).map(fmt).join(' ');
-  const top=y0-h, left=x0-w,right=x0+w;
-  let d=`M${f(x0,top)} C${f(x0+w*.65,top)} ${f(right,y0-h*.60)} ${f(right,y0)} C${f(right,y0+h*.55)} ${f(neck+x0,y1-h*.14)} ${f(neck,y1)}`;
+  const top=y0-h,left=x0-w,right=x0+w;
+  // Vertical tangents on both sides of the neck, shared by head and tail.
+  const k=h*.23;
+  let d=`M${f(x0,top)} C${f(x0+w*.65,top)} ${f(right,y0-h*.60)} ${f(right,y0)} C${f(right,y0+h*.55)} ${f(neck,y1-k)} ${f(neck,y1)}`;
   if(form===1){
-    const bend=-side*w*n(.20,.43), mid=y1+tail*.51;
+    const bend=-side*w*n(.20,.43),mid=y1+tail*.51;
     d+=`C${f(neck,y1+tail*.20)} ${f(bend+neck*.85,mid-tail*.18)} ${f(bend+neck*.85,mid)} C${f(bend+neck*.85,mid+tail*.20)} ${f(shift+neck*.72,end-tail*.21)} ${f(shift,end)} C${f(shift-neck*.55,end-tail*.18)} ${f(bend-neck*.85,mid+tail*.20)} ${f(bend-neck*.85,mid)} C${f(bend-neck*.85,mid-tail*.18)} ${f(-neck,y1+tail*.20)} ${f(-neck,y1)}`;
   }else if(form===2){
-    d+=`C${f(neck+side*w*.25,y1+tail*.40)} ${f(shift+neck*.60,end-tail*.10)} ${f(shift,end)} C${f(shift-neck*.50,end-tail*.18)} ${f(-neck+side*w*.32,y1+tail*.42)} ${f(-neck,y1)}`;
+    d+=`C${f(neck,y1+tail*.43)} ${f(shift+neck*.60,end-tail*.10)} ${f(shift,end)} C${f(shift-neck*.50,end-tail*.18)} ${f(-neck,y1+tail*.42)} ${f(-neck,y1)}`;
   }else{
     d+=`C${f(neck,y1+tail*.38)} ${f(shift+neck*.30,end-tail*.24)} ${f(shift,end)} C${f(shift-neck*.20,end-tail*.30)} ${f(-neck,y1+tail*.35)} ${f(-neck,y1)}`;
   }
-  d+=`C${f(-neck+x0,y1-h*.14)} ${f(left,y0+h*.55)} ${f(left,y0)} C${f(left,y0-h*.60)} ${f(x0-w*.65,top)} ${f(x0,top)}Z`;
+  d+=`C${f(-neck,y1-k)} ${f(left,y0+h*.55)} ${f(left,y0)} C${f(left,y0-h*.60)} ${f(x0-w*.65,top)} ${f(x0,top)}Z`;
   path(d,light,ink,2.1);
-  const spacing=w*n(.43,.49), eyeY=y0-h*n(.03,.14);
+  const spacing=w*n(.43,.49),eyeY=y0-h*n(.03,.14);
   for(const s of [-1,1]){
-    const cx=x0+s*spacing, ew=w*n(.22,.30),eh=h*n(.43,.62),cy=eyeY+n(-1.5,1.5);
-    const skew=n(-.13,.13)*ew;
-    path(`M${f(cx-ew,cy+eh*.35)} C${f(cx-ew,cy-eh*.45)} ${f(cx-ew*.48+skew,cy-eh*.75)} ${f(cx+skew,cy-eh*.75)} C${f(cx+ew*.56+skew,cy-eh*.75)} ${f(cx+ew,cy-eh*.45)} ${f(cx+ew,cy+eh*.35)}`,'none',ink,1.9);
+    const cx=x0+s*spacing,ew=w*n(.19,.29),eh=h*n(.36,.65),cy=eyeY+n(-2,2);
+    const skew=ew*n(-.27,.27),a=cy+eh*n(.15,.49),b=cy+eh*n(.15,.49),peak=cy-eh*n(.62,.83);
+    const lx=cx-ew*n(.79,1.08),rx=cx+ew*n(.79,1.08);
+    const flareL=ew*n(-.34,.34),flareR=ew*n(-.34,.34),roundL=n(.28,.72),roundR=n(.28,.72);
+    path(`M${f(lx,a)} C${f(lx+flareL,cy-eh*.30)} ${f(cx-ew*roundL+skew,peak)} ${f(cx+skew,peak)} C${f(cx+ew*roundR+skew,peak)} ${f(rx+flareR,cy-eh*.30)} ${f(rx,b)}`,'none',ink,n(1.7,2.0));
   }
   for(const [x,y] of [[left,y0],[right,y0],[x0-w*.66,y0-h*.73],[x0+w*.66,y0-h*.73]]){const p=rotatePoint(tilt,x,y);anchor(...p,Math.atan2(p[1]-y0,p[0]-x0)*180/Math.PI);}
   return ['djin',form].join('-');
