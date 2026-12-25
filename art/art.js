@@ -804,6 +804,54 @@
       });
       return ['low arch', 'high arch', 'compact hooks'][form];
     },
+    Jumble({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
+      const form = integer(0, 2);
+      const shift = n(-3, 3), slant = n(-6, 5), size = n(0.9, 1.09);
+      const at = ([x, y]) => [(x + y * slant / 40) * size, (y + shift * x / 40) * size];
+      const polygon = (points, color, softness = 0.17) =>
+        path(contour(points.map(at), softness), color, ink, 3);
+      const disk = (x, y, r, fill, stroke = ink) => circle(...at([x, y]), r * size, fill, stroke, 2.5);
+      const pinAt = (pin, x, y) => pin(...at([x, y]));
+      oriented(turn * 25, group, anchor, pin => {
+        if (form === 0) {
+          const r = n(15, 19), left = n(-27, -22), top = n(-19, -14);
+          disk(3, 9, r, light);
+          polygon([[left, top + 5], [-6, top - 5], [-3, 13], [left - 2, 15]], accent);
+          const triangleX = n(5, 10);
+          polygon([[triangleX, -18], [27, n(-34, -28)], [26, n(-3, 1)]], base, 0.1);
+          pinAt(pin, left - 1, 7);
+          const [x, y] = at([3, 9]);
+          pin(x + r * size * 0.52, y + r * size * Math.sqrt(1 - 0.52 ** 2));
+        } else if (form === 1) {
+          const r = n(16, 20), y = n(-12, -7);
+          polygon([[-12, -15], [34, -16], [31, n(-4, 3)], [-8, 7]], accent, 0.1);
+          disk(-18, y, r, light);
+          disk(-20, y + 3, n(2.6, 3.8), ink, 'none');
+          disk(10, 0, n(3, 4.3), base);
+          const a = at([-9, n(25, 28)]), b = at([n(21, 27), n(18, 21)]);
+          path(`M${svgPoint(a)}L${svgPoint(b)}`, 'none', ink, 3.5);
+          circle(...a, n(3.1, 4.1), base, ink, 2.5);
+          circle(...b, n(3.4, 4.2), accent, ink, 2.5);
+          const [x, cy] = at([-18, y]);
+          pin(x - r * size, cy);
+          pinAt(pin, 33, -11);
+        } else {
+          const tip = n(4, 11);
+          const baseLeft = n(-7, -3), baseRight = n(22, 29);
+          polygon([[tip, -20], [baseRight, 29], [8, 33], [baseLeft, 27]], light, 0.13);
+          disk(-1, -36, n(4.5, 6.3), accent);
+          polygon([[-22, -12], [-17, -20], [-10, -17], [-8, -11], [-15, -5]], base, 0.28);
+          const height = n(0, 4);
+          polygon([[-28, height + 5], [-23, height], [-16, height + 3],
+            [-14, height + 11], [-21, height + 15], [-29, height + 11]], accent, 0.25);
+          path(`M${svgPoint(at([tip + 1, n(1, 6)]))}Q${svgPoint(at([tip + 3, 14]))} ${svgPoint(at([tip + 7, 23]))}`,
+            'none', ink, 2.5);
+          pinAt(pin, -28.5, height + 8);
+          pinAt(pin, (baseRight + tip) / 2, 4.5);
+        }
+      });
+      return ['overlapping trio', 'disk and rod', 'triangle satellites'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2244,7 +2292,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -2330,41 +2378,6 @@
             );
             path('M-24 0Q-25 -28 2 -28', 'none', 'currentColor', 1);
             break;
-          case 'jumble': {
-            const shapes = jumbleGeometry(seed);
-            shapes.forEach((shape, index) => {
-              const { kind: shapeKind, x, y, radius: r, aspect, rotation: turn, filled } = shape;
-              const shapeTransform = `translate(${x} ${y}) rotate(${turn})`;
-              bits.push(
-                `<g data-jumble-shape="${shapeKind}" transform="${shapeTransform}" color="${palette[index % palette.length]}">`,
-              );
-              const fill = filled ? 'currentColor' : 'none';
-              if (shapeKind === 'circle')
-                circle(0, 0, r, fill, 'currentColor', 2, filled ? 0.55 : 1);
-              else if (shapeKind === 'rectangle') {
-                bits.push(
-                  `<rect x="${-r}" y="${fmt(-r * aspect)}" width="${2 * r}" height="${fmt(2 * r * aspect)}" fill="${fill}" stroke="currentColor" stroke-width="2" opacity="${filled ? 0.55 : 1}"/>`,
-                );
-              } else {
-                const sides = { triangle: 3, diamond: 4, pentagon: 5, hexagon: 6 }[shapeKind];
-                let d = '';
-                for (let vertex = 0; vertex < sides; vertex++) {
-                  const a = (vertex * Math.PI * 2) / sides;
-                  d +=
-                    (vertex ? 'L' : 'M') +
-                    fmt(Math.cos(a) * r) +
-                    ' ' +
-                    fmt(Math.sin(a) * r * aspect);
-                }
-                path(d + 'Z', fill, 'currentColor', 2, filled ? 0.55 : 1);
-              }
-              bits.push('</g>');
-              // The +x edge/vertex lies on every generated shape. Rotate it
-              // with that shape before applying the family's own frame.
-              record(`${transform} ${shapeTransform}`, palette[index % palette.length], [r, 0, 0]);
-            });
-            break;
-          }
           case 'flame':
             path(
               `M0 50C${n(-70,-45)} 17 -26 -12 -10 -21C-4 -3 4 -20 ${n(-12,12)} ${n(-65,-45)}C${n(48,70)} -8 49 27 0 50Z`,
@@ -3549,7 +3562,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -3586,7 +3599,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
