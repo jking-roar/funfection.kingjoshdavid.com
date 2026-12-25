@@ -1,18 +1,15 @@
-# Cinder — parameterization proposal
+# Cinder — parameterization
 
 ![Original hand-drawn reference](../drawn/cinder.png)
 
-Status: proposed; ranges subject to visual validation.
+An irregular polygonal clinker with three to six enclosed, interlocking compartments. Four reference morphologies: narrow four-pocket, rounded three-pocket, broad six-pocket, and irregular upright four-pocket.
 
-An irregular rounded clinker with a continuous outer boundary and several enclosed, irregularly shaped compartments. Four examples: narrow upright with four pockets, rounded with three, broad squat with six, and upright with four irregular pockets.
+- Use a 10–15 vertex irregular outer polygon with aspect ratio 0.65–1.8. Preserve facets, asymmetry, and shallow concavities.
+- Recursively partition the polygon with shared jagged polylines rather than relying on Voronoi cells. Each cut has 2–5 bends, varied offset, and unequal resulting areas. Preserve pronounced interlocking notches; do not impose a regular grid.
+- Offset each compartment inward from the same partition edges by a common physical distance (initial range 2.2–2.8 local units). Neighboring edges follow parallel segments; outward-facing edges follow the exterior. Keep the matrix connected and avoid overlapping pockets, crossings, and small slivers.
+- Use predominantly angular edges with rounded stroke joins, not smoothed amoeba-like shapes.
+- Use exactly one shared prefix-derived fill for all compartments, contrasting with the matrix; use a consistent outline color.
+- Place suffix anchors on the exterior, not across pocket boundaries.
+- Reject invalid partitions and regenerate deterministically from the seed. Verify compartment count, simple polygons, containment and separation.
 
-- Aspect ratio width/height 0.65–1.8; perimeter 8–16 correlated radial controls with shallow irregularity (3–12% radius).
-- Select 3–6 interior compartments, biased to 4; increase count for broader bodies. Generate a partition of the interior with displaced shared boundaries, then inset each cell to create a connected matrix.
-- Vary cell sizes and angularity; allow some concave cells; round corners modestly. Internal edges should be irregular, not perfectly straight Voronoi polygons.
-- Maintain continuous outer rim and matrix; cells never overlap or touch outer contour; minimum gap about 1.5 outline widths. Avoid tiny sliver cells.
-- Use prefix-derived contrasting or complementary fill for pockets and matrix; outline exterior and individual compartments. Suffix candidates on perimeter or sufficiently wide matrix areas, not straddling cell outlines.
-- Validate three-pocket, four-pocket, broad six-pocket and irregular upright examples.
-
-## Common requirements
-
-Seeded deterministic sampling, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Review at least 100 seeds and compare all reference variants before app integration.
+Initial standalone geometry test: 100 review seeds, all four variants represented, no exceptions. Visual review and complete prototype integration testing remain outstanding.
