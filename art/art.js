@@ -384,7 +384,91 @@
     group(`rotate(${angle})`, () => draw(pin));
   }
 
+  const svgPoint = point => point.map(fmt).join(' ');
+
   const illustrated = {
+    Drizzle({ n, integer, turn, base, light, ink, anchor, group, path }) {
+      const form = integer(0, 2);
+      const droplets = form === 2;
+      // Sample a bounded Poisson count; the field stays denser for fine rain.
+      const mean = [16, 13, 11][form];
+      let product = n(0, 1), count = 0;
+      while (product > Math.exp(-mean) && count < 22) {
+        count++;
+        product *= n(0, 1);
+      }
+      count = Math.max(droplets ? 7 : 8, Math.min(droplets ? 15 : 22, count));
+      const tilt = turn * 17 + n(-9, 9);
+      const marks = [];
+      // Pack the long marks first. A convex control hull gives each mark a
+      // conservative exclusion box including its stroke and local drift.
+      const lengths = Array.from({ length: count }, () => {
+        const roll = n(0, 1);
+        if (form === 0) return 4 + 31 * roll ** 2.4;
+        if (form === 1) return 6 + 35 * roll ** 0.9;
+        return 6 + 24 * roll ** 1.8;
+      }).sort((a, b) => b - a);
+      for (const length of lengths) {
+        for (let attempt = 0; attempt < 240; attempt++) {
+          const h = attempt < 100 ? length : Math.max(4, length * 0.6);
+          const w = droplets ? n(1.1, 2.5) : 0;
+          const drift = h * n(-0.19, 0.19);
+          const bow = h * n(-0.11, 0.11) * (form === 1 ? 0.55 : 1);
+          const x = n(-30, 30), y = n(-43 + h / 2, 43 - h / 2);
+          const top = [x - drift / 2, y - h / 2];
+          const bottom = [x + drift / 2, y + h / 2];
+          const left = Math.min(top[0], bottom[0], x + bow - w * 1.4, x - bow * 0.6) - 1;
+          const right = Math.max(top[0], bottom[0], x + bow + w * 1.4, x - bow * 0.6) + 1;
+          const box = [left, top[1] - 1, right, bottom[1] + 1];
+          if (Math.hypot(Math.max(Math.abs(left), Math.abs(right)), Math.abs(y) + h / 2) > 47)
+            continue;
+          if (marks.some(({ box: b }) =>
+            box[0] < b[2] + 2.6 && box[2] > b[0] - 2.6 &&
+            box[1] < b[3] + 3 && box[3] > b[1] - 3
+          )) continue;
+          marks.push({ top, bottom, x, y, h, bow, w, box, bend: n(-0.14, 0.14) });
+          break;
+        }
+      }
+      group(`rotate(${tilt})`, () => {
+        for (const { top, bottom, x, y, h, bow, w, bend } of marks) {
+          const middle = x + bow;
+          const up = y - h * 0.24, down = y + h * 0.27;
+          if (!droplets) {
+            path('M' + svgPoint(top) + 'C'
+              + [[middle, up], [x - bow * 0.6, down], bottom].map(svgPoint).join(' '),
+              'none', base, 2);
+            continue;
+          }
+          // Both sides follow the same vertical progression and centerline.
+          // Positive widths keep their Bézier curves ordered across the drop.
+          const swell = y + h * bend;
+          const flank = (side, width) => [
+            top, [middle + side * width * 0.85, up],
+            [middle + side * width * 0.52, swell - h * 0.12],
+            [middle + side * width * 0.58, swell],
+            [middle + side * width * 0.64, swell + h * 0.12],
+            [middle + side * width * 1.2, y + h * 0.38], bottom,
+          ];
+          const [start, ...right] = flank(1, w * n(0.65, 1.15));
+          const [, ...left] = flank(-1, w * n(0.65, 1.15)).reverse();
+          const cubicPair = nodes => 'C' + nodes.map(svgPoint).join(' ');
+          path('M' + svgPoint(start) + cubicPair(right) + cubicPair(left) + 'Z', light, ink, 2);
+        }
+        const selected = [];
+        for (const angle of [-90, -20, 90, 160]) {
+          const axis = polar(angle, 1);
+          const projected = (point) => point[0] * axis[0] + point[1] * axis[1];
+          const tip = marks.flatMap(({ top, bottom }) => [top, bottom])
+            .reduce((outer, point) => projected(point) > projected(outer) ? point : outer);
+          if (selected.some(point => Math.hypot(point[0] - tip[0], point[1] - tip[1]) < 16))
+            continue;
+          selected.push(tip);
+          anchor(...rotatePoint(tilt, ...tip), angle + tilt);
+        }
+      });
+      return ['scattered strokes', 'long streaks', 'outlined droplets'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -1852,7 +1936,6 @@
           s = (170 / profile.bodyRadius) * 50 * n(0.96, 1.04),
           color = palette[i % palette.length];
         const rotation = [
-          'rain',
           'tower',
           'harp',
           'ship',
@@ -1903,16 +1986,6 @@
             }
             const sparks=Math.floor(n(charred?1:3,charred?5:9));
             for(let k=0;k<sparks;k++) circle(n(-35,35),n(-70,-40),n(1,3.5),'currentColor','none',1,n(0.4,0.95));
-            break;
-          }
-          case 'rain': {
-            const count=Math.floor(n(1,4));
-            for(let k=0;k<count;k++){
-              const x=(k-(count-1)/2)*n(16,23), y=n(-44,-28), end=n(15,30), drift=n(-17,-5);
-              path(`M${x} ${y}Q${x+n(-12,6)} -5 ${x+drift} ${end}`,'none','currentColor',n(1.5,2.8));
-              const dots=Math.floor(n(1,3));
-              for(let j=0;j<dots;j++) circle(x+drift-j*2,end+8+j*9,n(2,4),'currentColor');
-            }
             break;
           }
           case 'glint':
@@ -2610,7 +2683,7 @@
     return [0.95, 0.86, 0.8, 0.75, 0.71, 0.68, 0.65, 0.62, 0.6][count - 1];
   }
   // Suffix details use the recorded family coordinate frames, never canvas positions.
-  function suffixLayer(name, seed, palette, family, sceneScale, crowded) {
+  function suffixLayer(name, seed, palette, family, sceneScale, crowded, glyphBounds) {
     const [kind] = traits.suffixes[name],
       iconSize = iconScale('suffix', name),
       { bits, n } = layer('suffix:' + name + ':' + seed);
@@ -3014,6 +3087,11 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       const glyph = glyphBits.join('');
       const nativeRadius = suffixGlyphRadius(glyph);
       const size = (attachment.extent / nativeRadius) * (iconSize / 2) * variation;
+      if (glyphBounds) {
+        const [x, y, angle] = attachment.point;
+        const [dx, dy] = rotatePoint(angle, fmt(outward), fmt(tangent));
+        glyphBounds(x + dx, y + dy, fmt(size) * nativeRadius);
+      }
       bits.push(
         `<g data-family-part="${attachment.id}" transform="${attachment.transform}"><g data-adornment-radius="${attachment.extent}" data-rotation="${fmt(rotation)}" data-native-radius="${fmt(nativeRadius)}" data-attachment-profile="${profile}" data-attachment-strength="${fmt(strength)}" transform="translate(${fmt(outward)} ${fmt(tangent)}) rotate(${fmt(rotation)}) scale(${fmt(size)}) ${mirror === 'outward' ? 'scale(1 ' + mirrorFor(seed, 'suffix', name, i).y + ')' : mirrorTransform(seed, 'suffix', name, i)}" color="${attachment.color}">`,
       );
@@ -3037,6 +3115,9 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     };
   }
   function cropPath(seed) {
+    return cropGeometry(seed).path;
+  }
+  function cropGeometry(seed, measure = false) {
     const p = cropParameters(seed),
       points = [];
     for (let i = 0; i < 64; i++) {
@@ -3054,21 +3135,23 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     }
     const at = (i) => points[(i + 64) % 64],
       pair = (v) => v.map(fmt).join(' ');
-    let d = 'M' + pair(points[0]);
+    const perimeter = [];
+    let path = 'M' + pair(points[0]);
     for (let i = 0; i < 64; i++) {
-      const a = at(i - 1),
-        b = at(i),
-        c = at(i + 1),
-        e = at(i + 2);
-      d +=
-        'C' +
-        pair([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6]) +
-        ' ' +
-        pair([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6]) +
-        ' ' +
-        pair(c);
+      const a = at(i - 1), b = at(i), c = at(i + 1), e = at(i + 2);
+      const first = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6];
+      const second = [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6];
+      path += 'C' + [first, second, c].map(pair).join(' ');
+      if (measure) {
+        for (let j = 0; j < 4; j++) {
+          const t = j / 4, u = 1 - t;
+          perimeter.push(b.map((v, axis) =>
+            u ** 3 * v + 3 * t * u ** 2 * first[axis]
+            + 3 * u * t ** 2 * second[axis] + t ** 3 * c[axis] - 400));
+        }
+      }
     }
-    return d + 'Z';
+    return { path: path + 'Z', perimeter };
   }
   // Size-aware ring packing keeps bodies apart, with a little edge overlap.
   // Dense plates use one central body and an outer ring instead of a random pile.
@@ -3143,6 +3226,23 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       },
     );
   }
+  // Keep the outer ring clear of the seeded crop while preserving relative
+  // specimen spacing. Each disk encloses a body or a single suffix glyph.
+  function fitPlate(perimeter, disks) {
+    let fit = 1;
+    for (const [x, y] of perimeter) {
+      const radius = Math.hypot(x, y);
+      const ux = x / radius, uy = y / radius;
+      for (const [cx, cy, extent] of disks) {
+        const lateral = Math.abs(cx * uy - cy * ux);
+        const paddedExtent = extent + 6;
+        if (lateral >= paddedExtent) continue;
+        const reach = cx * ux + cy * uy + Math.sqrt(paddedExtent ** 2 - lateral ** 2);
+        if (reach > radius) fit = Math.min(fit, radius / reach);
+      }
+    }
+    return fit;
+  }
   // Recipe validation and final SVG composition.
   function render(recipe, catalog, options = {}) {
     const thumbnail = options.thumbnail === true;
@@ -3152,6 +3252,9 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
+    const measured = ['Drizzle'].includes(family);
+    const crop = cropGeometry(seed, measured);
+    const disks = [];
     const instances = instanceLayout(seed);
     const crowded = instances.length >= 7;
     const wheels = [];
@@ -3171,7 +3274,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       pair={ teeth, radius:distance/(links*chord),
         axis:Math.atan2(dy,dx)*180/Math.PI+90-180/teeth };
     }
-    const specimenArt = instances
+    const specimens = instances
       .map((instance, index) => {
         const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
         let drive=null;
@@ -3183,6 +3286,16 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         }
         const application = familyLayer(family, instanceSeed, palette, drive);
         const scale = instance.scale;
+        let glyphBounds;
+        if (measured) {
+          const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
+          const mirrorY = family === 'Hyrax' ? 1 : y;
+          const factor = fmt(scale) * application.size;
+          const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
+          disks.push([cx, cy, 52 * factor]);
+          glyphBounds = (u, v, radius) =>
+            disks.push([cx + u * x * factor, cy + v * mirrorY * factor, radius * factor]);
+        }
         if (family === 'Sprocket') {
           const mirror=mirrorFor(instanceSeed,'family',family,0);
           const [x,y]=application.attachments[0].point;
@@ -3194,12 +3307,16 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         }
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
         const adornments = suffixLayer(
-          suffix, instanceSeed, palette, application, Number(fmt(scale)), crowded,
+          suffix, instanceSeed, palette, application, Number(fmt(scale)), crowded, glyphBounds,
         );
         return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
       .join('');
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${cropPath(seed)}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette), 'family', thumbnail) : ''}</g></svg>`;
+    const fit = measured ? fitPlate(crop.perimeter, disks) : 1;
+    const specimenArt = fit < 1
+      ? `<g data-plate-fit="${fit}" transform="translate(400 400) scale(${fit}) translate(-400 -400)">${specimens}</g>`
+      : specimens;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${crop.path}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette), 'family', thumbnail) : ''}</g></svg>`;
   }
   root.FunfectionArt = {
     render,

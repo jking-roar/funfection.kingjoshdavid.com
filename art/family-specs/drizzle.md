@@ -1,10 +1,10 @@
-# Drizzle — parameterization proposal
+# Drizzle — parameterization
 
 ![Original hand-drawn reference](../drawn/drizzle.png)
 
-Status: proposed; numerical ranges are initial tuning values.
+Status: implemented on the family renderer branch.
 
-A loose directional field of disconnected elongated marks, not an enclosing body. Reference variants include many thin short/long strokes, near-straight long rain streaks, and fewer outlined irregular droplets. Choose stroke or droplet morphology (roughly equal probability pending review); count bounded Poisson 8–22 for strokes, 7–15 for droplets; length 0.04–0.45 group height with right-skewed mix; shared heading with ±12° local drift, modest curvature; droplets narrow, tapered and variably swollen. Use stratified jitter and collision rejection for spaced staggered distribution, no grid or crossings. Rotate as a group. Palette controls strokes and droplet fill; suffix candidates on larger marks or between marks only if attached visually to a mark; don't add enclosing silhouette.
+An open, directional field of disconnected marks. The seed chooses scattered short and long strokes, a field weighted toward longer and straighter streaks, or tapered outlined droplets with asymmetric widths. Bounded Poisson counts target 8–22 strokes or 7–15 droplets. The longest marks are placed first. Random placement rejects overlapping control hulls and shortens stubborn candidates to fit, leaving each mark distinct. All marks share a heading with local drift. Suffix sites come from outward-facing tips spread around the field.
 
 ## Validation
 
