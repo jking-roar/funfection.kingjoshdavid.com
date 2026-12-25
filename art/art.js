@@ -760,6 +760,50 @@
       });
       return ['long recurved', 'tight hook', 'short point'][form];
     },
+    Jowl({ n, integer, turn, base, light, anchor, group, path }) {
+      const form = integer(0, 2);
+      const half = n(17, 21) * (form === 2 ? 0.83 : 1);
+      const rise = [n(18, 25), n(39, 50), n(11, 16)][form];
+      const broader = n(0, 1) < 0.5 ? -1 : 1;
+      const stems = [-1, 1].map(side => {
+        const junction = n(8, 20);
+        const top = n(-32, -22) + (form === 2 ? 8 : 0);
+        const width = n(14, 21) * (side === broader ? 1.04 : 0.76);
+        return {
+          side, top, width, junction,
+          x: side * (half + n(-2, 2)),
+          bottom: Math.min(36, junction + n(9, 15)),
+          rake: side * n(0.8, 3.6),
+        };
+      });
+      const archY = (stems[0].junction + stems[1].junction) / 2 - rise;
+      const apex = [n(-4, 4), archY];
+      const weight = n(2.2, 3.4);
+      oriented(turn * 17, group, anchor, pin => {
+        for (const { side, top, width, junction, x, bottom, rake } of stems) {
+          const join = [x, junction];
+          const toe = [x + side * n(8, 11), junction + n(6, 11)];
+          const start = [x + rake + side * n(6, 9), top + n(-4, 1)];
+          const spread = x + side * width;
+          path(`M${svgPoint([x + rake, top])}C${svgPoint([x + rake + side * 1, top + 13])} `
+            + `${svgPoint([x + side * 0.5, junction - 9])} ${svgPoint(join)}`
+            + `Q${svgPoint([x - side * 0.5, junction + 9])} ${svgPoint([x + side * 3, bottom])}`,
+            'none', base, weight);
+          path(`M${svgPoint(start)}C${svgPoint([spread, top + 7])} `
+            + `${svgPoint([spread, toe[1]])} ${svgPoint(toe)}`
+            + `Q${svgPoint([x + side * 7, toe[1]])} ${svgPoint(join)}`,
+            'none', base, weight);
+          pin(...toe);
+        }
+        const [left, right] = stems;
+        path(`M${left.x} ${left.junction}C${left.x + n(4, 8)} ${archY + n(3, 10)} `
+          + `${apex[0] - n(5, 12)} ${apex[1]} ${svgPoint(apex)}`
+          + `C${apex[0] + n(5, 12)} ${apex[1]} ${right.x - n(4, 8)} ${archY + n(3, 10)} ${right.x} ${right.junction}`,
+          'none', light, weight);
+        pin(...apex);
+      });
+      return ['low arch', 'high arch', 'compact hooks'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2200,7 +2244,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -2448,16 +2492,6 @@
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
             break;
           }
-          case 'jowl':
-            path(
-              `M0 -35C-${n(50,72)} -45 -58 52 -18 48Q0 40 0 -35ZM0 -35C${n(50,72)} -45 58 52 18 48Q0 40 0 -35Z`,
-              'currentColor',
-              'none',
-              1,
-              0.4,
-            );
-            path('M-12 -7Q0 8 12 -7');
-            break;
           case 'resin': {
             const x = n(-10,15), y = n(-10,15);
             path(`M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z`, 'currentColor', 'none', 1, 0.45);
@@ -3515,7 +3549,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -3552,7 +3586,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = family === 'Hyrax' ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);

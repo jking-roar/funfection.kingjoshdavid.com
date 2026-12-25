@@ -1,11 +1,11 @@
-# Jowl — parameterization proposal
+# Jowl — parameterization
 
 ![Original hand-drawn reference](../drawn/jowl.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-Open-line morphology with two outward sagging U-shaped lobes and a central inverted U arch. Three examples vary central arch height, relative lobe sizes and asymmetry. Construct two upright curved stems, each with a side loop-like open hook returning to its stem, joined by a central arch between lower junctions; retain open ends above, and allow stem extensions below junctions. Central arch height 20–85% of overall height; side lobe width 15–35% overall width; left/right height ratio 0.65–1.4; slight tilt and irregularity. Use smooth curves, no accidental crossings or enclosed outer silhouette; strokes palette-derived, optionally varying thickness. Adornments attach to outer lobe bends or arch apex, avoid open terminals and junctions.
+Two open side hooks rejoin their own upright stems at the same two junctions as the central arch. The stem tips remain open above and extend below their junctions. Seeds choose a low arch, a high arch, or a compact form with shorter, asymmetrical hooks. Stems, hooks, and arch retain distinct paths with exact shared endpoints at the intended junctions. Suffix sites sit on the hook bends and arch apex.
 
 ## Validation
 
-Deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Compare all reference variants and 100 seeds at Lab scale.
+Compare the three seeded variants at specimen and thumbnail sizes. Validate repeatability, structural counts, path intersections and containment where relevant, suffix landmarks, and plate crop clearance.
