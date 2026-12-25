@@ -1,10 +1,10 @@
-# Hyrax — parameterization proposal
+# Hyrax — parameterization
 
 ![Original hand-drawn reference](../drawn/hyrax.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-A stylized single-eyed animal-like head silhouette with a mouth stroke and one small downward tooth. References show squat rounded head, tall irregular head, and elongated tilted profile. Use landmark-based closed contour (crown, forehead, snout, jaw, chin, back); aspect 0.7–1.6, variable snout projection 5–25% width, mild scalloping along jaw/back. Eye small outlined oval or irregular quadrilateral, position above mouth; mouth curved or slightly kinked, may meet snout contour; tooth triangular with rounded tip, attached to mouth. Mirror and rotate whole anatomy together. Prefix fill and contrasting facial details; suffix candidates at crown/back/jaw, never across eye or mouth. No extra eyes, ears or limbs inferred.
+One eye, one mouth stroke and one downward tooth define all three heads. The squat head usually has an interior mouth. The tall head has an irregular jaw, and the elongated profile tilts more steeply. The latter two mouths meet the snout outline. The tooth starts and ends at sampled positions on the mouth curve. Shared head landmarks link width, height, lean and snout projection. Horizontal mirroring and rotation move the whole head and all facial features together. Suffix sites sit at the crown, back and jaw, away from the facial details.
 
 ## Validation
 

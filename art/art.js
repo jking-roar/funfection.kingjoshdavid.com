@@ -596,6 +596,48 @@
       });
       return ['side strokes', 'tip hooks', 'terminal marks'][form];
     },
+    Hyrax({ n, integer, turn, base, light, ink, anchor, group, path }) {
+      const form = integer(0, 2);
+      const profiles = [
+        [[-36, 16], [-32, -8], [-16, -24], [10, -26], [25, -16], [33, -1], [34, 10],
+          [24, 20], [8, 22], [-6, 26], [-24, 26], [-34, 28]],
+        [[-28, 1], [-28, -16], [-19, -33], [-3, -39], [16, -30], [28, -14], [34, 7],
+          [24, 18], [18, 30], [6, 39], [-9, 35], [-23, 20]],
+        [[-37, 12], [-35, -6], [-20, -19], [4, -25], [25, -21], [35, -11], [39, 4],
+          [25, 17], [17, 25], [1, 28], [-17, 24], [-32, 20]],
+      ];
+      const width = n(0.9, 1.08), height = n(0.93, 1.1);
+      const lean = n(-0.13, 0.13), muzzle = n(-4, 5);
+      const wave = n(0.7, 2.1);
+      const head = profiles[form].map(([x, y], i) => [
+        x * width + y * lean + (i === 6 ? muzzle : 0),
+        y * height + (i >= 8 ? wave * (i % 2 ? -1 : 1) : 0),
+      ]);
+      const tilt = [0, 0, 32][form] + turn * 9;
+      const eye = [[10, -13], [13, -13], [14, -9]][form];
+      const eyeX = eye[0] * width + eye[1] * lean + n(-3, 2);
+      const eyeY = eye[1] * height + n(-3, 2);
+      const eyeW = n(2.6, 4.4), eyeH = eyeW * (form === 0 ? n(0.55, 0.8) : n(1.1, 1.5));
+      const start = [n(-7, 1) * width, [4, 9, 5][form] * height + n(-2, 2)];
+      const joinsEdge = form !== 0 || n(0, 1) < 0.24;
+      const end = joinsEdge ? head[6] : [head[6][0] - n(6, 9), head[6][1] - 2];
+      const bend = [(start[0] + end[0]) / 2, Math.max(start[1], end[1]) + n(5, form === 2 ? 8 : 11)];
+      const lip = t => start.map((v, i) => (1 - t) ** 2 * v + 2 * (1 - t) * t * bend[i] + t ** 2 * end[i]);
+      const toothPosition = n(0.36, 0.62);
+      const left = lip(toothPosition - 0.065), right = lip(toothPosition + 0.065);
+      const tip = [left[0] * 0.42 + right[0] * 0.58, Math.max(left[1], right[1]) + n(4.5, 7.3)];
+      oriented(tilt, group, anchor, pin => {
+        path(closedSpline(head, 0.16), light, ink, 4);
+        const pupil = [[eyeX - eyeW, eyeY], [eyeX - eyeW * 0.1, eyeY - eyeH],
+          [eyeX + eyeW, eyeY - eyeH * 0.1], [eyeX + eyeW * 0.35, eyeY + eyeH]];
+        path(contour(pupil, form === 1 ? 0.22 : 0.48), base, ink, 2);
+        path(`M${svgPoint(left)}Q${svgPoint([left[0] + 0.8, tip[1] - 0.8])} ${svgPoint(tip)}`
+          + `Q${svgPoint([right[0], tip[1] - 2])} ${svgPoint(right)}`, 'none', ink, 2);
+        path(`M${svgPoint(start)}Q${svgPoint(bend)} ${svgPoint(end)}`, 'none', ink, 2.5);
+        for (const i of [0, 2, 4, 9]) pin(...head[i]);
+      });
+      return ['squat head', 'tall head', 'elongated profile'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2036,7 +2078,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : name === 'Yonder' ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -2066,7 +2108,6 @@
           'tower',
           'harp',
           'ship',
-          'hyrax',
           'ibex',
           'valley',
         ].includes(kind)
@@ -2284,15 +2325,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'hyrax': {
-            const back=n(-43,-25), head=n(-55,-38);
-            path(`M-40 25Q-55 ${back} -12 -32Q40 ${head} 45 12L28 35Z`,'currentColor','none',1,0.35);
-            circle(n(-25,-14),n(-38,-28),n(7,13),'currentColor');
-            circle(n(12,23),n(-40,-29),n(7,13),'currentColor');
-            circle(n(23,34),n(-12,2),n(3,5),'currentColor');
-            for(const x of [-25,21]) line(x,29,x+n(-9,9),n(39,47),5);
             break;
           }
           case 'ibex': {
@@ -3375,7 +3407,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
