@@ -104,7 +104,7 @@
     Eddy: ['eddy', 8, 53, 0, 'A flowing spiral with a trailing stroke and optional surrounding contours'],
     Fjord: ['fjord', 6, 80, 0, 'A single curved bank or two uneven banks framing a pale winding channel'],
     Gyoza: ['dumpling', 9, 49, 7, 'A crimped dumpling with a curved seam just inside its folded edge'],
-    Hyrax: ['hyrax', 8, 43, 0, 'A rounded animal silhouette with two round ears, an eye and short legs'],
+    Hyrax: ['hyrax', 8, 43, 0, 'A single-eyed head in squat, tall or tilted profile, with a curved mouth and one tooth'],
     Ibex: ['ibex', 6, 56, 0, 'A tapered mountain-goat head with paired sweeping horns and side strokes'],
     Jowl: ['jowl', 8, 50, 0, 'Two rounded hanging cheek lobes with a small central curve'],
     Krait: ['snake', 5, 82, 9, 'A tapered snake that curves or coils, sometimes striped or spotted'],
