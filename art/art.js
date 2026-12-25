@@ -569,6 +569,10 @@
         // start at the same tip. The incoming flank reverses winding.
         ray.outgoing = [ray.tip, ...segments[0]];
         next.incoming = [next.tip, ...segments[3].slice(0, 2).reverse(), inShaft];
+        ray.valleyFlanks = [
+          [ray.valley, ...segments[1].slice(0, 2).reverse(), outShaft],
+          [ray.valley, ...segments[2]],
+        ];
         outline += segments.map(points => 'C' + points.map(svgPoint).join(' ')).join('');
       });
       oriented(tilt, group, anchor, pin => {
@@ -582,9 +586,10 @@
           const j = integer(0, i);
           [styles[i], styles[j]] = [styles[j], styles[i]];
         }
-        const track = (flank, start, end, gap, side) => {
+        const track = (flank, gap, side, start, end, checkBend = false) => {
           const [a, b, c, d] = flank;
-          return Array.from({ length: 25 }, (_, i) => {
+          const points = [];
+          for (let i = 0; i <= 24; i++) {
             // Extra samples near the tip resolve the tight turn of a hook.
             const progress = (i / 24) ** 2;
             const t = start + (end - start) * progress, u = 1 - t;
@@ -592,22 +597,57 @@
               u ** 3 * v + 3 * u ** 2 * t * b[axis] + 3 * u * t ** 2 * c[axis] + t ** 3 * d[axis]);
             const [dx, dy] = a.map((v, axis) =>
               u ** 2 * (b[axis] - v) + 2 * u * t * (c[axis] - b[axis]) + t ** 2 * (d[axis] - c[axis]));
-            return shifted(point, [dy, -dx], gap * side / Math.hypot(dx, dy));
-          });
+            const speed = Math.hypot(dx, dy);
+            if (checkBend) {
+              const [ddx, ddy] = a.map((v, axis) => 2 * (
+                u * (c[axis] - 2 * b[axis] + v) + t * (d[axis] - 2 * c[axis] + b[axis])));
+              // A concave offset folds over when its gap reaches the
+              // local radius of curvature. Keep space before that limit.
+              if (1.2 * gap * side * (dy * ddx - dx * ddy) >= 3 * speed ** 3)
+                return null;
+            }
+            points.push(shifted(point, [dy, -dx], gap * side / speed));
+          }
+          return points;
         };
         const stroke = points => path('M' + points.map(svgPoint).join('L'), 'none', base, 2);
+        const joinTracks = (incoming, outgoing) => [...incoming.slice(1).reverse(), ...outgoing];
+        // Sweep a single open valley when it has enough room for an offset.
+        // It takes the place of one of the four outer marks.
+        let sweepIndex = -1, sweep;
+        if (n(0, 1) < [0.75, 0.6, 0.5][form]) {
+          const first = integer(0, rays.length - 1);
+          for (let i = 0; i < rays.length; i++) {
+            const index = (first + i) % rays.length;
+            const [before, after] = rays[index].valleyFlanks;
+            const gap = n(3.15, 3.65);
+            const incoming = track(before, gap, -1, 0, n(0.46, 0.7), true);
+            const outgoing = track(after, gap, 1, 0, n(0.46, 0.7), true);
+            if (incoming && outgoing) {
+              sweepIndex = index;
+              sweep = joinTracks(incoming, outgoing);
+              break;
+            }
+          }
+        }
         rays.forEach((ray, i) => {
+          if (i === sweepIndex) {
+            stroke(sweep);
+            return;
+          }
           const style = styles[i];
           if (style === 0) {
             const gap = n(3.9, 5.6);
             const side = n(0, 1) < 0.5 ? -1 : 1;
             const flank = side === 1 ? ray.outgoing : ray.incoming;
-            stroke(track(flank, n(0.14, 0.34), n(0.78, 0.98), gap, side));
+            stroke(track(flank, gap, side, n(0.14, 0.34), n(0.78, 0.98)));
           } else if (style === 1) {
             const gap = n(4.1, 5.4);
-            const incoming = track(ray.incoming, 0, n(0.21, 0.43), gap, -1);
-            const outgoing = track(ray.outgoing, 0, n(0.21, 0.43), gap, 1);
-            stroke([...incoming.slice(1).reverse(), ...outgoing]);
+            const long = n(0.37, 0.65), short = n(0.015, 0.2);
+            const longerIncoming = n(0, 1) < 0.5;
+            const incoming = track(ray.incoming, gap, -1, 0, longerIncoming ? long : short);
+            const outgoing = track(ray.outgoing, gap, 1, 0, longerIncoming ? short : long);
+            stroke(joinTracks(incoming, outgoing));
           } else {
             const [x, y] = polar(ray.angle, ray.radius + n(4.6, Math.min(5.8, 48 - ray.radius)));
             if (n(0, 1) < 0.6) circle(x, y, n(1.25, 1.75), accent, 'none');
