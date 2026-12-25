@@ -565,36 +565,63 @@
           [shifted(ray.valley, ray.valleyTangent, 1), shifted(inShaft, inAxis, -1), inShaft],
           [shifted(inShaft, inAxis, 1), shifted(next.tip, next.tipTangent, -1), next.tip],
         ];
+        // Store both outer flanks from tip to shaft so their offset tracks
+        // start at the same tip. The incoming flank reverses winding.
+        ray.outgoing = [ray.tip, ...segments[0]];
+        next.incoming = [next.tip, ...segments[3].slice(0, 2).reverse(), inShaft];
         outline += segments.map(points => 'C' + points.map(svgPoint).join(' ')).join('');
       });
       oriented(tilt, group, anchor, pin => {
         path(outline + 'Z', light, ink, 2.5);
         if (n(0, 1) < 0.47) circle(0, 0, n(1.6, 2.55), base, ink, 2);
         else path(contour([[0, -2.7], [2.1, 0], [0, 2.7], [-2.1, 0]], 0.24), base, ink, 2);
-        const side = n(0, 1) < 0.5 ? -1 : 1;
-        for (const ray of rays) {
-          group(`rotate(${ray.angle})`, () => {
-            if (form === 0) {
-              const start = n(13, 19), end = Math.min(ray.radius + 1, start + n(11, 19));
-              const offset = side * n(8, 11);
-              path(`M${start} ${offset}c${n(3, 5)} ${side * n(-3, 4)} ${end - start - 4} ${side * n(-3, 5)} ${end - start} ${side * n(-1, 3)}`,
-                'none', base, 2);
-            } else if (form === 1) {
-              const x = ray.radius + n(4, 6), y = side * n(1, 3);
-              const sweep = n(4, 8) * side;
-              path(`M${x} ${y}q${n(4, 6)} ${sweep} -1 ${sweep + side * 3}`,
-                'none', base, 2);
-            } else {
-              const x = ray.radius + n(5, 8), y = n(-2, 2);
-              if (n(0, 1) < 0.6) circle(x, y, n(1.3, 2.2), accent, 'none');
-              else path(`M${x - 1} ${y}l${n(2, 3.5)} ${n(-1, 1)}`, 'none', accent, 2);
-            }
+        // Favor the reference's accent near its matching pose, then
+        // distribute the other mark types independently around the rays.
+        const styles = [form, form, (form + integer(1, 2)) % 3, integer(0, 2)];
+        for (let i = styles.length - 1; i > 0; i--) {
+          const j = integer(0, i);
+          [styles[i], styles[j]] = [styles[j], styles[i]];
+        }
+        const track = (flank, start, end, gap, side) => {
+          const [a, b, c, d] = flank;
+          return Array.from({ length: 25 }, (_, i) => {
+            // Extra samples near the tip resolve the tight turn of a hook.
+            const progress = (i / 24) ** 2;
+            const t = start + (end - start) * progress, u = 1 - t;
+            const point = a.map((v, axis) =>
+              u ** 3 * v + 3 * u ** 2 * t * b[axis] + 3 * u * t ** 2 * c[axis] + t ** 3 * d[axis]);
+            const [dx, dy] = a.map((v, axis) =>
+              u ** 2 * (b[axis] - v) + 2 * u * t * (c[axis] - b[axis]) + t ** 2 * (d[axis] - c[axis]));
+            return shifted(point, [dy, -dx], gap * side / Math.hypot(dx, dy));
           });
+        };
+        const stroke = points => path('M' + points.map(svgPoint).join('L'), 'none', base, 2);
+        rays.forEach((ray, i) => {
+          const style = styles[i];
+          if (style === 0) {
+            const gap = n(3.9, 5.6);
+            const side = n(0, 1) < 0.5 ? -1 : 1;
+            const flank = side === 1 ? ray.outgoing : ray.incoming;
+            stroke(track(flank, n(0.14, 0.34), n(0.78, 0.98), gap, side));
+          } else if (style === 1) {
+            const gap = n(4.1, 5.4);
+            const incoming = track(ray.incoming, 0, n(0.21, 0.43), gap, -1);
+            const outgoing = track(ray.outgoing, 0, n(0.21, 0.43), gap, 1);
+            stroke([...incoming.slice(1).reverse(), ...outgoing]);
+          } else {
+            const [x, y] = polar(ray.angle, ray.radius + n(4.6, Math.min(5.8, 48 - ray.radius)));
+            if (n(0, 1) < 0.6) circle(x, y, n(1.25, 1.75), accent, 'none');
+            else {
+              const half = polar(ray.angle + n(-38, 38), n(1.1, 1.7));
+              path('M' + svgPoint(shifted([x, y], half, -1)) + 'L' + svgPoint(shifted([x, y], half, 1)),
+                'none', accent, 2);
+            }
+          }
           // A close suffix has room on the open side of each root.
           pin(...ray.valley);
-        }
+        });
       });
-      return ['side strokes', 'tip hooks', 'terminal marks'][form];
+      return ['upright cross', 'skewed cross', 'diagonal X'][form];
     },
     Hyrax({ n, integer, turn, base, light, ink, anchor, group, path }) {
       const form = integer(0, 2);

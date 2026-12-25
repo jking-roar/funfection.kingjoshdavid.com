@@ -77,7 +77,7 @@
     Drizzle: ['rain', 48, 24, 0, 'An open field of staggered rain marks, from short and long streaks to narrow outlined droplets'],
     Ember: ['ember', 21, 28, 0, 'A softly outlined shell around one lobed nucleus, sometimes joined by paired strands'],
     Fable: ['book', 6, 65, 0, 'A blackboard-bold letter from A to Z with doubled strokes and optional curls'],
-    Glimmer: ['glint', 28, 16, 4, 'Four narrow rays with a tiny center and coordinated side strokes, tip hooks or terminal marks'],
+    Glimmer: ['glint', 28, 16, 4, 'Four narrow rays with a tiny center and mixed parallel strokes, tip hooks, dots and dashes'],
     Hollow: ['hollow', 9, 52, 0, 'An irregular thick-walled empty shell with a short inner contour'],
     Icicle: ['icicle', 15, 70, 0, 'A smooth narrow fork, staggered bolt or cluster of frozen prongs'],
     Jumble: ['jumble', 25, 35, 0, 'Three to five overlapping filled or outlined geometric shapes with varied sizes and rotation'],
