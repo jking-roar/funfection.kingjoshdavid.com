@@ -74,7 +74,7 @@
     Aether: ['ribbon', 9, 75, 0, 'A broken perimeter of ticks and hooks around fine crossed lines or two swashes'],
     Bramble: ['branch', 7, 90, 1, 'A squat stalk crowned by squiggly branching filaments'],
     Cinder: ['ember', 36, 16, 1, 'An angular charred fragment with a dim core, branching cracks and scattered sparks'],
-    Drizzle: ['rain', 48, 24, 0, 'One to three gently curved rain streaks with trailing droplets'],
+    Drizzle: ['rain', 48, 24, 0, 'An open field of staggered rain marks, from short and long streaks to narrow outlined droplets'],
     Ember: ['ember', 21, 28, 0, 'A rounded translucent ember with a bright layered core and rising sparks'],
     Fable: ['book', 6, 65, 0, 'A blackboard-bold letter from A to Z with doubled strokes and optional curls'],
     Glimmer: ['glint', 28, 16, 4, 'A narrow four-point gleam with a small translucent central disc'],
