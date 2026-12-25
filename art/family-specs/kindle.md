@@ -1,11 +1,11 @@
-# Kindle — parameterization proposal
+# Kindle — parameterization
 
 ![Original hand-drawn reference](../drawn/kindle.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-Two overlapping flame silhouettes, one behind and one in front, with a small crescent-shaped mark in the foreground lower bulb. Reference variants vary flame lean, overlap and foreground elongation. Each flame is a closed curved teardrop with pointed bent tip, rounded base and asymmetric shoulders; aspect 0.45–0.95, foreground scale 0.65–1.05 of rear, offset 10–40% height, horizontal offset up to 25% width. Rear tip remains visible, foreground occludes rear outline, no internal seams through foreground. Crescent is a closed narrow curved shape following lower bulb, width 25–55% foreground width. Use related contrasting prefix fills, lighter/darker rear as appropriate; suffix sites along exposed flame shoulders or broad lower body excluding crescent and tips.
+Two opaque flame silhouettes overlap in nested, opposing-tip, or laterally staggered arrangements. Paired Bézier flanks curl together from each pointed tip into an asymmetric bulb. The rear flame stays visible above or beside the front flame. A closed crescent curves inside the foreground bulb. Suffix sites sit on the foreground shoulders and heel.
 
 ## Validation
 
-Deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Compare all reference variants and 100 seeds at Lab scale.
+Compare the three seeded variants at specimen and thumbnail sizes. Validate repeatability, structural counts, path intersections and containment where relevant, suffix landmarks, and plate crop clearance.

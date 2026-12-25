@@ -852,6 +852,49 @@
       });
       return ['overlapping trio', 'disk and rod', 'triangle satellites'][form];
     },
+    Kindle({ n, integer, turn, base, light, accent, ink, anchor, group, path }) {
+      const form = integer(0, 2);
+      const width = [n(14, 18), n(15, 20), n(19, 23)][form];
+      const height = [n(57, 65), n(64, 72), n(54, 63)][form];
+      const foreground = { x: n(-5, 1), y: n(33, 39), w: width, h: height,
+        lean: [n(5, 12), n(-22, -16), n(-21, -15)][form], swell: n(0.76, 0.91) };
+      const rear = {
+        x: [n(6, 11), n(6, 11), n(14, 19)][form], y: [n(12, 21), n(10, 17), n(15, 22)][form],
+        w: width * n(0.84, 1.03), h: height * (form === 1 ? n(0.72, 0.8) : n(0.84, 0.93)),
+        lean: [n(3, 10), n(7, 16), n(11, 17)][form], swell: n(0.77, 0.91),
+      };
+      // Limit the rear tip's reach in wide, staggered combinations.
+      rear.h = Math.min(rear.h, rear.y + Math.sqrt(48 ** 2 - (rear.x + rear.lean) ** 2));
+      const flame = ({ x, y, w, h, lean, swell }) => {
+        const a = (u, v) => svgPoint([x + u, y + v]);
+        const shoulder = [x + w, y - h * 0.34];
+        const tip = a(lean, -h);
+        // Both flanks share the same heights on the way down from the
+        // tip. Their ordered control points keep the bent tip from crossing.
+        const curl = Math.sign(lean) * w * swell;
+        const upper = lean - curl, lower = lean * 0.32 - curl * 0.64;
+        const curve = `M${a(0, 0)}C${a(w * 0.62, 0)} ${a(w, -h * 0.14)} ${svgPoint(shoulder)}`
+          + `C${a(lower + w, -h * 0.64)} ${a(upper + w * 0.25, -h * 0.83)} ${tip}`
+          + `C${a(upper - w * 0.25, -h * 0.83)} ${a(lower - w, -h * 0.64)} ${a(-w, -h * 0.34)}`
+          + `C${a(-w, -h * 0.14)} ${a(-w * 0.55, 0)} ${a(0, 0)}Z`;
+        return { curve, shoulder, heel: [x, y] };
+      };
+      const back = flame(rear), front = flame(foreground);
+      oriented(turn * 16, group, anchor, pin => {
+        path(back.curve, accent, ink, 3);
+        path(front.curve, light, ink, 3.5);
+        const x = foreground.x + n(-2, 1), y = foreground.y - height * n(0.22, 0.26);
+        const w = width * n(0.34, 0.47), deep = height * n(0.12, 0.165), slant = n(-3, 4);
+        path(`M${svgPoint([x - w, y])}C${svgPoint([x - w, y + deep])} `
+          + `${svgPoint([x + w * 0.73, y + deep * 1.12])} ${svgPoint([x + w, y + slant])}`
+          + `C${svgPoint([x + w * 0.25, y + deep * 0.7])} ${svgPoint([x - w * 0.45, y + deep * 0.58])} `
+          + `${svgPoint([x - w, y])}Z`, base, ink, 2);
+        pin(...front.shoulder);
+        pin(...front.heel);
+        pin(foreground.x - width, foreground.y - height * 0.34);
+      });
+      return ['nested lean', 'opposing tips', 'staggered pair'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2292,7 +2335,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -2377,16 +2420,6 @@
               6,
             );
             path('M-24 0Q-25 -28 2 -28', 'none', 'currentColor', 1);
-            break;
-          case 'flame':
-            path(
-              `M0 50C${n(-70,-45)} 17 -26 -12 -10 -21C-4 -3 4 -20 ${n(-12,12)} ${n(-65,-45)}C${n(48,70)} -8 49 27 0 50Z`,
-              'currentColor',
-              'none',
-              1,
-              0.8,
-            );
-            path('M0 42Q-18 13 7 -9Q33 21 0 42Z', palette[(i + 1) % palette.length], 'none');
             break;
           case 'murmur': {
             const bend=n(35,55), count=Math.floor(n(3,6)), width=n(39,49), spacing=n(8,12);
@@ -3562,7 +3595,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -3599,7 +3632,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
