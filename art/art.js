@@ -386,6 +386,17 @@
 
   const svgPoint = point => point.map(fmt).join(' ');
 
+  // Interpolate anatomical landmarks using the same tangent on both
+  // sides of each point. Lower tension keeps angular outlines angular.
+  function closedSpline(points, tension) {
+    const at = i => points[(i + points.length) % points.length];
+    const control = (i, direction) => at(i).map((v, axis) =>
+      v + direction * tension * (at(i + 1)[axis] - at(i - 1)[axis]));
+    return 'M' + svgPoint(points[0]) + points.map((_, i) =>
+      'C' + [control(i, 1), control(i + 1, -1), at(i + 1)].map(svgPoint).join(' ')
+    ).join('') + 'Z';
+  }
+
   const illustrated = {
     Drizzle({ n, integer, turn, base, light, ink, anchor, group, path }) {
       const form = integer(0, 2);
@@ -468,6 +479,55 @@
         }
       });
       return ['scattered strokes', 'long streaks', 'outlined droplets'][form];
+    },
+    Ember({ n, integer, turn, base, light, ink, anchor, group, path }) {
+      const form = integer(0, 2);
+      const tilt = turn * 20 + (form === 0 ? n(10, 24) : n(-9, 9));
+      const shellWidth = n(29, 35), shellHeight = n(37, 43);
+      const phase = n(0, 360);
+      const offset = [n(-3, 3), n(-4, 3)];
+      const shellAngles = [-24, 24, 70, 111, 157, 202, 248, 290]
+        .filter(angle => form !== 1 || angle !== 70);
+      const shell = shellAngles.map((angle, i) => {
+        const a = angle + n(-5, 5);
+        const radius = 1 + 0.09 * polar(2 * a + phase, 1)[0]
+          + 0.06 * polar(3 * a - phase, 1)[1] + n(-0.035, 0.035);
+        const [x, y] = polar(a, radius);
+        const lean = form === 1 ? -y * 4 : y * 1.5;
+        return [x * shellWidth + lean, y * shellHeight + (i === 4 ? 2 : 0)];
+      });
+      const coreAngles = form === 0
+        ? [-90, -50, 0, 45, 90, 135, 180, 225]
+        : form === 1
+          ? [-100, -42, 22, 47, 70, 100, 133, 163, 210]
+          : [-98, -54, -22, 24, 47, 73, 111, 150, 183, 221];
+      const radii = form === 0
+        ? [19, 15, 8, 17, 22, 17, 9, 13]
+        : form === 1
+          ? [20, 9, 11, 18, 15, 6, 17, 19, 9]
+          : [15, 10, 7, 12, 15, 12, 9, 12, 13, 8];
+      const breadth = n(0.9, 1.12), height = n(0.93, 1.08);
+      const core = coreAngles.map((angle, i) => {
+        const [x, y] = polar(angle, radii[i] * n(0.9, 1.1));
+        return [offset[0] + x * breadth, offset[1] + y * height];
+      });
+      oriented(tilt, group, anchor, pin => {
+        path(closedSpline(shell, form === 1 ? 0.075 : 0.18), light,
+          mixHex(base, ink, 0.32), form === 1 ? 2 : 2.5);
+        if (form === 2) {
+          for (const [shellIndex, coreIndex, bend] of [[0, 2, 5], [1, 3, 3]]) {
+            const start = core[coreIndex], end = shell[shellIndex];
+            const distance = end[0] - start[0];
+            path(`M${svgPoint(start)}C${svgPoint([start[0] + distance * 0.35, start[1] + bend])} `
+              + `${svgPoint([end[0] - distance * 0.32, end[1] + bend])} ${svgPoint(end)}`,
+              'none', ink, 2);
+          }
+        }
+        path(closedSpline(core, 0.19), base, ink, 4);
+        for (const i of [2, 4, 6]) pin(...shell[i]);
+        if (form !== 2) pin(...shell[0]);
+      });
+      return ['bilobed core', 'three-pronged core', 'paired connectors'][form];
     },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
@@ -3252,7 +3312,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle'].includes(family);
+    const measured = ['Drizzle', 'Ember'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
