@@ -105,7 +105,7 @@
     Fjord: ['fjord', 6, 80, 0, 'A single curved bank or two uneven banks framing a pale winding channel'],
     Gyoza: ['dumpling', 9, 49, 7, 'A crimped dumpling with a curved seam just inside its folded edge'],
     Hyrax: ['hyrax', 8, 43, 0, 'A single-eyed head in squat, tall or tilted profile, with a curved mouth and one tooth'],
-    Ibex: ['ibex', 6, 56, 0, 'A tapered mountain-goat head with paired sweeping horns and side strokes'],
+    Ibex: ['ibex', 6, 56, 0, 'One tapering horn with a ragged root and curved ridges, from long to tightly hooked'],
     Jowl: ['jowl', 8, 50, 0, 'Two rounded hanging cheek lobes with a small central curve'],
     Krait: ['snake', 5, 82, 9, 'A tapered snake that curves or coils, sometimes striped or spotted'],
     Lyric: ['notes', 13, 35, 0, 'A rounded base with a fan of sweeping lines ending in small particles'],

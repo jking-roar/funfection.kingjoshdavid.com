@@ -705,6 +705,61 @@
       });
       return ['squat head', 'tall head', 'elongated profile'][form];
     },
+    Ibex({ n, integer, turn, light, base, ink, anchor, group, path }) {
+      const form = integer(0, 2);
+      const rootWidth = n(10.5, 13.5), lean = turn * 22;
+      const long = [[-32, n(13, 18)], [-18, n(-27, -19)], [16, n(8, 15)], [n(31, 36), n(-30, -22)]];
+      const short = [[-18, n(18, 23)], [-13, n(1, 8)], [n(3, 12), n(-14, -8)], [n(15, 21), n(-32, -26)]];
+      const curlStart = n(112, 133), curlEnd = n(-169, -145);
+      const radius = n(26, 30), stretch = n(0.88, 1.04);
+      const center = t => {
+        if (form === 1) {
+          const [x, y] = polar(curlStart + (curlEnd - curlStart) * t, radius * (1 - 0.17 * t));
+          return [x - 2, y * stretch - 1];
+        }
+        const [a, b, c, d] = form === 0 ? long : short;
+        const u = 1 - t;
+        return a.map((v, i) => u ** 3 * v + 3 * u ** 2 * t * b[i] + 3 * u * t ** 2 * c[i] + t ** 3 * d[i]);
+      };
+      const power = n(0.94, 1.24);
+      const station = t => {
+        const p = center(t), a = center(Math.max(0, t - 0.001)), b = center(Math.min(1, t + 0.001));
+        const dx = b[0] - a[0], dy = b[1] - a[1], distance = Math.hypot(dx, dy);
+        const tangent = [dx / distance, dy / distance], normal = [-tangent[1], tangent[0]];
+        const width = rootWidth * (1 - t) ** power * (1 + 0.33 * Math.sin(Math.PI * t));
+        return { p, tangent, normal, width };
+      };
+      const at = (t, across, along = 0) => {
+        const { p, tangent, normal, width } = station(t);
+        return p.map((v, i) => v + tangent[i] * along + normal[i] * across * width);
+      };
+      const toothCount = integer(4, 7);
+      const teeth = Array.from({ length: toothCount }, (_, i) => {
+        const t = (i + n(0.58, 1.16)) / (toothCount + 1);
+        return at(0, 1 - 2 * t, i % 2 ? n(-2.4, 0.3) : n(-7, -3));
+      });
+      const samples = Array.from({ length: 41 }, (_, i) => i / 40);
+      const contourPoints = [
+        ...samples.map(t => at(t, -1)),
+        ...samples.slice(0, -1).reverse().map(t => at(t, 1)),
+        ...teeth,
+      ];
+      oriented(lean, group, anchor, pin => {
+        path('M' + contourPoints.map(svgPoint).join('L') + 'Z', light, ink, 3);
+        const count = form === 2 ? integer(2, 3) : integer(4, 6);
+        for (let i = 0; i < count; i++) {
+          // Compress band spacing toward the tip and curve each band across the horn.
+          const t = 0.13 + 0.7 * (1 - (1 - (i + n(0.25, 0.62)) / count) ** 1.35);
+          const partial = n(0, 1) < 0.43;
+          const a = at(t, -0.87), b = at(t, n(-0.16, 0.18), -station(t).width * n(0.22, 0.43));
+          const c = at(t, partial ? n(0.3, 0.6) : 0.89);
+          path(`M${svgPoint(a)}Q${svgPoint(b)} ${svgPoint(c)}`, 'none', mixHex(base, ink, 0.7), 2);
+        }
+        const outer = form === 1 ? 1 : -1;
+        for (const t of [0.12, 0.44, 0.68]) pin(...at(t, outer));
+      });
+      return ['long recurved', 'tight hook', 'short point'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2175,7 +2230,6 @@
           'tower',
           'harp',
           'ship',
-          'ibex',
           'valley',
         ].includes(kind)
           ? n(-12, 12)
@@ -2392,19 +2446,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'ibex': {
-            const horn = n(52,78);
-            path('M-19 -10L0 35 20 -10 8 -23 -10 -23Z', 'currentColor', 'none', 1, 0.45);
-            path(
-              `M-10 -20C-${horn} -48 -30 -90 -15 -67M10 -20C${horn} -48 30 -90 15 -67`,
-              'none',
-              'currentColor',
-              6,
-            );
-            line(-17, -5, -35, -15);
-            line(17, -5, 35, -15);
             break;
           }
           case 'jowl':
@@ -3474,7 +3515,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
