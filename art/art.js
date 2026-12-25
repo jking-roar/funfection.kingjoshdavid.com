@@ -386,77 +386,126 @@
 
   const illustrated = {
     Cinder({ n, integer, turn, base, light, ink, third, anchor, path }) {
-      // Partition a single irregular stone in a common coordinate system,
-      // then warp every cell and the outer rim by the same smooth field.
-      const form=integer(0,3), count=[4,3,6,4][form];
-      const aspect=form===2?n(1.35,1.8):form===1?n(.87,1.12):n(.65,.88);
-      const rx=46*Math.min(1,aspect),ry=46/Math.max(1,aspect);
-      const phase=n(0,Math.PI*2), amp=n(.04,.10), rough=n(.015,.035);
-      const exponent=form===2?n(2.7,3.8):n(2,2.6);
-      const boundary=Array.from({length:24},(_,i)=>{
-        const a=2*Math.PI*i/24, x=Math.cos(a),y=Math.sin(a);
-        const r=1+amp*Math.sin(3*a+phase)+rough*Math.sin(7*a-phase);
-        return [r*Math.sign(x)*Math.abs(x)**(2/exponent),r*Math.sign(y)*Math.abs(y)**(2/exponent)];
-      });
-      const layouts=[
-        [[-.48,-.27],[.34,-.48],[.48,.10],[0,.62]],
-        [[-.45,0],[.43,-.43],[.46,.51]],
-        [[-.65,-.36],[0,-.5],[.65,-.35],[-.56,.46],[.15,.43],[.78,.48]],
-        [[-.52,-.27],[.08,-.66],[.53,.10],[-.28,.58]]
-      ];
-      const sites=layouts[form].map(([x,y])=>[x+n(-.09,.09),y+n(-.09,.09)]);
-      const wx=n(.08,.19),wy=n(.07,.16),p2=n(0,Math.PI*2),p3=n(0,Math.PI*2);
-      const warp=([x,y])=>[rx*(x+wx*Math.sin(3.5*y+p2)*Math.cos(2*x)),ry*(y+wy*Math.sin(4*x+p3)*Math.cos(2*y))];
-      // Convex half-plane clipping produces an exhaustive partition before
-      // the shared warp introduces the organic bends and concavities.
-      function clip(poly,a,b){
-        const dx=b[0]-a[0],dy=b[1]-a[1],k=(b[0]**2+b[1]**2-a[0]**2-a[1]**2)/2;
-        const dist=p=>p[0]*dx+p[1]*dy-k, out=[];
-        for(let i=0;i<poly.length;i++){
-          const p=poly[i],q=poly[(i+1)%poly.length],u=dist(p),v=dist(q);
-          if(u<=0)out.push(p);
-          if((u<0&&v>0)||(u>0&&v<0)){const t=u/(u-v);out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);}
-        }return out;
+  const form=integer(0,3), count=[4,3,6,4][form];
+  const aspect=form===2?n(1.35,1.8):form===1?n(.87,1.12):n(.65,.88);
+  const rx=47*Math.min(1,aspect),ry=47/Math.max(1,aspect);
+  const gap=n(2.2,2.8);
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], add=(a,b)=>[a[0]+b[0],a[1]+b[1]], mul=(a,t)=>[a[0]*t,a[1]*t];
+  const cross=(a,b)=>a[0]*b[1]-a[1]*b[0], dot=(a,b)=>a[0]*b[0]+a[1]*b[1], len=a=>Math.hypot(...a);
+  const area=p=>p.reduce((s,a,i)=>s+cross(a,p[(i+1)%p.length]),0)/2;
+  const lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
+  const segments=p=>p.map((a,i)=>[a,p[(i+1)%p.length]]);
+  function intersects(a,b,c,d){
+    const ab=sub(b,a),cd=sub(d,c),k=cross(ab,cd);
+    if(Math.abs(k)<1e-8)return false;
+    const t=cross(sub(c,a),cd)/k,u=cross(sub(c,a),ab)/k;
+    return t>1e-7&&t<1-1e-7&&u>1e-7&&u<1-1e-7;
+  }
+  function simple(p){
+    if(p.length<3||area(p)<=0||p.some(v=>v.some(x=>!Number.isFinite(x))))return false;
+    const es=segments(p);
+    return !es.some(([a,b],i)=>es.some(([c,d],j)=>j>i+1&&!(i===0&&j===es.length-1)&&intersects(a,b,c,d)));
+  }
+  function inside(p,v){
+    let yes=false;
+    for(const [a,b] of segments(p))if((a[1]>v[1])!==(b[1]>v[1])&&v[0]<(b[0]-a[0])*(v[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;
+    return yes;
+  }
+  function distance(v,a,b){
+    const d=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(v,a),d)/Math.max(1e-12,dot(d,d))));
+    return len(sub(v,add(a,mul(d,t))));
+  }
+  function separation(a,b){
+    let min=Infinity;
+    for(const [p,q] of segments(a))for(const [u,v] of segments(b)){
+      if(intersects(p,q,u,v))return 0;
+      min=Math.min(min,distance(p,u,v),distance(q,u,v),distance(u,p,q),distance(v,p,q));
+    }
+    return min;
+  }
+  function clean(p){
+    let q=p.slice();
+    for(let round=0;round<3;round++)q=q.filter((v,i)=>{
+      const a=sub(v,q[(i+q.length-1)%q.length]),b=sub(q[(i+1)%q.length],v);
+      return len(a)>.08&&Math.abs(cross(a,b))>1e-5*len(a)*len(b);
+    });
+    return q;
+  }
+  function inset(p,d){
+    p=clean(p);
+    if(p.length<3)return null;
+    const q=p.map((v,i)=>{
+      const a=sub(v,p[(i+p.length-1)%p.length]),b=sub(p[(i+1)%p.length],v);
+      const u=mul(a,1/len(a)),w=mul(b,1/len(b));
+      const nu=[-u[1],u[0]],nw=[-w[1],w[0]],den=1+dot(nu,nw);
+      return den<.08?[NaN,NaN]:add(v,mul(add(nu,nw),d/den));
+    });
+    if(!simple(q)||area(q)<28||q.some(v=>!inside(p,v))||separation(p,q)<d*.97)return null;
+    return q;
+  }
+  function split(p, jagged){
+    const total=area(p),edges=segments(p);
+    for(let trial=0;trial<48;trial++){
+      let i=integer(0,p.length-1),j=integer(0,p.length-1);
+      if(i===j)continue;
+      if(i>j)[i,j]=[j,i];
+      const a=lerp(...edges[i],n(.20,.80)),b=lerp(...edges[j],n(.20,.80)),v=sub(b,a),length=len(v);
+      if(length<19)continue;
+      const normal=mul([-v[1],v[0]],1/length), bends=jagged?integer(2,5):0;
+      const cut=[a];
+      const amplitude=Math.min(9,length*n(.12,.24)),sign=n(0,1)<.5?-1:1;
+      for(let k=1;k<=bends;k++){
+        const t=(k+n(-.18,.18))/(bends+1);
+        const shift=amplitude*n(.40,1)*sign*(k%2?1:-1);
+        cut.push(add(lerp(a,b,t),mul(normal,shift)));
       }
-      // Clip against all sides of a conservative convex base polygon,
-      // then inset using a fixed physical gap rather than a percentage.
-      const domain=Array.from({length:24},(_,i)=>{
-        const a=2*Math.PI*i/24,x=Math.cos(a),y=Math.sin(a);
-        return [.94*Math.sign(x)*Math.abs(x)**(2/exponent),.94*Math.sign(y)*Math.abs(y)**(2/exponent)];
-      });
-      const pose=turn*180, project=p=>rotatePoint(pose,...warp(p));
-      const outer=boundary.map(project);
-      path(contour(outer,.38),light,ink,1.8);
-      for(let i=0;i<count;i++){
-        let poly=domain.slice();
-        for(let j=0;j<count;j++)if(j!==i)poly=clip(poly,sites[i],sites[j]);
-        if(poly.length<3)continue;
-        // Inset each edge by a fixed distance in physical coordinates.
-        const original=poly.slice(), gap=n(2.7,3.5);
-        for(let j=0;j<original.length&&poly.length>=3;j++){
-          const a=original[j],b=original[(j+1)%original.length];
-          const dx=(b[0]-a[0])*rx,dy=(b[1]-a[1])*ry,len=Math.hypot(dx,dy);
-          if(len<1e-6)continue;
-          const nx=dy/len*rx,ny=-dx/len*ry,k=nx*a[0]+ny*a[1]-gap;
-          const normal=[nx,ny],norm2=nx*nx+ny*ny;
-          const mid=normal.map(v=>v*k/norm2);
-          poly=clip(poly,mid.map((v,k)=>v-normal[k]),mid.map((v,k)=>v+normal[k]));
-        }
-        if(poly.length<3)continue;
-        // Subdivide edges before the warp; curved shared boundaries remain
-        // correlated, while a slight corner rounding preserves rock facets.
-        const pts=[];
-        for(let j=0;j<poly.length;j++){
-          const a=poly[j],b=poly[(j+1)%poly.length],steps=Math.max(1,Math.ceil(Math.hypot((b[0]-a[0])*rx,(b[1]-a[1])*ry)/9));
-          for(let k=0;k<steps;k++)pts.push(project(a.map((v,l)=>v+(b[l]-v)*k/steps)));
-        }
-        path(contour(pts,.28),mixHex(base,third,n(.12,.62)),ink,1.5);
+      cut.push(b);
+      if(cut.slice(1,-1).some(v=>!inside(p,v)))continue;
+      const first=clean([a,...p.slice(i+1,j+1),b,...cut.slice(1,-1).reverse()]);
+      const second=clean([b,...p.slice(j+1),...p.slice(0,i+1),a,...cut.slice(1,-1)]);
+      if(!simple(first)||!simple(second)||Math.abs(area(first)+area(second)-total)>1e-4)continue;
+      if(Math.min(area(first),area(second))<Math.max(100,total*.20))continue;
+      if(!inset(first,gap)||!inset(second,gap))continue;
+      return [first,second];
+    }
+    return null;
+  }
+  let outer,cells,pockets;
+  for(let attempt=0;attempt<80;attempt++){
+    const steps=integer(10,15),phase=n(0,Math.PI*2),exp=form===2?n(2.4,3.2):n(1.9,2.5);
+    outer=Array.from({length:steps},(_,i)=>{
+      const a=2*Math.PI*i/steps+phase+n(-.08,.08),x=Math.cos(a),y=Math.sin(a),rad=n(.88,1.10);
+      return [rx*rad*Math.sign(x)*Math.abs(x)**(2/exp),ry*rad*Math.sign(y)*Math.abs(y)**(2/exp)];
+    });
+    if(!simple(outer))continue;
+    cells=[outer];
+    while(cells.length<count){
+      const order=cells.map((p,i)=>({i,score:area(p)*n(.8,1.2)})).sort((a,b)=>b.score-a.score);
+      let success=false;
+      for(const {i} of order){
+        const pair=split(cells[i],true);
+        if(pair){cells.splice(i,1,...pair);success=true;break;}
       }
-      for(const i of [1,5,9,13,17,21]){
-        const p=outer[i];anchor(...p,Math.atan2(p[1],p[0])*180/Math.PI);
-      }
-      return ['cinder',form,count,Math.round(aspect*100)].join('-');
-    },
+      if(!success)break;
+    }
+    if(cells.length!==count)continue;
+    pockets=cells.map(p=>inset(p,gap));
+    if(pockets.some(p=>!p)||pockets.some(p=>p.some(v=>!inside(outer,v))||separation(p,outer)<gap*.97))continue;
+    if(pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<2*gap*.96||inside(p,q[0])||inside(q,p[0])))))continue;
+    break;
+  }
+  if(!pockets||pockets.length!==count||pockets.some(p=>!p)||pockets.some(p=>separation(p,outer)<gap*.97)||pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<2*gap*.96||inside(p,q[0])||inside(q,p[0])))))throw Error('Cinder partition failed');
+  const pose=turn*180, project=p=>rotatePoint(pose,...p);
+  const polygon=p=>'M'+p.map(v=>project(v).map(fmt).join(' ')).join('L')+'Z';
+  path(polygon(outer),light,ink,1.7);
+  const pocket=mixHex(base,third,.42);
+  for(const p of pockets)path(polygon(p),pocket,ink,1.5);
+  for(let i=0;i<6;i++){
+    const p=project(outer[Math.floor(i*outer.length/6)]);
+    anchor(...p,Math.atan2(p[1],p[0])*180/Math.PI);
+  }
+  return ['cinder',form,count,Math.round(aspect*100)].join('-');
+},
     Byway({ n, integer, turn, light, ink, anchor, path }) {
       // A narrow, swept, three-ended body. Sample a curved centerline for
       // each limb and trace both sides at nearly constant thickness.
