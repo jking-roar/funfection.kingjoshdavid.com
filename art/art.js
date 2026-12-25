@@ -386,60 +386,73 @@
 
   const illustrated = {
     Byway({ n, integer, turn, light, ink, anchor, path }) {
-      // Three arms share one junction; the two trunk arms and the side
-      // branch form a single closed silhouette, never overlapping strokes.
-      const form = integer(0, 2);
-      const junction = n(.30, .70), trunk = n(74, 92);
-      const branchLength = trunk * n(.40, .85);
-      const width = n(5, 11), bend = n(-.18, .18);
-      const side = n(0, 1) < .5 ? -1 : 1;
-      const forward = form === 0 ? n(-12, 12) : form === 1 ? n(-35, -12) : n(-25, 15);
-      const fork = form === 0 ? n(75, 110) : form === 1 ? n(30, 55) : n(40, 80);
-      const arms = [
-        { angle: forward, length: trunk * (1-junction), curve: bend, round: false },
-        { angle: forward + side*fork, length: branchLength, curve: n(-.24,.24), round: false },
-        { angle: forward + 180 + n(-18,18), length: trunk*junction, curve: n(-.20,.20), round: n(0,1)<.45 },
-      ].map(a => ({...a, angle:(a.angle+360)%360})).sort((a,b)=>a.angle-b.angle);
-      const add = (a,b) => [a[0]+b[0],a[1]+b[1]];
-      const mul = (a,k) => [a[0]*k,a[1]*k];
-      const pose = turn*180 + (form === 2 ? -90 : 0);
-      for (const a of arms) {
-        a.u = polar(a.angle,1);
-        a.v = polar(a.angle+90,1);
-        // Smooth centerline with a correlated lateral displacement.
-        a.at = t => add(mul(a.u,a.length*t),mul(a.v,a.length*a.curve*t*t));
-        a.normal = t => {
-          const tangent = add(a.u,mul(a.v,2*a.curve*t));
-          return [-tangent[1]/Math.hypot(...tangent),tangent[0]/Math.hypot(...tangent)];
+      // A narrow, swept, three-ended body. Sample a curved centerline for
+      // each limb and trace both sides at nearly constant thickness.
+      const form=integer(0,2), side=n(0,1)<.5?-1:1;
+      const trunk=n(80,98), junction=n(.38,.58), width=n(5.5,8.5);
+      const fork=form===0?n(85,108):form===1?n(27,45):n(30,48);
+      const roundBase=form===0 && n(0,1)<.65;
+      const arms=[
+        {angle:0,length:trunk*(1-junction),bend:side*(form===0?n(-.12,.12):n(-.48,-.23)),sway:side*n(-.12,.12),round:false},
+        {angle:side*fork,length:trunk*n(.55,.78),bend:side*(form===0?n(.65,1.05):n(.18,.42)),sway:side*n(-.12,.12),round:false},
+        {angle:180,length:trunk*junction,bend:side*(form===0?n(-.15,.15):n(.30,.52)),sway:side*(form===0?n(-.06,.06):n(-.52,-.30)),round:roundBase}
+      ].map(a=>({...a,angle:(a.angle+360)%360})).sort((a,b)=>a.angle-b.angle);
+      const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], mul=(a,k)=>[a[0]*k,a[1]*k];
+      const smooth=t=>t*t*(3-2*t);
+      for(const a of arms){
+        a.u=polar(a.angle,1); a.v=polar(a.angle+90,1);
+        a.at=t=>add(mul(a.u,a.length*t),mul(a.v,a.length*(a.bend*t*t+a.sway*Math.sin(Math.PI*t)*t)));
+        a.tangent=t=>{
+          const d=2*a.bend*t+a.sway*(Math.sin(Math.PI*t)+Math.PI*t*Math.cos(Math.PI*t));
+          const v=add(a.u,mul(a.v,d));return mul(v,1/Math.hypot(...v));
         };
-        a.edge = (t,s) => add(a.at(t),mul(a.normal(t),s*width*.5*(1-t)**.65));
+        a.normal=t=>{const [x,y]=a.tangent(t);return [-y,x];};
+        a.half=t=>width*.5*(a.round?1-.18*smooth(t):1-smooth(Math.max(0,(t-.68)/.32)));
+        a.edge=(t,s)=>add(a.at(t),mul(a.normal(t),s*a.half(t)));
       }
-      // Concave joins sit on the bisectors between consecutive arms.
-      const valleys = arms.map((a,i)=>{
-        const next = arms[(i+1)%3], gap = (next.angle-a.angle+360)%360;
-        return polar(a.angle+gap/2, Math.min(width*1.65,width*.5/Math.max(.3,Math.sin(gap*Math.PI/360))));
-      });
-      const ends = arms.map(a=>a.at(1));
-      const center = [0,1].map(k=>(Math.min(0,...ends.map(p=>p[k]))+Math.max(0,...ends.map(p=>p[k])))/2);
-      const scale = 94 / Math.max(...[0,1].map(k=>Math.max(0,...ends.map(p=>p[k]))-Math.min(0,...ends.map(p=>p[k]))),94);
-      const project = p => rotatePoint(pose,(p[0]-center[0])*scale,(p[1]-center[1])*scale);
-      const f = p => project(p).map(fmt).join(' ');
-      let d = 'M'+f(valleys[2]);
-      for (let i=0;i<3;i++) {
-        const a=arms[i], tip=a.at(1), normal=a.normal(1);
-        const cap=a.round ? width*.20 : 0;
-        const left=add(tip,mul(normal,-cap)), right=add(tip,mul(normal,cap));
-        d += `C${f(a.edge(.27,-1))} ${f(a.edge(.76,-1))} ${f(left)}`;
-        if(cap) d += `Q${f(add(tip,mul(a.u,cap)))} ${f(right)}`;
-        d += `C${f(a.edge(.76,1))} ${f(a.edge(.27,1))} ${f(valleys[i])}`;
-        for(const t of [.40,.65]) {
-          const p=project(a.edge(t,i%2 ? 1 : -1));
-          const normalAngle=Math.atan2(a.normal(t)[1],a.normal(t)[0])*180/Math.PI+pose+(i%2?0:180);
-          anchor(...p,normalAngle);
+      // Start each limb beyond the fork throat; use a rounded quadratic
+      // join between neighboring offset curves rather than a sharp valley.
+      const gaps=arms.map((a,i)=>(arms[(i+1)%3].angle-a.angle+360)%360);
+      const reach=gap=>width*.5/Math.max(.24,Math.sin(gap*Math.PI/360))+width*.55;
+      const start=(i,s)=>Math.min(.42,reach(gaps[s>0?i:(i+2)%3])/arms[i].length);
+      const samples=[];
+      for(const a of arms)for(let k=0;k<=32;k++)for(const s of [-1,1])samples.push(a.edge(k/32,s));
+      const lo=[0,1].map(k=>Math.min(...samples.map(p=>p[k]))),hi=[0,1].map(k=>Math.max(...samples.map(p=>p[k])));
+      const center=lo.map((v,k)=>(v+hi[k])/2),scale=94/Math.max(hi[0]-lo[0],hi[1]-lo[1]);
+      const pose=turn*180+(form===2?-90:0);
+      const project=p=>rotatePoint(pose,(p[0]-center[0])*scale,(p[1]-center[1])*scale);
+      const f=p=>project(p).map(fmt).join(' ');
+      // Cubic interpolation through sampled offset points preserves the
+      // narrow width and allows inflections along the trunk.
+      function trace(a,s,from,to){
+        const count=12, dt=(to-from)/count; let d='';
+        const derivative=t=>{
+          const l=Math.max(0,t-.0005),h=Math.min(1,t+.0005);
+          return mul(add(a.edge(h,s),mul(a.edge(l,s),-1)),1/(h-l));
+        };
+        for(let k=0;k<count;k++){
+          const t=from+k*dt,u=from+(k+1)*dt,p=a.edge(t,s),q=a.edge(u,s);
+          d+=`C${f(add(p,mul(derivative(t),dt/3)))} ${f(add(q,mul(derivative(u),-dt/3)))} ${f(q)}`;
+        }return d;
+      }
+      let d='M'+f(arms[0].edge(start(0,-1),-1));
+      for(let i=0;i<3;i++){
+        const a=arms[i],next=arms[(i+1)%3];
+        d+=trace(a,-1,start(i,-1),1);
+        if(a.round){
+          const tip=a.at(1),t=a.tangent(1),r=a.half(1),p=a.edge(1,-1),q=a.edge(1,1);
+          d+=`C${f(add(p,mul(t,r*1.33)))} ${f(add(q,mul(t,r*1.33)))} ${f(q)}`;
+        }
+        d+=trace(a,1,1,start(i,1));
+        const gap=gaps[i], valley=polar(a.angle+gap/2,width*.5/Math.max(.24,Math.sin(gap*Math.PI/360)));
+        d+=`Q${f(valley)} ${f(next.edge(start((i+1)%3,-1),-1))}`;
+        for(const t of [.48,.67]){
+          const s=i%2?1:-1,p=project(a.edge(t,s)),normal=a.normal(t);
+          anchor(...p,Math.atan2(normal[1]*s,normal[0]*s)*180/Math.PI+pose);
         }
       }
-      path(d+'Z',light,ink,2);
-      return ['byway',form,Math.round(junction*100),Math.round(fork)].join('-');
+      path(d+'Z',light,ink,1.6);
+      return ['byway',form,Math.round(junction*100),Math.round(fork),roundBase?'round':'taper'].join('-');
     },
     Bloom({ n, integer, turn, light, ink, accent, third, anchor, group, path, circle }) {
       const count = integer(3, 6), step = 360 / count;
