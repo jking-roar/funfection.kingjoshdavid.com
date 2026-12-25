@@ -529,6 +529,73 @@
       });
       return ['bilobed core', 'three-pronged core', 'paired connectors'][form];
     },
+    Glimmer({ n, integer, turn, light, ink, base, accent, anchor, group, path, circle }) {
+      const form = integer(0, 2);
+      const tilt = [0, 23, 43][form] + turn * 10;
+      const bearings = [n(-6, 6), n(79, 101), n(173, 189), n(261, 279)];
+      const lengths = bearings.map(() => n(30, form === 0 ? 43 : 37));
+      const neck = n(6.7, 9.1);
+      const rays = bearings.map((angle, i) => {
+        const next = bearings[i + 1] ?? bearings[0] + 360;
+        const valleyAngle = (angle + next) / 2;
+        const tipAngle = angle + n(-6, 6);
+        const radius = lengths[i];
+        return {
+          tip: polar(tipAngle, radius),
+          tipTangent: polar(tipAngle + 90, n(0.55, 0.8)),
+          angle: tipAngle,
+          radius,
+          valley: polar(valleyAngle, neck * n(0.88, 1.1)),
+          valleyTangent: polar(valleyAngle + 90, n(2.7, 4.3)),
+        };
+      });
+      const shifted = (point, vec, factor) => point.map((v, i) => v + vec[i] * factor);
+      let outline = 'M' + svgPoint(rays[0].tip);
+      rays.forEach((ray, i) => {
+        const next = rays[(i + 1) % rays.length];
+        const shaft = (r, side) => shifted(polar(r.angle, r.radius * n(0.44, 0.58)),
+          polar(r.angle + 90, n(0.8, 1.65)), side);
+        const outShaft = shaft(ray, 1), inShaft = shaft(next, -1);
+        const outAxis = polar(ray.angle, ray.radius * 0.17);
+        const inAxis = polar(next.angle, next.radius * 0.17);
+        // Share tangents across the shafts and the concave valleys.
+        const segments = [
+          [shifted(ray.tip, ray.tipTangent, 1), shifted(outShaft, outAxis, 1), outShaft],
+          [shifted(outShaft, outAxis, -1), shifted(ray.valley, ray.valleyTangent, -1), ray.valley],
+          [shifted(ray.valley, ray.valleyTangent, 1), shifted(inShaft, inAxis, -1), inShaft],
+          [shifted(inShaft, inAxis, 1), shifted(next.tip, next.tipTangent, -1), next.tip],
+        ];
+        outline += segments.map(points => 'C' + points.map(svgPoint).join(' ')).join('');
+      });
+      oriented(tilt, group, anchor, pin => {
+        path(outline + 'Z', light, ink, 2.5);
+        if (n(0, 1) < 0.47) circle(0, 0, n(1.6, 2.55), base, ink, 2);
+        else path(contour([[0, -2.7], [2.1, 0], [0, 2.7], [-2.1, 0]], 0.24), base, ink, 2);
+        const side = n(0, 1) < 0.5 ? -1 : 1;
+        for (const ray of rays) {
+          group(`rotate(${ray.angle})`, () => {
+            if (form === 0) {
+              const start = n(13, 19), end = Math.min(ray.radius + 1, start + n(11, 19));
+              const offset = side * n(8, 11);
+              path(`M${start} ${offset}c${n(3, 5)} ${side * n(-3, 4)} ${end - start - 4} ${side * n(-3, 5)} ${end - start} ${side * n(-1, 3)}`,
+                'none', base, 2);
+            } else if (form === 1) {
+              const x = ray.radius + n(4, 6), y = side * n(1, 3);
+              const sweep = n(4, 8) * side;
+              path(`M${x} ${y}q${n(4, 6)} ${sweep} -1 ${sweep + side * 3}`,
+                'none', base, 2);
+            } else {
+              const x = ray.radius + n(5, 8), y = n(-2, 2);
+              if (n(0, 1) < 0.6) circle(x, y, n(1.3, 2.2), accent, 'none');
+              else path(`M${x - 1} ${y}l${n(2, 3.5)} ${n(-1, 1)}`, 'none', accent, 2);
+            }
+          });
+          // A close suffix has room on the open side of each root.
+          pin(...ray.valley);
+        }
+      });
+      return ['side strokes', 'tip hooks', 'terminal marks'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2048,10 +2115,6 @@
             for(let k=0;k<sparks;k++) circle(n(-35,35),n(-70,-40),n(1,3.5),'currentColor','none',1,n(0.4,0.95));
             break;
           }
-          case 'glint':
-            star(n(40,50), param, n(0.06,0.19));
-            circle(0, 0, n(5,11), 'currentColor', 'none', 1, 0.3);
-            break;
           case 'hollow':
             path(
               `M-42 -8Q-47 ${n(-58,-38)} -4 -43Q${n(40,60)} -56 45 1Q56 ${n(30,50)} 9 47Q-45 45 -42 -8Z`,
@@ -3312,7 +3375,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
