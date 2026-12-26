@@ -2382,8 +2382,6 @@
             const [pinX, pinY] = rotatePoint(tilt, x + w - gap, y);
             pin(side * (gap + pinX), pinY);
           }
-          const flash = mixHex(light, '#ffffff', 0.65);
-          path('M-1.6 0A1.6 1.6 0 1 0 1.6 0A1.6 1.6 0 1 0 -1.6 0Z', flash, ink, 1.35);
           path('M-2.5 -3.8L-3.7 -6.6M2.7 -3.4L4.1 -5.4M-2.7 3.6L-3.8 5.7M2.1 4.1L3.1 7.2',
             'none', ink, 1.65);
           return;
