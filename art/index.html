@@ -10,7 +10,7 @@
     <script src="config.js?v=9" defer></script>
     <script src="art.js?v=51" defer></script>
     <script src="plate.js?v=13" defer></script>
-    <script src="app.js?v=23" defer></script>
+    <script src="app.js?v=24" defer></script>
     <style>
       #sketch-dialog { box-sizing: border-box; max-width: 94vw; max-height: 94dvh; padding: 1rem; border: 1px solid #777; border-radius: 8px; background: #fff; color: #222; }
       #sketch-dialog::backdrop { background: rgb(0 0 0 / 75%); }
@@ -87,7 +87,8 @@
       </section>
       <dialog id="sketch-dialog" aria-labelledby="sketch-title">
       <div class="sketch-heading"><h2 id="sketch-title">Original sketch</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></div>
-      <img id="sketch-image" alt="" />
+      <p id="sketch-status" role="status" aria-live="polite"></p>
+      <img id="sketch-image" alt="" style="display:none" />
     </dialog>
     <footer>The same seed and selections produce the same artwork.</footer>
     </main>
