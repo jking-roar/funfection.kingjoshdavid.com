@@ -454,6 +454,65 @@
   }
 
   const illustrated = {
+    Zymic({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
+      const form=integer(0,2), r=n(13,15), tilt=n(-10,10), side=n(0,1)<.5?-1:1;
+      // Avoid an upright dominant body centered over a symmetrical pair.
+      const centers=form===0
+        ? (n(0,1)<.5
+          ? [[side*r*.48,15,r],[-side*r*.85,24,r*n(.72,.83)],[side*r*.60,35,r*n(.58,.70)]]
+          : [[side*r*.63,30,r],[-side*r*.85,20,r*n(.72,.83)],[-side*r*.18,7,r*n(.58,.70)]])
+        : form===1?[[0,32,r],[side*r*.22,8,r*n(.73,.86)]]
+        : [[-side*r*.48,14,r],[side*r*.76,30,r*n(.72,.86)]];
+      const blob=(x,y,s,aspect,jitter=.14)=>{
+        const count=integer(6,9),phase=n(0,Math.PI*2);
+        const pts=Array.from({length:count},(_,i)=>{
+          const a=phase+i*Math.PI*2/count,rad=s*n(1-jitter,1+jitter);
+          return [x+rad*Math.cos(a)*aspect,y+rad*Math.sin(a)/aspect];
+        });
+        let d='M'+pts[0].join(' ');
+        for(let i=0;i<count;i++){
+          const a=pts[(i+count-1)%count],b=pts[i],c=pts[(i+1)%count],e=pts[(i+2)%count];
+          d+='C'+[b.map((v,k)=>v+(c[k]-a[k])*.14),c.map((v,k)=>v-(e[k]-b[k])*.14),c].map(p=>p.join(' ')).join(' ');
+        }
+        return d+'Z';
+      };
+      const bodies=centers.map(([x,y,s])=>({x,y,s,aspect:n(.91,1.13)}));
+      const count=integer(2,4),trail=[];
+      let radius=r*n(.32,.39);
+      let ceiling=Math.min(...bodies.map(b=>b.y-1.22*b.s/b.aspect));
+      let x=side*n(1,4);
+      for(let i=0;i<count;i++){
+        const aspect=n(.94,1.07),extent=1.15*radius/aspect;
+        const y=ceiling-extent-n(4,6);
+        x=(i%2===0?side:-side)*n(3,8)+n(-1.5,1.5);
+        trail.push({x,y,s:radius,aspect});
+        ceiling=y-extent;
+        radius*=n(.60,.67);
+      }
+      // Uniform fit keeps the entire cluster and bubble trail in the specimen disk.
+      const all=bodies.concat(trail);
+      const minY=Math.min(...all.map(b=>b.y-1.25*b.s/b.aspect));
+      const maxY=Math.max(...all.map(b=>b.y+1.25*b.s/b.aspect));
+      const cy=(minY+maxY)/2;
+      const scale=Math.min(1,48/Math.max(...all.map(b=>Math.hypot(b.x,b.y-cy)+1.28*b.s*Math.max(b.aspect,1/b.aspect))));
+      const mapped=b=>({...b,x:b.x*scale,y:(b.y-cy)*scale,s:b.s*scale});
+      group(`rotate(${tilt})`,()=>{
+        for(let i=bodies.length-1;i>=0;i--){
+          const {x,y,s,aspect}=mapped(bodies[i]);
+          path(blob(x,y,s,aspect),i===0?light:accent,ink,2.2);
+          if(i===0&&form===1)path(blob(x+.04*s,y,s*.48,n(.94,1.06),.08),base,ink,1.8);
+          else if(n(0,1)<.85)path(`M${x-s*.44} ${y+s*.03} Q${x-s*.48} ${y-s*.35} ${x-s*.13} ${y-s*.49}`,'none',ink,1.9);
+        }
+        for(const [i,b] of trail.entries()){
+          const {x,y,s,aspect}=mapped(b);
+          path(blob(x,y,s,aspect,.06),i%2?accent:light,ink,Math.min(1.8,s*.45));
+        }
+      });
+      const a=tilt*Math.PI/180;
+      for(const body of bodies){const {x,y}=mapped(body);anchor(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a));}
+      return ['asymmetric triangular cluster','stacked nested pair','diagonal pair'][form];
+    },
+
     Zephyr({n,integer,turn,base,accent,ink,path,anchor,group}) {
   const form=integer(0,2), angle=form===0?n(65,105):form===1?n(-8,8):n(-23,23), gap=form===2?n(9.75,11.7):n(8.45,11.05);
   // Independent radius samples; stagger endpoints rather than shrinking a particular stroke.
@@ -3009,7 +3068,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -4206,7 +4265,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -4245,7 +4304,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
