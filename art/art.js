@@ -1144,19 +1144,23 @@
       const axis = 90-offset;
       const profile = random('pylon:profile:' + seed);
       const phase = profile() * Math.PI * 2, bias = profile() * Math.PI * 2;
-      const oval = 0.10 + profile() * 0.055, bulge = 0.05 + profile() * 0.035;
-      const corner = 0.018 + profile() * 0.022;
-      const irregularity = angle => {
-        const a = angle * Math.PI / 180 - phase;
-        return oval*Math.cos(2*a) + bulge*Math.sin(3*a+bias) + corner*Math.cos(4*a-bias);
+      const oval = 0.07 + profile() * 0.035, bulge = 0.017 + profile() * 0.012;
+      const corner = 0.004 + profile() * 0.005;
+      const profilePoint = angle => {
+        const theta = angle * Math.PI / 180, a = theta - phase;
+        const support = 1 + oval*Math.cos(2*a) + bulge*Math.sin(3*a+bias) + corner*Math.cos(4*a-bias);
+        const slope = -2*oval*Math.sin(2*a) + 3*bulge*Math.cos(3*a+bias) - 4*corner*Math.sin(4*a-bias);
+        // The support and its second derivative sum to a positive
+        // radius of curvature: 3*oval + 8*bulge + 15*corner < 1.
+        return [support*Math.cos(theta) - slope*Math.sin(theta),
+          support*Math.sin(theta) + slope*Math.cos(theta)];
       };
-      const joinProfile = irregularity(axis);
-      // Begin at the exact tower attachment. The same seeded profile
-      // makes a soft, asymmetric contour around the rest of the node.
+      const join = profilePoint(axis);
+      const alignment = axis - Math.atan2(join[1],join[0]) * 180 / Math.PI;
+      const nodeScale = node / Math.hypot(...join);
       const nodeOutline = Array.from({length: 24}, (_,i) => {
-        const angle = axis + i*15;
-        const [x,y] = polar(angle,node*(1 + irregularity(angle)-joinProfile));
-        return [cx+x,cy+y];
+        const [x,y] = rotatePoint(alignment,...profilePoint(axis + i*15));
+        return [cx+x*nodeScale,cy+y*nodeScale];
       });
       const apex = nodeOutline[0];
       const west = [tilt - span,bottom + n(-2,2)], east = [tilt + span,bottom + n(-2,2)];
@@ -1173,10 +1177,8 @@
       const opening = n(44,53);
       const warp = n(-1,1);
       const haloPoint = angle => {
-        const radius = halo + node*1.65*(irregularity(angle + 9) - joinProfile*0.35)
-          + warp*0.55*Math.cos(angle*Math.PI/90);
-        const [x,y] = polar(angle,radius);
-        return [center[0]+x,center[1]+y];
+        const [x,y] = rotatePoint(alignment - 9,...profilePoint(angle + 9));
+        return [center[0]+halo*x,center[1]+halo*y*(1+warp*0.045)];
       };
       const flank = ({ a, b, foot }) => Array.from({length: 25}, (_,i) => {
         const t = i / 24, u = 1 - t;
