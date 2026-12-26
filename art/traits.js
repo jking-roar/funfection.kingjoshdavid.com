@@ -83,7 +83,7 @@
     Jumble: ['jumble', 25, 35, 0, 'A changing mix of shapes in overlapping clusters, mixed groups or a loose row beside a larger form'],
     Kindle: ['flame', 12, 43, 0, 'Two overlapping flames with offset tips and a small crescent in the front flame'],
     Lattice: ['lattice', 12, 26, 0, 'Open woven strips or two crossing fields of oblique lines'],
-    Murmur: ['murmur', 16, 40, 0, 'Three to five nested shallow whisper curves with fading opacity'],
+    Murmur: ['murmur', 16, 40, 0, 'An elongated flowing stroke with one or two integrated loops and detached echo curves'],
     Nimbus: ['cloud', 7, 64, 0, 'Overlapping cloud masses with a shared outline and soft interior edges'],
     Oracle: ['eye', 5, 76, 0, 'A filled eye with a small pupil under a long sweeping lid'],
     Pollen: ['pollen', 29, 16, 0, 'A rounded grain with uneven radial stalks, open cups and closed or detached tips'],

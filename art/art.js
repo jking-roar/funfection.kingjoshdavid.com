@@ -3139,6 +3139,24 @@
       });
       return ['open', 'inward', 'outward', 'overlapping'][form];
     },
+    Murmur({ n, integer, turn, base, accent, group, path, anchor }) {
+      const loops = integer(1, 2), width = n(35, 45), bend = n(8, 20);
+      const x = n(10, 19), y = n(-7, 2), lobe = n(13, 23);
+      const start = [-width + 4, -bend + 5];
+      const left = `M${svgPoint(start)}C${-width - 4} ${-bend} ${-width - 8} ${bend} ${-width / 2} ${bend}
+        Q-7 ${bend + 5} ${x} ${y}`;
+      const loop = `C${x + 8} ${y - lobe} ${width + 3} ${y - lobe} ${width - 4} ${y - 5}
+        Q${width - 8} ${y + 4} ${x} ${y} C${x - 11} ${y - 2} -8 ${bend - 7} -17 ${bend - 8}`;
+      const second = `C-29 ${bend - 1} -39 ${bend - 1} -36 ${bend - 8}
+        Q-30 ${bend - 17} -17 ${bend - 8} Q-13 ${bend - 5} -7 ${bend - 8}`;
+      oriented(turn * 180, group, anchor, pin => {
+        path(left + loop + (loops === 2 ? second : ''), 'none', base, 4.1);
+        path(`M${-width + 8} ${-bend - 6} Q-15 ${-bend - 15} ${n(5, 18)} ${-bend - 7}`, 'none', accent, 2.8);
+        path(`M${n(-15, -6)} ${bend + 11} C9 ${bend + 15} 20 ${bend + 1} ${width - 2} ${bend + 3}`, 'none', accent, 3.1);
+        pin(...start); pin(width - 3, y - 8); pin(5, bend + 11);
+      });
+      return loops === 1 ? 'single loop' : 'double loop';
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3252,14 +3270,6 @@
             }
             const sparks=Math.floor(n(charred?1:3,charred?5:9));
             for(let k=0;k<sparks;k++) circle(n(-35,35),n(-70,-40),n(1,3.5),'currentColor','none',1,n(0.4,0.95));
-            break;
-          }
-          case 'murmur': {
-            const bend=n(35,55), count=Math.floor(n(3,6)), width=n(39,49), spacing=n(8,12);
-            for(let k=0;k<count;k++){
-              const y=(k-(count-1)/2)*spacing;
-              path(`M-${width} ${y}Q${n(-5,5)} ${y-bend+n(-3,3)} ${width} ${y}`,'none','currentColor',1,0.75-k*0.11);
-            }
             break;
           }
           case 'strata':
@@ -4371,7 +4381,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
