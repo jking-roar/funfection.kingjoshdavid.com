@@ -810,52 +810,125 @@
       return ['low arch', 'high arch', 'compact hooks'][form];
     },
     Jumble({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
-      const form = integer(0, 2);
-      const shift = n(-3, 3), slant = n(-6, 5), size = n(0.9, 1.09);
-      const at = ([x, y]) => [(x + y * slant / 40) * size, (y + shift * x / 40) * size];
-      const polygon = (points, color, softness = 0.17) =>
-        path(contour(points.map(at), softness), color, ink, 3);
-      const disk = (x, y, r, fill, stroke = ink) => circle(...at([x, y]), r * size, fill, stroke, 2.5);
-      const pinAt = (pin, x, y) => pin(...at([x, y]));
-      oriented(turn * 25, group, anchor, pin => {
-        if (form === 0) {
-          const r = n(15, 19), left = n(-27, -22), top = n(-19, -14);
-          disk(3, 9, r, light);
-          polygon([[left, top + 5], [-6, top - 5], [-3, 13], [left - 2, 15]], accent);
-          const triangleX = n(5, 10);
-          polygon([[triangleX, -18], [27, n(-34, -28)], [26, n(-3, 1)]], base, 0.1);
-          pinAt(pin, left - 1, 7);
-          const [x, y] = at([3, 9]);
-          pin(x + r * size * 0.52, y + r * size * Math.sqrt(1 - 0.52 ** 2));
-        } else if (form === 1) {
-          const r = n(16, 20), y = n(-12, -7);
-          polygon([[-12, -15], [34, -16], [31, n(-4, 3)], [-8, 7]], accent, 0.1);
-          disk(-18, y, r, light);
-          disk(-20, y + 3, n(2.6, 3.8), ink, 'none');
-          disk(10, 0, n(3, 4.3), base);
-          const a = at([-9, n(25, 28)]), b = at([n(21, 27), n(18, 21)]);
-          path(`M${svgPoint(a)}L${svgPoint(b)}`, 'none', ink, 3.5);
-          circle(...a, n(3.1, 4.1), base, ink, 2.5);
-          circle(...b, n(3.4, 4.2), accent, ink, 2.5);
-          const [x, cy] = at([-18, y]);
-          pin(x - r * size, cy);
-          pinAt(pin, 33, -11);
-        } else {
-          const tip = n(4, 11);
-          const baseLeft = n(-7, -3), baseRight = n(22, 29);
-          polygon([[tip, -20], [baseRight, 29], [8, 33], [baseLeft, 27]], light, 0.13);
-          disk(-1, -36, n(4.5, 6.3), accent);
-          polygon([[-22, -12], [-17, -20], [-10, -17], [-8, -11], [-15, -5]], base, 0.28);
-          const height = n(0, 4);
-          polygon([[-28, height + 5], [-23, height], [-16, height + 3],
-            [-14, height + 11], [-21, height + 15], [-29, height + 11]], accent, 0.25);
-          path(`M${svgPoint(at([tip + 1, n(1, 6)]))}Q${svgPoint(at([tip + 3, 14]))} ${svgPoint(at([tip + 7, 23]))}`,
-            'none', ink, 2.5);
-          pinAt(pin, -28.5, height + 8);
-          pinAt(pin, (baseRight + tip) / 2, 4.5);
+      const layout = integer(0, 2);
+      const count = integer(3, 4);
+      const kinds = ['disk', 'triangle', 'quadrilateral', 'pentagon', 'hexagon'];
+      // Shuffle one shape pool for every layout. No token shape belongs
+      // exclusively to a row, cluster, or loose arrangement.
+      for (let i = kinds.length - 1; i > 0; i--) {
+        const j = integer(0, i);
+        [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+      }
+      const pieces = kinds.slice(0, count).map((kind, i) => {
+        const r = i === 0 ? n(16, 22) : n(9, 16);
+        const angle = n(-62, 62), aspect = n(0.7, 1);
+        const sides = { triangle: 3, pentagon: 5, hexagon: 6 };
+        let points = [];
+        if (kind === 'quadrilateral') {
+          const inset = n(0.37, 0.66);
+          points = [[-0.89, -inset], [0.74, -inset - 0.1], [0.88, inset], [-0.76, inset]]
+            .map(([x, y]) => rotatePoint(angle, x * r, y * r));
+        } else if (sides[kind]) {
+          points = Array.from({ length: sides[kind] }, (_, j) => {
+            const [x, y] = polar(-90 + j * 360 / sides[kind], r);
+            return rotatePoint(angle, x * aspect, y);
+          });
+        }
+        return { kind, r, points, at: [0, 0] };
+      });
+      // A detached rod can replace the smallest item in either open layout.
+      if (layout !== 0 && n(0, 1) < 0.42) {
+        const rod = pieces.at(-1);
+        rod.kind = 'rod';
+        rod.points = [];
+        rod.ends = [-1, 1].map(sign => polar(turn * 28 + 14, sign * rod.r * 0.77));
+        rod.node = rod.r * 0.23;
+      }
+      const translate = (a, b) => a.map((v, i) => v + b[i]);
+      const reach = (piece, heading) => {
+        if (piece.kind === 'disk') return piece.r;
+        // Intersect the ray with the polygon chords; the deliberate overlap
+        // is deep enough to keep clear of the rounded corners.
+        const [ux, uy] = polar(heading, 1);
+        for (let i = 0; i < piece.points.length; i++) {
+          const [x, y] = piece.points[i], [u, v] = piece.points[(i + 1) % piece.points.length];
+          const a = x * uy - y * ux, b = u * uy - v * ux;
+          if (a * b > 0 || a === b) continue;
+          const t = a / (a - b);
+          const projection = (x + (u - x) * t) * ux + (y + (v - y) * t) * uy;
+          if (projection > 0) return projection;
+        }
+        return piece.r;
+      };
+      const overlap = (piece, heading) => {
+        const host = pieces[0];
+        const distance = (reach(host, heading) + reach(piece, heading + 180)) * n(0.63, 0.79);
+        piece.at = polar(heading, distance);
+      };
+      if (layout === 1) {
+        for (let i = 1; i < count; i++) {
+          const previous = pieces[i - 1], piece = pieces[i];
+          piece.at = [previous.at[0] + previous.r + piece.r + n(4, 7), n(-4, 4)];
+        }
+      } else {
+        const heading = n(10, 360);
+        overlap(pieces[1], heading);
+        if (layout === 0) {
+          overlap(pieces[2], heading + n(105, 158));
+          if (count === 4) overlap(pieces[3], heading + n(227, 274));
+        }
+        if (layout === 2) {
+          const detached = pieces.slice(2);
+          const side = n(0, 1) < 0.5 ? -1 : 1;
+          const extent = pieces[1].r + Math.hypot(...pieces[1].at);
+          detached.forEach((piece, i) => {
+            const direction = heading + side * (i === 0 ? n(113, 146) : n(215, 248));
+            piece.at = polar(direction, Math.max(pieces[0].r, extent * 0.87) + piece.r + n(4, 6));
+          });
+        }
+      }
+      const center = [0, 1].map(axis => {
+        const low = Math.min(...pieces.map(p => p.at[axis] - p.r));
+        const high = Math.max(...pieces.map(p => p.at[axis] + p.r));
+        return (low + high) / 2;
+      });
+      const extent = Math.max(...pieces.map(p =>
+        Math.hypot(p.at[0] - center[0], p.at[1] - center[1]) + p.r));
+      const size = Math.min(1, 45 / extent);
+      const at = (piece, point = [0, 0]) => translate(piece.at, point).map((v, i) => (v - center[i]) * size);
+      const rounding = 0.16;
+      oriented(turn * 66, group, anchor, pin => {
+        const colors = [light, accent, base];
+        for (const [i, piece] of pieces.entries()) {
+          const fill = colors[i % colors.length];
+          if (piece.kind === 'disk') circle(...at(piece), piece.r * size, fill, ink, 2.7);
+          else if (piece.kind === 'rod') {
+            const ends = piece.ends.map(p => at(piece, p));
+            path('M' + ends.map(svgPoint).join('L'), 'none', ink, 3);
+            for (const p of ends) circle(...p, piece.node * size, fill, ink, 2.5);
+          } else path(contour(piece.points.map(p => at(piece, p)), rounding), fill, ink, 3);
+        }
+        // Take support points on exposed sides of the actual outlines.
+        const sites = [];
+        for (const direction of [0, 180, -90]) {
+          const axis = polar(direction, 1);
+          const projected = p => p[0] * axis[0] + p[1] * axis[1];
+          const outermost = candidates => candidates.reduce((a, b) => projected(a) > projected(b) ? a : b);
+          const candidates = pieces.map(piece => {
+            if (piece.kind === 'disk') return at(piece, polar(direction, piece.r));
+            if (piece.kind === 'rod') return at(piece, translate(outermost(piece.ends), polar(direction, piece.node)));
+            const points = piece.points, corner = outermost(points), i = points.indexOf(corner);
+            const previous = points[(i + points.length - 1) % points.length], next = points[(i + 1) % points.length];
+            return at(piece, corner.map((v, k) => v * (1 - rounding / 2) + (previous[k] + next[k]) * rounding / 4));
+          });
+          const site = outermost(candidates);
+          if (sites.every(([x, y]) => Math.hypot(x - site[0], y - site[1]) >= 9)) {
+            sites.push(site);
+            pin(...site);
+          }
         }
       });
-      return ['overlapping trio', 'disk and rod', 'triangle satellites'][form];
+      return ['overlapping cluster', 'loose row', 'mixed arrangement'][layout];
     },
     Kindle({ n, integer, turn, base, light, accent, ink, anchor, group, path }) {
       const form = integer(0, 2);
