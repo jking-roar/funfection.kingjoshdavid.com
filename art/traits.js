@@ -96,7 +96,7 @@
     Wobble: ['blob', 9, 31, 5, 'A tilted rounded cylinder or tapered body with an oval rim and detached motion strokes'],
     Xyloid: ['wood', 8, 55, 0, 'A tree with a lobed or angular canopy, visible branches and exposed roots'],
     Yonder: ['horizon', 5, 85, 0, 'A distant skyline, disc or mountain range with a highway, winding trail or open mountain foreground'],
-    Zephyr: ['wind', 13, 65, 0, 'Two flowing horizontal wind strokes with curved ends'],
+    Zephyr: ['wind', 13, 31, 0, 'Three closely spaced wind strokes with staggered open curls of independent radii'],
     Axon: ['neuron', 6, 68, 0, 'A single rounded bulb with long curving tendrils reaching in different directions'],
     Byway: ['road', 7, 60, 0, 'A broad forked winding path with a fine central trace'],
     Cwm: ['valley', 6, 73, 0, 'A jagged mountain bowl with curved valley contours and a small basin'],
