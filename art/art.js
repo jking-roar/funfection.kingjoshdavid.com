@@ -4304,7 +4304,13 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
             phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI };
         }
         if (family === 'Ripple') drive = { rippleBoundary:boundary, instance };
-        const application = familyLayer(family, instanceSeed, palette, drive);
+        // Each specimen independently selects a primary prefix color and hue.
+        // Rotate the palette roles together so a specimen's parts remain coherent.
+        const specimenColors = paletteFor(prefix, instanceSeed).colors;
+        const colorRng = random('specimen-color:v1:' + prefix + ':' + instanceSeed);
+        const colorIndex = Math.floor(colorRng() * specimenColors.length);
+        const specimenPalette = specimenColors.slice(colorIndex).concat(specimenColors.slice(0, colorIndex));
+        const application = familyLayer(family, instanceSeed, specimenPalette, drive);
         const scale = instance.scale;
         let glyphBounds;
         if (measured) {
@@ -4327,7 +4333,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         }
         const transform = `translate(${fmt(instance.x)} ${fmt(instance.y)}) scale(${fmt(scale)}) translate(-400 -400)`;
         const adornments = suffixLayer(
-          suffix, instanceSeed, palette, application, Number(fmt(scale)), crowded, glyphBounds,
+          suffix, instanceSeed, specimenPalette, application, Number(fmt(scale)), crowded, glyphBounds,
         );
         return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
