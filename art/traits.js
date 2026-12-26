@@ -80,7 +80,7 @@
     Glimmer: ['glint', 28, 16, 4, 'Four narrow rays with mixed parallel strokes, uneven tip hooks, valley sweeps, dots and dashes'],
     Hollow: ['hollow', 9, 52, 0, 'An irregular thick-walled empty shell with a short inner contour'],
     Icicle: ['icicle', 15, 70, 0, 'A smooth narrow fork, staggered bolt or cluster of frozen prongs'],
-    Jumble: ['jumble', 25, 35, 0, 'An asymmetric group of geometric shapes arranged in one of three compositions'],
+    Jumble: ['jumble', 25, 35, 0, 'A changing mix of simple shapes in loose rows, overlapping clusters or mixed arrangements'],
     Kindle: ['flame', 12, 43, 0, 'Two overlapping flames with offset tips and a small crescent in the front flame'],
     Lattice: ['lattice', 12, 26, 0, 'Open woven strips or two crossing fields of oblique lines'],
     Murmur: ['murmur', 16, 40, 0, 'Three to five nested shallow whisper curves with fading opacity'],
