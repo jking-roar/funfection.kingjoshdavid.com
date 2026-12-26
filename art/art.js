@@ -3771,7 +3771,7 @@
           vesselFill, ink, 4.9);
         // Independent seeded overflow: preserve the original vessel variation.
         const drip = random('myrrh-overflow:' + seed);
-        if (drip() < 0.25) {
+        if (drip() < 0.06) {
           const count = drip() < 0.18 && form !== 0 ? 2 : 1;
           const side = drip() < 0.5 ? -1 : 1;
           for (let i = 0; i < count; i++) {
