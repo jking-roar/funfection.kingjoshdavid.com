@@ -1132,6 +1132,47 @@
       });
       return ['irregular spike','compact biphasic pulse','oscillation on baseline'][form];
     },
+    Pylon({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
+      const form = integer(0, 2);
+      const tall = [n(47,57),n(41,51),n(23,31)][form];
+      const span = [n(9,12),n(10,15),n(13,17)][form];
+      const node = [n(6.6,8.4),n(8,10),n(7,9)][form];
+      const halo = node * n(1.65,1.93), bottom = (tall + node + halo) / 2;
+      const cy = bottom - tall - node;
+      const tilt = [n(-2,3),n(12,17),n(-4,4)][form], cx = -tilt * 0.46;
+      const offset = form === 1 ? n(11,15) : n(-1,2);
+      const [jx,jy] = polar(90-offset,node);
+      const apex = [cx+jx,cy+jy];
+      const west = [tilt - span,bottom + n(-2,2)], east = [tilt + span,bottom + n(-2,2)];
+      const side = sign => {
+        const foot = sign < 0 ? west : east;
+        const bend = form === 1 ? n(1.8,4.8) : n(-0.6,1.5);
+        const a = [apex[0] + (foot[0]-apex[0])*0.25 + sign*bend, apex[1]+tall*0.33];
+        const b = [apex[0] + (foot[0]-apex[0])*0.65 + sign*bend, apex[1]+tall*0.73];
+        const middle = apex.map((v,i) => (v+3*a[i]+3*b[i]+foot[i])/8);
+        return {foot,a,b,middle};
+      };
+      const left = side(-1), right = side(1);
+      const center = [cx+n(-0.6,0.6),cy+n(-0.6,0.6)];
+      const gap = n(44,53), axis = 90-offset;
+      const start = axis + gap, sweep = 360 - 2*gap;
+      const warp = n(-1,1);
+      const haloStroke = Array.from({length: 49}, (_,i) => {
+        const angle = start+sweep*i/48;
+        const [x,y] = polar(angle, halo+warp*Math.cos(angle*Math.PI/90));
+        return svgPoint([center[0]+x,center[1]+y]);
+      });
+      oriented(turn * 8, group, anchor, pin => {
+        path('M' + svgPoint(apex) + 'C' + [left.a,left.b,left.foot].map(svgPoint).join(' ')
+          + 'Q' + svgPoint([tilt,bottom+n(-2,3)]) + ' ' + svgPoint(right.foot)
+          + 'C' + [right.b,right.a,apex].map(svgPoint).join(' ') + 'Z', light, ink, 3.4);
+        circle(cx,cy,node,base,ink,3.4);
+        path('M' + haloStroke.join('L'), 'none', accent, 3.3);
+        pin(...left.middle);
+        pin(...right.middle);
+      });
+      return ['tall narrow tower','leaning tower','squat triangle'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2572,7 +2613,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -2599,7 +2640,6 @@
           s = (170 / profile.bodyRadius) * 50 * n(0.96, 1.04),
           color = palette[i % palette.length];
         const rotation = [
-          'tower',
           'harp',
           'ship',
           'valley',
@@ -2762,20 +2802,6 @@
             const x = n(-10,15), y = n(-10,15);
             path(`M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z`, 'currentColor', 'none', 1, 0.45);
             path(`M0 -50L${x} ${y} -25 30M${x} ${y}L35 15M${x} ${y}L25 -19`);
-            break;
-          }
-          case 'tower': {
-            const upper = n(-15, -5), lower = n(15, 25);
-            const halfWidth = (y) => 36 * (y + 55) / 110;
-            const a = halfWidth(upper), b = halfWidth(lower);
-            path('M-36 55L0 -55 36 55Z', 'none', 'currentColor', 3);
-            // Projecting crossarm with upturned insulator hooks.
-            path(`M-40 ${upper - 8}Q-40 ${upper} -34 ${upper}H34Q40 ${upper} 40 ${upper - 8}`, 'none', 'currentColor', 3);
-            line(-b, lower, b, lower, 3);
-            line(-a, upper, b, lower, 3);
-            line(a, upper, -b, lower, 3);
-            line(-b, lower, 36, 55, 3);
-            line(b, lower, -36, 55, 3);
             break;
           }
           case 'atom': {
@@ -3809,7 +3835,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -3846,7 +3872,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
