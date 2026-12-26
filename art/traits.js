@@ -119,7 +119,7 @@
     Tizzy: ['burst', 18, 36, 11, 'A continuous angular and curving scribble over an irregular tapered wash'],
     Uvula: ['uvula', 8, 47, 0, 'An open mouth with an inward projection and occasional rows of teeth along part of the rim'],
     Voxel: ['cube', 17, 31, 0, 'A projected block with shaded faces, face markings or dashed hidden edges'],
-    Wrack: ['wreck', 16, 42, 0, 'Broken angular spars accompanied by translucent triangular fragments'],
+    Wrack: ['wreck', 16, 42, 0, 'A crumbling wall, toppled column or heap of broken masonry with chipped edges and cracks'],
     Xebec: ['ship', 5, 31, 3, 'A shallow curved hull with two or three masts bearing independently varied triangular or quadrilateral sails'],
     Yolk: ['yolk', 8, 47, 0, 'An irregular egg with a rounded yolk, occasionally a close pair'],
     Zymic: ['ferment', 16, 27, 0, 'Two or three irregular clustered cells with detached, diminishing, laterally staggered rising bubbles'],

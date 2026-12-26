@@ -3361,6 +3361,50 @@
       });
       return layers;
     },
+    Wrack({ n, integer, turn, base, accent, ink, light, group, path, anchor }) {
+      const form = integer(0, 2);
+      oriented(turn * 22, group, anchor, pin => {
+        if (form === 0) {
+          // The missing upper corner and door opening identify a wall remnant.
+          const x = n(-15, -8), y = n(-35, -26), w = n(17, 25);
+          path(`M${x - 10} 24L${x - 13} ${y + 6} ${x - 3} ${y} ${x + 4} ${y + 4} ${x + 13} ${y - 1}
+            ${x + 17} ${y + 12} ${w} ${y + 13} ${w + 2} 22 ${x + 14} 28
+            ${x + 11} 10Q${x + 7} 1 ${x + 2} 10L${x + 2} 28Z`, light, ink, 3.4);
+          path(`M${x - 11} -11l12 -2 15 3 5 -4 M${x - 9} 5l9 2 M${x + 7} -12l1 9 M${x + 18} 7l${w - x - 18} -2`, 'none', base, 2.7);
+          pin(x + 4, y + 4);
+        } else if (form === 1) {
+          // A toppled column retains its scalloped fluting and broken cap.
+          group(`rotate(${n(42, 65)})`, () => {
+            path('M-10 -33L-5 -30 2 -35 6 -29 11 -28 12 17 19 18 18 25 -19 25 -18 16 -11 17Z', light, ink, 3.4);
+            path('M-5 -23L-4 14 M2 -20L3 -7 2 -4 3 14 M8 -13L8 10 M-16 18L17 20', 'none', base, 2.7);
+          });
+        } else {
+          // A sagging arch segment stays visible in the heap.
+          group(`rotate(${n(-29, 28)})`, () => {
+            const top = n(-29, -23);
+            path(`M-26 7 Q-26 ${top} -5 ${top}L4 ${top - 2} 7 ${top + 4}
+              Q21 ${top + 4} 25 -8L15 -3 10 -9Q-5 -23 -13 9L-21 13Z`, light, ink, 3.2);
+            path(`M-21 -9l10 6 M-11 ${top + 1}l5 10 M6 ${top + 4}l-3 8`, 'none', base, 2.8);
+          });
+        }
+        const sites = form === 2
+          ? [[-27, 19], [-13, 11], [0, 14], [8, 4], [21, 9], [30, 4], [12, 25]]
+          : [[-30, 23], [-12, 29], [21, 26], [32, 17], [33, 0]];
+        for (const [i, [x, y]] of sites.entries()) {
+          const xx = x + n(-3, 3), yy = y + n(-3, 3);
+          const w = n(5, form === 2 ? 13 : 9), h = n(4, form === 2 ? 12 : 8);
+          const angle = n(-52, 52);
+          group(`translate(${xx} ${yy}) rotate(${angle})`, () => {
+            path(`M${-w} ${h * 0.52}L${-w * 0.7} ${-h} 0 ${-h * 0.69} ${w * 0.38} ${-h * 1.02}
+              ${w} ${h * 0.39} ${w * 0.55} ${h} ${-w * 0.48} ${h * 0.82}Z`,
+              i % 2 ? light : mixHex(accent, base, 0.5), ink, 2.6);
+            if (w > 7) path(`M${-w * 0.5} ${-h * 0.73}l${w * 0.21} ${h * 0.7} ${w * 0.83} ${h * 0.34}`, 'none', base, 2.1);
+          });
+          if (i % 2 === 0) pin(xx, yy);
+        }
+      });
+      return ['wall remnant', 'toppled column', 'rubble heap'][form];
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3405,7 +3449,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -3518,10 +3562,6 @@
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
             break;
           }
-          case 'wreck':
-            path(`M-45 -40L${n(-18,2)} -7 -19 3 22 44M-40 40L-5 ${n(8,24)} 8 25 42 -32`, 'none', 'currentColor', 6);
-            path('M-40 5L-13 2 -26 26ZM10 -40L37 -15 20 -5Z', 'currentColor', 'none', 1, 0.4);
-            break;
           case 'ship': {
             const masts = Math.floor(n(2, 5));
             const half = n(53, 65), deck = 24, depth = n(17, 28);
@@ -4525,7 +4565,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Umber', 'Skald', 'Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Wrack', 'Umber', 'Skald', 'Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -4570,7 +4610,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
