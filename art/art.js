@@ -455,7 +455,7 @@
 
   const illustrated = {
     Wobble({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
-  const form=integer(0,2), b=n(19,24), t=b*([n(.88,1.02),n(.70,.85),n(.56,.78)][form]);
+  const form=integer(0,2), b=n(19,24), t=b*([n(.72,.90),n(.68,.84),n(.56,.76)][form]);
   const h=b*[n(2.8,3.4),n(1.9,2.3),n(2.3,2.8)][form], y=-h/2, z=h/2, e=t*n(.26,.48), f=b*n(.19,.28), bow=n(-.07,.09)*b;
   const a=([n(-28,-12),n(-6,6),n(13,28)][form]);
   group(`rotate(${a})`,()=>{
