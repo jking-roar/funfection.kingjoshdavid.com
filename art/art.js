@@ -1093,6 +1093,45 @@
       });
       return ['small hub','broad grain','detached oval','uneven radial'][form];
     },
+    Pulse({ n, integer, turn, base, accent, light, ink, anchor, group, path, circle }) {
+      const form = integer(0, 2);
+      const drift = n(-2.3,2.3), scaleY = n(0.83,1.09), scaleX = n(0.89,1);
+      const tall = n(25,35), trough = n(20,29);
+      const points = [
+        [[-41,0],[-30,-13],[-24,-20],[-11,2],[-6,17],[1,12],[7,-tall],[12,-13],
+          [16,8],[21,-4],[25,3],[32,-1],[41,0]],
+        [[-34,0],[-22,1],[-12,-1],[-5,0],[0,-17],[5,-4],[10,14],[14,19],[16,2],[21,-1],[34,0]],
+        [[-43,0],[-32,1],[-23,-2],[-12,-8],[-4,-14],[0,-12],[4,trough],[8,12],
+          [12,-tall],[16,-13],[21,trough*0.88],[24,-9],[28,13],[33,2],[43,0]],
+      ][form].map(([x,y],i,list) => [x * scaleX + (i && i < list.length - 1 ? n(-0.75,0.75) : 0),
+        y * scaleY + drift * x / 44]);
+      const nodeIndex = form === 0 ? 6 : form === 2 ? 10 : 7;
+      const hasNode = n(0,1) < [0.83,0.12,0.78][form];
+      const weight = n(3.2,4.5);
+      oriented(turn * 10, group, anchor, pin => {
+        const start = points[0], end = points.at(-1);
+        if (form === 2) {
+          path('M' + svgPoint(start) + 'L' + svgPoint(end), 'none', accent, 2.3);
+        } else {
+          const height = (form === 0 ? n(15,22) : n(13,20)) * scaleY;
+          for (const [x,y] of [start,end]) {
+            path(`M${svgPoint([x,y-height])}L${svgPoint([x,y+height])}`, 'none', base, 3.5);
+          }
+        }
+        const blend = (p,q,t) => p.map((v,i) => v + (q[i] - v) * t);
+        let trace = 'M' + svgPoint(start);
+        for (let i = 1; i < points.length - 1; i++) {
+          const p = points[i];
+          const round = hasNode && i === nodeIndex ? 0 : n(0.15,0.34);
+          trace += 'L' + svgPoint(blend(p, points[i-1],round))
+            + 'Q' + svgPoint(p) + ' ' + svgPoint(blend(p,points[i+1],round));
+          if (i === 1 || i === points.length - 2) pin(...blend(p,points[i===1 ? 0 : points.length-1],round));
+        }
+        path(trace + 'L' + svgPoint(end), 'none', base, weight);
+        if (hasNode) circle(...points[nodeIndex],n(2.7,3.5),light,ink,2.3);
+      });
+      return ['irregular spike','compact biphasic pulse','oscillation on baseline'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2571,11 +2610,6 @@
         if (kind !== 'jumble') profile.points.forEach((point) => record(transform, color, point));
         bits.push(`<g data-family-body="0" transform="${transform}" color="${color}">`);
         switch (kind) {
-          case 'pulse':
-            for (let k = 0; k < 3; k++)
-              circle(0, 0, 20 + k * 15, 'none', 'currentColor', 2, 0.7 - k * 0.2);
-            path(`M-60 0L-38 0 -29 ${n(-22,-10)} -19 ${n(12,25)} -8 ${n(-48,-28)} 4 ${n(12,30)} 13 0 60 0`, 'none', 'currentColor', 4);
-            break;
           case 'ember': {
             const charred = !!param;
             const count = Math.floor(n(charred ? 5 : 7, charred ? 9 : 12));
@@ -3775,7 +3809,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
