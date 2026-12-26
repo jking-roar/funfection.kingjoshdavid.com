@@ -8,6 +8,21 @@ const fields = Object.fromEntries(
 let svgText = '',
   recipe,
   enlarged = false;
+const sketchFiles = new Set(["aether.png","axon.png","bloom.png","bramble.png","byway.png","cinder.png","cwm.png","djin.png","drizzle.png","echo.png","eddy.png","ember.png","fable.png","fjord.png","glimmer.png","glitch.png","gyoza.png","hollow.png","hyrax.png","ibex.png","icicle.png","jowl.png","jumble.png","kindle.png","krait.png","lattice.png","lyric.png","mirth.png","murmur.png","myrrh.png","nexus.png","nimbus.png","oracle.png","oxbow.png","pollen.png","pulse.png","pylon.png","quark.png","quiver.png","rhyme.png","ripple.png","skald.png","spark.png","sprocket.png","tangle.png","tizzy.png","umber.png","uvula.png","velour.png","voxel.png","wobble.png","wrack.png","xebec.png","xyloid.png","yolk.png","yonder.png","zephyr.png","zymic.png"]);
+const sketchLink = document.getElementById('sketch-link');
+const sketchDialog = document.getElementById('sketch-dialog');
+const sketchImage = document.getElementById('sketch-image');
+sketchLink.addEventListener('click', (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  sketchImage.src = sketchLink.href;
+  sketchImage.alt = recipe.family + ' original hand-drawn sketch';
+  document.getElementById('sketch-title').textContent = recipe.family + ' — original sketch';
+  sketchDialog.showModal();
+});
+sketchDialog.addEventListener('click', (event) => {
+  if (event.target === sketchDialog) sketchDialog.close();
+});
 const HISTORY_LIMIT = 60;
 const SEED_DELAY_MS = 2000;
 const specimens = [];
@@ -110,6 +125,10 @@ function draw() {
   }
   showHistory();
   document.getElementById('art').innerHTML = FunfectionPlate.compose(recipe, svgText);
+  const sketchFile = recipe.family.toLowerCase() + '.png';
+  sketchLink.hidden = !sketchFiles.has(sketchFile);
+  if (!sketchLink.hidden) sketchLink.href = 'drawn/' + sketchFile;
+  else sketchLink.removeAttribute('href');
   const name = [recipe.prefix, recipe.suffix, recipe.family].join(' ');
   document.getElementById('art').setAttribute('aria-label', name + ' abstract artwork');
   document.getElementById('name').textContent = name;

@@ -10,7 +10,15 @@
     <script src="config.js?v=9" defer></script>
     <script src="art.js?v=51" defer></script>
     <script src="plate.js?v=13" defer></script>
-    <script src="app.js?v=22" defer></script>
+    <script src="app.js?v=23" defer></script>
+    <style>
+      #sketch-dialog { box-sizing: border-box; max-width: 94vw; max-height: 94dvh; padding: 1rem; border: 1px solid #777; border-radius: 8px; background: #fff; color: #222; }
+      #sketch-dialog::backdrop { background: rgb(0 0 0 / 75%); }
+      #sketch-dialog .sketch-heading { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+      #sketch-dialog img { display: block; max-width: 100%; max-height: 75dvh; width: auto; height: auto; object-fit: contain; margin: 1rem auto 0; }
+      #sketch-link { display: inline-block; margin-top: .5rem; text-decoration: underline; }
+      #sketch-link[hidden] { display: none; }
+    </style>
   </head>
   <body>
     <header><a href="/">FUNFECTION</a><span>Experiments in chance</span></header>
@@ -33,6 +41,7 @@
                 <h2 id="name"></h2>
                 <span id="edition"></span>
                 <p id="traits-info" class="trait-description"></p>
+                <a id="sketch-link" hidden>View original sketch</a>
               </div>
               <div class="image-actions" aria-label="Generate artwork">
                 <button class="primary" type="button" id="random">
@@ -76,7 +85,11 @@
           <p id="status" role="status" aria-live="polite"></p>
         </aside>
       </section>
-      <footer>The same seed and selections produce the same artwork.</footer>
+      <dialog id="sketch-dialog" aria-labelledby="sketch-title">
+      <div class="sketch-heading"><h2 id="sketch-title">Original sketch</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></div>
+      <img id="sketch-image" alt="" />
+    </dialog>
+    <footer>The same seed and selections produce the same artwork.</footer>
     </main>
   </body>
 </html>
