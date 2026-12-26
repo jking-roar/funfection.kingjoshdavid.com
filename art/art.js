@@ -2874,20 +2874,21 @@
       const gap=n(6.5,13.5), waist=n(-10,9), peak=n(-6,6);
       const project=(x,y)=>[x*width+y*slant,y*height];
       const candidates=[], landmarks=[], sidePins=[];
-      const decoratedLegs=[], edges=[];
+      const decoratedStrokes=new Set(), edges=[];
+      let strokeSerial=0;
       let glyph='';
       // A candidate uses the actual endpoint and its neighboring point
       // (the nearest control for a curve), so the extension stays tangent.
-      const terminal=([x,y],[u,v],curved=false)=>{
-        candidates.push({x,y,angle:Math.atan2(y-v,x-u)*180/Math.PI,curved});
+      const terminal=([x,y],[u,v],curved=false,stroke=`stroke-${++strokeSerial}`)=>{
+        candidates.push({x,y,angle:Math.atan2(y-v,x-u)*180/Math.PI,curved,stroke});
         landmarks.push([x,y]);
       };
-      function line(points,ends='') {
+      function line(points,ends='',stroke=`stroke-${++strokeSerial}`) {
         glyph+='M'+points.join('L');
-        if (ends.includes('a')) terminal(points[0],points[1]);
-        if (ends.includes('b')) terminal(points.at(-1),points.at(-2));
+        if (ends.includes('a')) terminal(points[0],points[1],false,Array.isArray(stroke)?stroke[0]:stroke);
+        if (ends.includes('b')) terminal(points.at(-1),points.at(-2),false,Array.isArray(stroke)?stroke[1]:stroke);
       }
-      const vertical=(x,ends='ab')=>line([[x,-38],[x,38]],ends);
+      const vertical=(x,ends='ab',stroke)=>line([[x,-38],[x,38]],ends,stroke);
       // Vary the separation at the two ends independently of glyph choice,
       // ornamentation and pose. Preserve a readable gap even at the narrow end.
       const tilt=random('Fable:double-stroke:'+seed);
@@ -2898,13 +2899,13 @@
       const [startGap,endGap]=spacing();
       const gapAt=y=>startGap+(endGap-startGap)*(y+38)/76;
       const stem=()=>{
-        vertical(-25);
-        edges.push({line:[[-25,-38],[-25,38],-1]});
+        vertical(-25,'ab','left-stem');
+        edges.push({stroke:'left-stem',line:[[-25,-38],[-25,38],-1]});
         line([[-25+startGap,-38],[-25+endGap,38]]);
       };
       // Bowls, arms and crossbars meet the sloping inset at their own height.
       const stemX=y=>-25+gapAt(y);
-      const bar=(x,y,end,ends='b')=>line([[x,y],[end,y]],ends);
+      const bar=(x,y,end,ends='b',stroke)=>line([[x,y],[end,y]],ends,stroke);
       // Sample an existing bowl to terminate the inset on its boundary.
       const cubic=(a,b,c,d,t)=>{
         const u=1-t;
@@ -2954,7 +2955,7 @@
         case 'A': case 'V': {
           const sign=letter==='A'?1:-1, foot=38*sign;
           const a=[-32,foot], b=[peak,-foot], c=[32,foot];
-          line([a,b,c],'ab');
+          line([a,b,c],'ab',['left-leg','right-leg']);
           const t=endGap/64;
           line([[-32+startGap,foot],[peak+(32-peak)*t,-foot+2*foot*t]]);
           if (letter==='A') {
@@ -2976,14 +2977,14 @@
                 lineMark(b,[leg*32,foot],leg,curl,clearance,ornament);
               outerMark(side,false,7);
               outerMark(side,true,16);
-              decoratedLegs.push(side);
+              decoratedStrokes.add(side<0?'left-leg':'right-leg');
               if (ornament()<0.56) {
                 outerMark(-side,true,7);
-                decoratedLegs.push(-side);
+                decoratedStrokes.add(side>0?'left-leg':'right-leg');
               }
             }
           } else {
-            edges.push({line:[b,a,1]},{line:[b,c,-1]});
+            edges.push({stroke:'left-leg',line:[b,a,1]},{stroke:'right-leg',line:[b,c,-1]});
           }
           break;
         }
@@ -3005,7 +3006,7 @@
             if (ornament()<0.78)
               curveMark(upperBowl,n(0.63,0.73),n(0.07,0.18),n(2,5),n(6,9),1,([,v])=>v<=y-7);
           } else {
-            edges.push({curve:upperBowl,side:1});
+            edges.push({stroke:'upper-bowl',curve:upperBowl,side:1});
           }
           if (letter==='R') line([[stemX(y),y],[span,38]],'b');
           break;
@@ -3014,7 +3015,7 @@
           const a=[span,n(-31,-19)], ctrl=[n(-46,-32),-81];
           const b=[span,n(20,31)], bottom=[n(-49,-38),79];
           glyph+=`M${a}C${ctrl} ${bottom} ${b}`;
-          terminal(a,ctrl,true);
+          terminal(a,ctrl,true,'outer-bowl');
           const inset=[];
           for (let i=0;i<=36;i++) {
             const t=i/36;
@@ -3022,10 +3023,10 @@
             inset.push([fmt(u+gap*Math.sin(t*Math.PI)),fmt(v)]);
           }
           line(inset);
-          if (letter==='C') terminal(b,bottom,true);
+          if (letter==='C') terminal(b,bottom,true,'outer-bowl');
           else {
             const y=waist*0.6+4;
-            line([b,[span,y],[0,y]],'b');
+            line([b,[span,y],[0,y]],'b','crossbar');
             // The G crossbar ends inside the bowl. Keep its optional hook
             // on the crossbar side of the inset throughout its full height.
             const terminalG=candidates.at(-1);
@@ -3047,7 +3048,7 @@
             while (t>0.65 && cubic(a,ctrl,bottom,b,t)[0]>target) t-=0.001;
             line([[span-gapAt(y),y],cubic(a,ctrl,bottom,b,t)]);
           }
-          edges.push({curve:[a,ctrl,bottom,b],side:-1});
+          edges.push({stroke:'outer-bowl',curve:[a,ctrl,bottom,b],side:-1});
           landmarks.push(b);
           break;
         }
@@ -3058,13 +3059,14 @@
           const outer=n(36,54);
           const innerTop=top[0]+startGap, innerBottom=bottom[0]+endGap;
           const shoulder=n(2,6);
-          edges.push({curve:[[innerBottom+shoulder,38],[outer,38],[outer+peak,-38],[innerTop+shoulder,-38]],side:-1});
+          edges.push({stroke:'outer-bowl',curve:[[innerBottom+shoulder,38],[outer,38],[outer+peak,-38],[innerTop+shoulder,-38]],side:-1});
           // Square shoulders and a doubled upright distinguish D from O,
           // even when there are no scallops along the outside of the stem.
           glyph+=`M${top}C${spine.slice(1).join(' ')}
             H${innerBottom+shoulder}C${outer} 38 ${outer+peak} -38 ${innerTop+shoulder} -38H${top[0]}`;
           line([[innerTop,-38],[innerBottom,38]]);
           if (n(0,1)<0.7) {
+            decoratedStrokes.add('spine');
             const count=integer(3,5);
             let t=n(0.07,0.14);
             for (let i=0;i<count;i++) {
@@ -3076,8 +3078,8 @@
               t=next;
             }
           }
-          terminal(top,spine[1],true);
-          terminal(bottom,spine[2],true);
+          terminal(top,spine[1],true,'spine');
+          terminal(bottom,spine[2],true,'spine');
           landmarks.push([0.67*outer,waist]);
           break;
         }
@@ -3092,15 +3094,15 @@
         }
         case 'H': {
           stem();
-          vertical(span);
-          edges.push({line:[[span,-38],[span,38],1]});
+          vertical(span,'ab','right-stem');
+          edges.push({stroke:'right-stem',line:[[span,-38],[span,38],1]});
           bar(stemX(waist),waist,span,'');
           break;
         }
         case 'I': case 'T': {
           const w=letter==='I'?n(14,24):n(26,36);
-          bar(-w,-38,w,'ab');
-          edges.push({line:[[-w,-38],[w,-38],1]});
+          bar(-w,-38,w,'ab','top-bar');
+          edges.push({stroke:'top-bar',line:[[-w,-38],[w,-38],1]});
           for (const side of [-0.5,0.5]) line([[side*startGap,-38],[side*endGap,38]]);
           if (letter==='I') bar(-w,38,w,'ab');
           else landmarks.push([endGap/2,38]);
@@ -3112,7 +3114,7 @@
           const join=cubic([x,y],[x,48],[hook,47],[hook,y+4],0.5);
           glyph+=`M${x} -38V${y}C${x} 48 ${hook} 47 ${hook} ${y+4}`+
             `M${x-startGap} -38L${x-gapAt(y)} ${y}Q${x-gapAt(join[1]-3)} ${join[1]-3} ${join}`;
-          edges.push({curve:[[x,y],[x,48],[hook,47],[hook,y+4]],side:1});
+          edges.push({stroke:'hook',curve:[[x,y],[x,48],[hook,47],[hook,y+4]],side:1});
           landmarks.push([hook,y+4]);
           break;
         }
@@ -3123,8 +3125,8 @@
         }
         case 'M': case 'N': {
           const w=n(26,34);
-          vertical(-w); vertical(w);
-          edges.push({line:[[-w,-38],[-w,38],-1]},{line:[[w,-38],[w,38],1]});
+          vertical(-w,'ab','left-stem'); vertical(w,'ab','right-stem');
+          edges.push({stroke:'left-stem',line:[[-w,-38],[-w,38],-1]},{stroke:'right-stem',line:[[w,-38],[w,38],1]});
           if (letter==='M') {
             const y=n(4,27);
             line([[-w,-38],[peak,y],[w,-38]]);
@@ -3146,14 +3148,14 @@
             `M${top} -38C${-inner} -38 ${-inner} ${y} ${bottom} ${y}`;
           landmarks.push([top,-38],[bottom,y],[-0.75*left,0]);
           if (letter==='O') {
-            edges.push({curve:[[bottom,y],[right,y],[right,-38],[top,-38]],side:-1});
+            edges.push({stroke:'outer-bowl',curve:[[bottom,y],[right,y],[right,-38],[top,-38]],side:-1});
             // Horizontal tangents at the two extrema point in opposite
             // directions, so both curls turn away from the counter.
             for (const t of [0.36,0.64]) {
               sidePins.push(cubic([top,-38],[-left,-38],[-left,y],[bottom,y],t));
               sidePins.push(cubic([top,-38],[right,-38],[right,y],[bottom,y],t));
             }
-            candidates.push({x:top,y:-38,angle:0},{x:bottom,y,angle:180});
+            candidates.push({x:top,y:-38,angle:0,stroke:'outer-bowl'},{x:bottom,y,angle:180,stroke:'outer-bowl'});
           } else {
             // A single descending sweep turns up to the right without
             // doubling back. No separate ornament on the closed bowl.
@@ -3203,51 +3205,50 @@
             }
             line(inset);
           }
-          terminal(a,p,true); terminal(b,q,true);
+          terminal(a,p,true,'s-curve'); terminal(b,q,true,'s-curve');
           break;
         }
         case 'U': {
           const y=n(2,17), bottom=(152-y)/3;
           glyph+=`M-26 -38V${y}C-26 ${bottom} 26 ${bottom} 26 ${y}V-38`+
             `M${-26+startGap} -38L${-26+gapAt(y)} ${y}Q${-26+gapAt(33)} 33 0 ${(y+3*bottom)/4}`;
-          for (const x of [-26,26]) terminal([x,-38],[x,y]);
-          edges.push({line:[[26,-38],[26,y],1]});
+          for (const x of [-26,26]) terminal([x,-38],[x,y],false,'u-curve');
+          edges.push({stroke:'u-curve',line:[[26,-38],[26,y],1]});
           landmarks.push([0,38]);
           break;
         }
         case 'W': {
           const y=n(-26,-7);
-          line([[-38,-38],[-19,38],[peak,y],[19,38],[38,-38]],'ab');
+          line([[-38,-38],[-19,38],[peak,y],[19,38],[38,-38]],'ab',['left-leg','right-leg']);
           for (const side of [-1,1]) {
             const [top,bottom]=spacing();
             const t=bottom/(19-side*peak+19*(38-y)/76);
             line([[side*(38-top),-38],[side*19+(peak-side*19)*t,38+(y-38)*t]]);
           }
-          edges.push({line:[[-38,-38],[-19,38],-1]},{line:[[38,-38],[19,38],1]});
+          edges.push({stroke:'left-leg',line:[[-38,-38],[-19,38],-1]},{stroke:'right-leg',line:[[38,-38],[19,38],1]});
           landmarks.push([-19,38],[19,38]);
           break;
         }
         case 'X':
           line([[-span,-38],[span,38]],'ab');
           line([[-span+startGap,-38],[span+endGap,38]]);
-          line([[-span,38],[span,-38]],'ab');
-          edges.push({line:[[0,0],[-span,38],-1]});
+          line([[-span,38],[span,-38]],'ab','rising-diagonal');
+          edges.push({stroke:'rising-diagonal',line:[[0,0],[-span,38],-1]});
           break;
         case 'Y':
           line([[-32,-38],[-gap/2,waist],[-gap/2,38]],'ab');
           line([[-32+startGap,-38],[gap/2,waist],[endGap-gap/2,38]]);
-          line([[gap/2,waist],[span,-38]],'b');
-          edges.push({line:[[gap/2,waist],[span,-38],-1]});
+          line([[gap/2,waist],[span,-38]],'b','right-arm');
+          edges.push({stroke:'right-arm',line:[[gap/2,waist],[span,-38],-1]});
           break;
         case 'Z':
-          line([[-span,-38],[span,-38],[-span,38],[span,38]],'ab');
+          line([[-span,-38],[span,-38],[-span,38],[span,38]],'ab',['top-bar','bottom-bar']);
           line([[span-startGap,-38],[-span-endGap,38]]);
-          edges.push({line:[[-span,-38],[span,-38],1]},{line:[[-span,38],[span,38],-1]});
+          edges.push({stroke:'top-bar',line:[[-span,-38],[span,-38],1]},{stroke:'bottom-bar',line:[[-span,38],[span,38],-1]});
           break;
       }
       // Choose attached curls first; detached ornaments must not compete
-      // with an attached curl on the same stroke. Match terminals to
-      // edge endpoints (including either end of a curved stroke).
+      // with an attached curl on the same stroke. Ownership is explicit.
       let selected=[], original;
       if (letter==='O') {
         const roll=layer('family:Fable:'+seed).n;
@@ -3262,9 +3263,7 @@
           if (n(0,1)<0.65) selected.push(candidates[1]);
         }
       } else {
-        const terminals=decoratedLegs.length
-          ? candidates.filter(({x})=>!decoratedLegs.includes(Math.sign(x)))
-          : candidates;
+        const terminals=candidates.filter(t=>!decoratedStrokes.has(t.stroke));
         if (terminals.length && n(0,1)<0.9) {
           const position=integer(0,terminals.length-1);
           selected.push(terminals[position]);
@@ -3272,12 +3271,8 @@
           if (other.length && n(0,1)<0.58) selected.push(other[integer(0,other.length-1)]);
         }
       }
-      const eligible=edges.filter(edge=>{
-        if (letter==='O' && selected.length) return false;
-        // Exclude endpoints and intermediate points on the same stroke.
-        const points=edge.line ? Array.from({length:41},(_,i)=>edge.line[0].map((v,j)=>v+(edge.line[1][j]-v)*i/40)) : Array.from({length:41},(_,i)=>cubic(...edge.curve,i/40));
-        return !selected.some(t=>points.some(([x,y])=>Math.hypot(t.x-x,t.y-y)<7));
-      });
+      const reserved=new Set(selected.map(t=>t.stroke));
+      const eligible=edges.filter(edge=>!reserved.has(edge.stroke) && !decoratedStrokes.has(edge.stroke));
       if (letter!=='B' && eligible.length && outside()<0.86) {
         const edge=eligible.splice(Math.floor(outside()*eligible.length),1)[0];
         const decorate=edge=>{
