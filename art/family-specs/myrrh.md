@@ -6,7 +6,7 @@
 
 - Irregular vessel-like body with a curved opening.
 - Contrasting secondary structure emerges from the opening, with an uneven contour and scattered interior dots.
-- Vary body proportions from tall and narrow to wide and shallow.
+- Give the vessel a pronounced front lip and rounded foot. Vary its proportions from a tall, narrow vessel through a cup to a wide, shallow dish.
 - Vary secondary structure height, width and curvature.
 
 ## Provenance

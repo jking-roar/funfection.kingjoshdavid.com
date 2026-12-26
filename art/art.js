@@ -3105,300 +3105,708 @@
       return form;
     },
     Hollow({ n, integer, turn, base, accent, group, path, circle, anchor }) {
-      const form = integer(0, 3);
-      const gap = form === 3 ? n(-24, -8) : n(42, 78);
-      const width = n(34, 43), height = n(28, 38), phase = n(0, 360);
-      const contour = angle => {
-        const wobble = 1 + 0.075 * polar(3 * angle + phase, 1)[1];
-        const [x, y] = polar(angle, wobble);
-        return [x * width, y * height];
+      const form = integer(0, 2);
+      const width = n(30, 38), height = n(25, 34);
+      const gap = n(...[[27, 44], [20, 30], [-15, -5]][form]);
+      const phase = n(0, 360), offset = n(0, 360), lean = n(-5, 6);
+      const unevenness = n(0.042, 0.08), ripple = n(0.012, 0.034);
+      const curl = n(...[[0.025, 0.07], [0.19, 0.28], [0.19, 0.27]][form]);
+      const point = t => {
+        const angle = gap / 2 + (360 - gap) * t;
+        const radius = 1 + polar(3 * angle + phase, unevenness)[1] + polar(5 * angle + offset, ripple)[1];
+        // Ease the turn into the rim over an arc, including at the overlapping tip.
+        const tip = form === 2 ? 1 - curl * t ** 7 : 1 - curl * (1 - t) ** 7;
+        const [x, y] = polar(angle, radius * tip);
+        return [x * width + y * lean, y * height];
       };
-      const rim = Array.from({ length: 65 }, (_, i) => {
-        const point = contour(gap / 2 + i * (360 - gap) / 64);
-        const scale = form === 3 ? 1 - 0.24 * (i / 64) ** 8 : 1;
-        return point.map(v => v * scale);
+      const steps = 24, epsilon = 0.0001;
+      const rim = Array.from({ length: steps + 1 }, (_, i) => point(i / steps));
+      const handles = rim.map((_, i) => {
+        const t = i / steps;
+        const previous = point(t - epsilon), next = point(t + epsilon);
+        return next.map((v, axis) => (v - previous[axis]) / (6 * steps * epsilon));
       });
-      const [x, y] = rim.at(-1);
-      const tip = form === 0 || form === 3 ? '' : `q${form === 2 ? 8 : -9} 8 ${form === 2 ? 7 : -11} ${form === 2 ? 14 : 10}`;
+
       oriented(turn * 180, group, anchor, pin => {
-        path('M' + rim.map(svgPoint).join('L') + tip, 'none', base, n(4.1, 5));
-        const marks = integer(4, 7);
-        for (let i = 0; i < marks; i++) {
-          const a = i * 360 / marks + phase + n(-19, 19);
-          const [u, v] = polar(a, n(0.24, 0.60));
-          const px = u * width, py = v * height;
-          const mark = integer(0, 2);
-          if (mark === 0) circle(px, py, n(1.6, 2.7), accent, 'none');
-          else group(`translate(${px} ${py}) rotate(${a + n(45, 115)})`, () => {
-            const length = n(4, 9);
-            path(mark === 1 ? `M0 0h${length}` : `M0 0q${length / 2} -4 ${length} 0`, 'none', accent, 2.8);
-          });
+        const outline = rim.slice(1).map((point, i) => {
+          const out = rim[i].map((v, axis) => v + handles[i][axis]);
+          const into = point.map((v, axis) => v - handles[i + 1][axis]);
+          return 'C' + [out, into, point].map(svgPoint).join(' ');
+        }).join('');
+        path('M' + svgPoint(rim[0]) + outline, 'none', base, 5.8);
+
+        const color = mixHex(base, accent, 0.35);
+        if (form === 1) {
+          const dots = integer(5, 7);
+          for (let i = 0; i < dots; i++) {
+            const [x, y] = polar(i * 360 / dots + n(-18, 18), n(0.25, 0.62));
+            circle(x * width, y * height, n(1.8, 2.6), color, 'none');
+          }
+          circle(n(-5, 5), n(-5, 5), n(1.6, 2.2), color, 'none');
+        } else {
+          const marks = form === 2 ? integer(6, 8) : integer(4, 6);
+          const phase = n(0, 360);
+          for (let i = 0; i < marks; i++) {
+            const a = phase + i * 360 / marks + n(-16, 16);
+            const [x, y] = polar(a, form === 2 ? n(0.52, 0.64) : n(0.30, 0.61));
+            const [dx, dy] = polar(a + n(67, 120), n(4, form === 2 ? 11 : 8));
+            const center = [x * width, y * height];
+            const from = [center[0] - dx / 2, center[1] - dy / 2];
+            const to = [center[0] + dx / 2, center[1] + dy / 2];
+            const control = [center[0] + n(-2, 2), center[1] + n(-2, 2)];
+            if (form === 0 && i % 3 === 0) circle(...center, n(1.7, 2.4), color, 'none');
+            else path('M' + svgPoint(from) + 'Q' + [control, to].map(svgPoint).join(' '), 'none', color, 3.6);
+          }
         }
-        pin(x, y);
-        for (const angle of [85, 180, 270]) pin(...contour(angle));
+        for (const point of [rim[0], rim[Math.floor(rim.length / 3)], rim[Math.floor(rim.length * 2 / 3)], rim.at(-1)]) {
+          pin(...point);
+        }
       });
-      return ['open', 'inward', 'outward', 'overlapping'][form];
+      return ['open with mixed marks', 'turned rim with dots', 'overlapping rim with dashes'][form];
     },
     Murmur({ n, integer, turn, base, accent, group, path, anchor }) {
-      const loops = integer(1, 2), width = n(35, 45), bend = n(8, 20);
-      const x = n(10, 19), y = n(-7, 2), lobe = n(13, 23);
-      const start = [-width + 4, -bend + 5];
-      const left = `M${svgPoint(start)}C${-width - 4} ${-bend} ${-width - 8} ${bend} ${-width / 2} ${bend}
-        Q-7 ${bend + 5} ${x} ${y}`;
-      const loop = `C${x + 8} ${y - lobe} ${width + 3} ${y - lobe} ${width - 4} ${y - 5}
-        Q${width - 8} ${y + 4} ${x} ${y} C${x - 11} ${y - 2} -8 ${bend - 7} -17 ${bend - 8}`;
-      const second = `C-29 ${bend - 1} -39 ${bend - 1} -36 ${bend - 8}
-        Q-30 ${bend - 17} -17 ${bend - 8} Q-13 ${bend - 5} -7 ${bend - 8}`;
-      oriented(turn * 180, group, anchor, pin => {
-        path(left + loop + (loops === 2 ? second : ''), 'none', base, 4.1);
-        path(`M${-width + 8} ${-bend - 6} Q-15 ${-bend - 15} ${n(5, 18)} ${-bend - 7}`, 'none', accent, 2.8);
-        path(`M${n(-15, -6)} ${bend + 11} C9 ${bend + 15} 20 ${bend + 1} ${width - 2} ${bend + 3}`, 'none', accent, 3.1);
-        pin(...start); pin(width - 3, y - 8); pin(5, bend + 11);
+      const form = integer(0, 2);
+      // Layouts follow the three drawings: a cupped upsweep, two end
+      // gaps on a long diagonal, and a shallow seam with a middle gap.
+      const first = n(...[[-25, -22], [-39, -35], [-31, -27]][form]);
+      const last = n(...[[34, 39], [36, 41], [35, 40]][form]);
+      const span = last - first;
+      const initial = n(...[[2, 5], [8, 11], [-4, -1]][form]);
+      const final = n(...[[-17, -13], [-14, -10], [-5, -2]][form]);
+      const approach = n(...[[0.38, 0.60], [-0.16, 0.03], [0.02, 0.25]][form]);
+      const departure = n(...[[-0.39, -0.19], [-0.49, -0.24], [-0.18, 0.07]][form]);
+      const control = initial + approach * span / 3, handle = final - departure * span / 3;
+      const center = x => {
+        const t = (x - first) / span, u = 1 - t;
+        return u ** 3 * initial + 3 * u * u * t * control + 3 * u * t * t * handle + t ** 3 * final;
+      };
+      const slope = x => {
+        const t = (x - first) / span, u = 1 - t;
+        return 3 * (u * u * (control - initial) + 2 * u * t * (handle - control) +
+          t * t * (final - handle)) / span;
+      };
+      // A cubic over this portion of the same slit. Keeping the control
+      // x coordinates fixed lets the two lips part without ever crossing.
+      const curve = (left, right, offsets = [0, 0, 0, 0]) => {
+        const step = (right - left) / 3;
+        const start = center(left), end = center(right);
+        return [
+          [left, start + offsets[0]],
+          [left + step, start + slope(left) * step + offsets[1]],
+          [right - step, end - slope(right) * step + offsets[2]],
+          [right, end + offsets[3]],
+        ];
+      };
+      const cubic = points => 'C' + points.slice(1).map(svgPoint).join(' ');
+      const start = points => 'M' + svgPoint(points[0]);
+      const at = fraction => first + span * fraction;
+      const openings = form === 0
+        ? [[at(n(0.43, 0.54)), last]]
+        : form === 1
+          ? [[first, at(n(0.27, 0.36))], [at(n(0.68, 0.75)), last]]
+          : [[at(n(0.26, 0.34)), at(n(0.60, 0.69))]];
+      const lips = openings.map(([left, right], i) => {
+        const upperDepth = form === 0 ? n(5.3, 7.5) : n(4.1, 6.1);
+        const lowerDepth = n(3.3, 4.8);
+        const fullest = left + (right - left) * (form === 0 ? n(0.63, 0.73) : n(0.41, 0.62));
+        // Lift the middle of each lip and keep its endpoint handles on the seam.
+        const edge = depth => {
+          const leading = curve(left, fullest, [0, 0, depth, depth]);
+          const trailing = curve(fullest, right, [depth, depth, 0, 0]);
+          if (i === 0 && left === first) leading[1] = [left, center(left) + depth * 0.5];
+          if (i === openings.length - 1 && right === last) trailing[2] = [right, center(right) + depth * 0.5];
+          return [leading, trailing];
+        };
+        return { left, right, upper: edge(-upperDepth), lower: edge(lowerDepth) };
       });
-      return loops === 1 ? 'single loop' : 'double loop';
+      const spacing = n(...[[15, 17], [9, 11], [11, 13]][form]);
+      // The cheek follows the seam's offset into the rounded corner.
+      // The longer detached contours bow inward between their endpoints.
+      const contour = (x, side, inset = 0) => {
+        const dy = slope(x), distance = side * (spacing - inset);
+        const normal = distance / Math.hypot(1, dy);
+        return [x - dy * normal, center(x) + normal];
+      };
+      const bowDepth = (from, to) => Math.min(2.6, Math.abs(to - from) * 0.065);
+      const contourRun = (from, to, side, depth = 0) => {
+        const steps = Math.ceil(Math.abs(to - from) / 4), step = 1 / steps;
+        const delta = 0.0001;
+        const point = t => contour(from + (to - from) * t, side, depth * Math.sin(Math.PI * t) ** 2);
+        const handle = t => {
+          const before = point(t - delta), after = point(t + delta);
+          return after.map((v, axis) => (v - before[axis]) * step / (6 * delta));
+        };
+        return Array.from({ length: steps }, (_, i) => {
+          const t = i * step, next = (i + 1) * step;
+          const a = point(t), b = point(next), da = handle(t), db = handle(next);
+          return cubic([a, a.map((v, j) => v + da[j]), b.map((v, j) => v - db[j]), b]);
+        }).join('');
+      };
+      const ink = mixHex(base, accent, 0.17);
+      oriented(turn * 6 + n(-3, 3), group, anchor, pin => {
+        let x = first;
+        let seam = '';
+        for (const { left, right, upper, lower } of lips) {
+          if (x < left) {
+            const closed = curve(x, left);
+            seam += start(closed) + cubic(closed);
+          }
+          const bottom = [...lower].reverse().map(points => cubic([...points].reverse())).join('');
+          path(start(upper[0]) + upper.map(cubic).join('') + bottom + 'Z', 'none', base, 4.9);
+          x = right;
+        }
+        if (x < last) {
+          const closed = curve(x, last);
+          seam += start(closed) + cubic(closed);
+        }
+        path(seam, 'none', base, 4.9);
+
+        if (form !== 1) {
+          // The upper and lower arms of the cheek are unequal in both drawings.
+          const top = at(form === 0 ? n(0.19, 0.27) : n(0.15, 0.23));
+          const bottom = at(form === 0 ? n(0.66, 0.76) : n(0.12, 0.18));
+          const dy = slope(first), along = spacing / Math.hypot(1, dy);
+          const outermost = [first - along, center(first) - dy * along];
+          const capArc = point => `A${fmt(spacing)} ${fmt(spacing)} 0 0 0 ${svgPoint(point)}`;
+          // The short upper arm joins the corner with one cubic. Its end
+          // handle follows the cap tangent even on the tightest upsweeps.
+          const tip = contour(top, -1), capStart = contour(first, -1);
+          const chord = Math.hypot(capStart[0] - tip[0], capStart[1] - tip[1]);
+          const reach = chord / (3 * Math.hypot(1, dy));
+          const arm = [tip, tip.map((v, i) => v + (capStart[i] - v) / 3),
+            [capStart[0] + reach, capStart[1] + dy * reach], capStart];
+          path(start(arm) + cubic(arm) + capArc(outermost) + capArc(contour(first, 1)) +
+            contourRun(first, bottom, 1), 'none', ink, 4.2);
+          pin(...outermost);
+        }
+        const traces = form === 0 ? [] : form === 1
+          ? [[-1, n(0.17, 0.24), n(0.73, 0.80)], [1, n(0.29, 0.39), n(0.73, 0.81)]]
+          : [[1, n(0.37, 0.46), n(0.92, 0.98)]];
+        for (const [side, from, to] of traces) {
+          const left = at(from), right = at(to);
+          path(start([contour(left, side)]) + contourRun(left, right, side, bowDepth(left, right)), 'none', ink, 4.0);
+          pin(...contour((left + right) / 2, side, bowDepth(left, right)));
+        }
+        pin(first, center(first)); pin(last, center(last));
+      });
+      return ['cupped upsweep', 'two end openings', 'cupped middle opening'][form];
     },
-    Rhyme({ n, integer, turn, base, accent, group, path, anchor }) {
-      const form = integer(0, 2), gap = n(13, 20);
-      oriented(turn * 180, group, anchor, pin => {
-        const roots = [];
+    Rhyme({ n, integer, turn, base, group, path, anchor }) {
+      const form = integer(0, 2), connector = integer(0, 2);
+      const gap = n(10, 15), width = n(23, 28), height = n(12, 18);
+      const tip = n(10, 17), shoulder = n(6, 10);
+      const openingAngle = n(54, 76), rx = width * 0.52;
+      const ringPoint = angle => {
+        const [x, y] = polar(angle, 1);
+        return [gap + rx * (1 + x), height * y];
+      };
+      oriented(turn * 26 + n(-5, 5) + (form === 1 ? 90 : 0), group, anchor, pin => {
         for (const side of [-1, 1]) {
-          const w = n(15, 23), h = n(13, 23), rise = n(-4, 4);
-          const x = side * gap;
-          group(`translate(${x} ${rise}) scale(${side} 1)`, () => {
+          group(`scale(${side} 1)`, () => {
             if (form === 0) {
-              roots.push([x - 4 * side, rise + 10]);
-              path(`M-4 10 C4 11 0 ${-h} ${w / 2} ${-h} Q${w} ${-h - 3} ${w + 3} ${n(8, 16)}`, 'none', base, 4.3);
+              path(`M${gap} 0 C${gap + shoulder} 0 ${gap + width * 0.29} ${-height} ${gap + width * 0.55} ${-height}
+                C${gap + width * 0.81} ${-height} ${gap + width} ${-height * 0.71} ${gap + width} ${tip}`, 'none', base, 5.5);
             } else if (form === 1) {
-              roots.push([x - w * 0.54 * side, rise]);
-              path(`M${-w * 0.54} 0 C${-w * 0.67} ${-h} ${w * 0.73} ${-h} ${w * 0.78} -2
-                C${w} ${h} ${-w * 0.62} ${h * 0.67} ${-w * 0.54} 0Z`, side < 0 ? 'none' : mixHex(base, accent, 0.6), base, 4);
+              const rim = Array.from({ length: 8 }, (_, i) => ringPoint(180 + i * 45));
+              path(closedSpline(rim, 0.18), 'none', base, 5.3);
             } else {
-              roots.push([x - 6 * side, rise]);
-              path(`M-6 0 Q3 -2 8 0 Q13 ${-h} ${w + 2} ${-h * 0.68} M8 0 Q14 ${h} ${w + 1} ${h * 0.53}`, 'none', base, 4);
+              const a = ringPoint(180 + openingAngle), b = ringPoint(180 - openingAngle);
+              path(`M${gap} 0 A${rx} ${height} 0 0 1 ${svgPoint(a)}
+                M${gap} 0 A${rx} ${height} 0 0 0 ${svgPoint(b)}`, 'none', base, 5.4);
             }
           });
-          pin(x + side * (form === 1 ? w * 0.69 : w), rise + (form === 0 ? -h / 2 : 0));
+          const reach = form === 0 ? [gap + width, tip] : ringPoint(form === 1 ? 0 : 180 + openingAngle);
+          pin(side * reach[0], reach[1]);
+          pin(side * gap, 0);
         }
-        const [left, right] = roots;
-        if (form === 1) {
-          const [lx, ly] = left, [rx, ry] = right;
-          path(`M${svgPoint(left)}L${svgPoint([(lx * 2 + rx) / 3, (ly * 2 + ry) / 3])}
-            M${svgPoint([(lx + rx * 2) / 3, (ly + ry * 2) / 3])}L${svgPoint(right)}`, 'none', accent, 3);
+        if (connector === 0) {
+          path(`M${-gap} 0H${gap}`, 'none', base, 4.4);
+        } else if (connector === 1) {
+          const dash = gap * 0.135;
+          for (const x of [-gap * 0.63, 0, gap * 0.63]) path(`M${x - dash} 0H${x + dash}`, 'none', base, 3.7);
         } else {
-          path(`M${svgPoint(left)}Q0 ${(left[1] + right[1]) / 2 + 4} ${svgPoint(right)}`, 'none', base, 4);
+          const wave = n(2.6, 4.6);
+          path(`M${-gap} 0 C${-gap * 0.64} 0 ${-gap * 0.44} ${-wave} 0 0
+            S${gap * 0.68} 0 ${gap} 0`, 'none', base, 4.4);
         }
       });
-      return ['paired arches', 'paired loops', 'paired forks'][form];
+      return ['paired arches', 'stacked loops', 'paired forks'][form];
     },
     Tizzy({ n, integer, turn, base, accent, ink, group, path, anchor }) {
-      const rows = integer(5, 8), width = n(26, 32), height = n(48, 59), lean = n(-10, 10);
-      const exponent = n(0.54, 1.17);
-      const center = t => lean * (t - 0.5) + 5 * Math.sin(t * 4);
-      const widthAt = t => 6 + (width - 6) * (1 - t) ** exponent;
-      const yAt = t => (t - 0.5) * height;
-      const edge = side => Array.from({ length: 7 }, (_, i) => {
-        const t = i / 6;
-        return [center(t) + side * widthAt(t) * n(0.70, 1.13), yAt(t) + n(-6, 6)];
+      const form = integer(0, 3);
+      // All passes advance toward the tail. A different lateral reach at
+      // each turn gives the gesture its scribble without retracing a stroke.
+      const gestures = [
+        [[-29,-19],[-6,-18],[23,-16],[3,-11],[-23,-7],[-6,-3],[16,0],[12,6],[4,11],[14,17]],
+        [[-29,-31],[-22,-29],[9,-28],[29,-25],[23,-21],[-8,-17],[-27,-13],[-7,-9],[13,-5],[-8,-1],[-20,3],[-1,7],[-5,11],[12,15],[5,21],[-3,27],[3,32]],
+        [[-30,-32],[-11,-31],[24,-28],[12,-24],[-13,-20],[18,-16],[5,-12],[-10,-8],[12,-4],[1,0],[-4,4],[18,8],[12,14],[5,20],[13,26],[17,31]],
+        [[-25,-29],[-17,-25],[4,-21],[18,-17],[36,-13],[30,-10],[7,-7],[-12,-4],[-29,-1],[-17,2],[5,5],[-18,8],[-8,12],[0,16],[-13,20],[-10,24],[-16,28],[-11,32]],
+      ][form];
+      const wide = n(0.80, 0.96), tall = n(0.75, 0.94), lean = n(-0.10, 0.10);
+      const points = gestures.map(([x, y]) => [x * wide + y * lean + n(-2.9, 2.9), y * tall + n(-0.23, 0.23)]);
+      const rounded = points.map((_, i) => form === 2 ? i % 5 >= 3 : n(0, 1) < 0.73);
+      const spans = points.slice(1).map((end, i) => {
+        const [x, y] = points[i], [ex, ey] = end;
+        const dx = ex - x, rise = (ey - y) / 3;
+        // Both handles stay within this span's forward interval. A rounded
+        // turn has the same forward tangent on both of its adjoining spans.
+        return [[x, y], [x + (rounded[i] ? 0 : dx * 0.30), y + rise],
+          [ex - (rounded[i + 1] ? 0 : dx * 0.30), ey - rise], end];
       });
-      oriented(turn * 180, group, anchor, pin => {
-        const points = [...edge(-1), ...edge(1).reverse()];
-        path(closedSpline(points, 0.17), mixHex(accent, base, 0.38), 'none');
-        let d = `M${svgPoint([center(0) - width * 0.79, yAt(0) + n(0, 9)])}`;
-        const loopRow = integer(0, 2);
-        for (let i = 0; i < rows; i++) {
-          const t = (i + n(0.25, 0.82)) / rows, y = yAt(t), w = widthAt(t), c = center(t);
-          const x1 = c + w * n(0.21, 1.02), x2 = c - w * n(0.38, 1.10);
-          const tip = [x1, y + n(-8, 5)];
-          d += i % 2 ? `L${svgPoint(tip)}`
-            : `C${svgPoint([c - w * 0.32, y - 11])} ${svgPoint([x1 + 5, y - 12])} ${svgPoint(tip)}`;
-          if (i === loopRow) {
-            d += `C${svgPoint([x1 + w * 0.25, y + 14])} ${svgPoint([x1 - w * 0.73, y + 9])} ${svgPoint(tip)}`;
+      oriented(turn * 151 + n(-11, 11), group, anchor, pin => {
+        const wash = mixHex(accent, base, n(0.24, 0.48));
+        const escapes = n(0, 1) < 0.44;
+        const washWidth = escapes ? n(0.71, 0.84) : n(0.97, 1.01);
+        const drift = [escapes ? (n(0, 1) < 0.5 ? -1 : 1) * n(4.1, 6.0) : n(-2.6, 2.6), n(-2.7, 2.7)];
+        // Paint a rounded wash around the same gesture. A shared opaque fill
+        // lets overlapping swaths merge across the spaces between nearby passes.
+        const halo = n(7.8, 8.8), washPhase = n(0, 6.28);
+        let silhouette = '';
+        for (const [i, segment] of spans.entries()) {
+          const count = Math.max(2, Math.ceil(Math.hypot(
+            segment[3][0] - segment[0][0], segment[3][1] - segment[0][1]) / 3.6));
+          for (let k = 0; k < count + Number(i === spans.length - 1); k++) {
+            const t = k / count, u = 1 - t;
+            const [x,y] = segment.reduce(([sx, sy], [px, py], j) => {
+              const factor = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3][j];
+              return [sx + px * factor, sy + py * factor];
+            }, [drift[0], drift[1]]);
+            const washX = x * washWidth;
+            const spread = halo + 1.4 * (1 - (i + t) / spans.length) + 0.64 * Math.sin((i + t) * 1.7 + washPhase);
+            const radius = fmt(Math.min(spread, 51.2 - Math.hypot(washX, y)));
+            silhouette += `M${svgPoint([washX - radius, y])}a${radius} ${radius} 0 1 0 ${2 * radius} 0
+              a${radius} ${radius} 0 1 0 ${-2 * radius} 0Z`;
           }
-          d += i % 3 ? `Q${svgPoint([c, y + n(-8, 7)])} ${svgPoint([x2, y + n(-4, 6)])}`
-            : `L${svgPoint([x2, y + n(-6, 4)])}`;
         }
-        path(d, 'none', ink, n(4.1, 4.7));
-        for (const i of [0, 5, 12]) pin(...points[i]);
+        path(silhouette, wash, 'none');
+        path('M' + svgPoint(points[0]) + spans.map(span => 'C' + span.slice(1).map(svgPoint).join(' ')).join(''),
+          'none', ink, 5.5);
+        const widePoint = points.reduce((current, point) => Math.hypot(...point) > Math.hypot(...current) ? point : current);
+        pin(...points[0]); pin(...widePoint); pin(...points.at(-1));
       });
-      return rows;
+      return ['compact knot', 'rounded fall', 'angular fall', 'side sweep'][form];
     },
     Myrrh({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
       const form = integer(0, 2);
-      const width = n(...[[12, 18], [23, 30], [32, 40]][form]);
-      const depth = n(...[[28, 40], [18, 26], [7, 13]][form]);
-      const rim = -depth * 0.38 + n(-4, 4), rise = n(19, 31), tilt = n(-4, 4);
-      const offset = width * n(-0.26, 0.31);
-      oriented(turn * 26, group, anchor, pin => {
-        const vesselRim = `M${-width} ${rim} Q${-width * 0.2} ${rim + 14} ${width} ${rim + tilt}`;
-        path(`M${-width} ${rim} Q0 ${rim - 15} ${width} ${rim + tilt} Q0 ${rim + 15} ${-width} ${rim}Z`, ink, ink, 3.2);
-        const tuft = [
-          [-width * 0.86, rim + 1], [-width * 0.69, rim - n(6, 13)],
-          [offset - width * 0.24, rim - rise * 0.59], [offset, rim - rise],
-          [offset + width * 0.25, rim - rise * n(0.66, 0.9)], [width * 0.6, rim - n(4, 12)],
-          [width * 0.88, rim + tilt + 3], [0, rim + 7],
-        ];
-        path(closedSpline(tuft, 0.13), accent, ink, 2.8);
-        const dots = integer(4, 7);
+      const w = n(...[[10, 14], [25, 31], [33, 39]][form]);
+      const depth = n(...[[42, 49], [24, 31], [9, 15]][form]);
+      const rim = -depth * 0.44;
+      const left = [-w, rim + (form === 0 ? n(2, 6) : n(-3, 2))];
+      const right = [w, rim + (form === 0 ? n(-8, -4) : n(-4, 4))];
+      const belly = n(-0.20, 0.18) * w, sag = n(...[[7, 10], [8, 12], [7, 11]][form]);
+      const opening = x => {
+        const t = (x + w) / (2 * w);
+        return left[1] * (1 - t) + right[1] * t + 4 * sag * t * (1 - t);
+      };
+      const peak = n(...[[16, 23], [22, 29], [17, 23]][form]);
+      const lean = form === 0 ? n(-0.56, -0.20) : n(-0.22, 0.23);
+      const ridge = [
+        [-w * 0.89, opening(-w * 0.89) - 1],
+        [w * ((lean - 0.23 - 0.89) / 2), rim - peak * n(0.21, 0.42)],
+        [w * (lean - 0.23), rim - peak * n(0.42, 0.68)],
+        [w * lean, rim - peak],
+        [w * (lean + 0.24), rim - peak * n(0.65, 0.93)],
+        [w * 0.67, rim - peak * n(0.24, 0.51)],
+        [w * 0.88, opening(w * 0.88) - 0.9],
+      ];
+      const ridgeY = x => {
+        const i = ridge.findIndex(p => p[0] >= x);
+        const [a, b] = ridge.slice(Math.max(0, i - 1), Math.max(0, i - 1) + 2);
+        const t = (x - a[0]) / (b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * t * t * (3 - 2 * t);
+      };
+      const stemFill = mixHex(accent, '#ffffff', 0.22), vesselFill = mixHex(light, base, 0.34);
+      const end = [belly, rim + depth];
+
+      oriented(turn * (form === 0 ? 20 : 12) + n(-4, 4), group, anchor, pin => {
+        const upper = ridge.slice(1).map((point, i) => {
+          const prev = ridge[i], dx = (point[0] - prev[0]) / 3;
+          return 'C' + [[prev[0] + dx, prev[1]], [point[0] - dx, point[1]], point].map(svgPoint).join(' ');
+        }).join('');
+        const last = ridge.at(-1);
+        path('M' + svgPoint(ridge[0]) + upper + `L${svgPoint([last[0], opening(last[0]) + 4])}
+          Q0 ${rim + sag + 7} ${svgPoint([ridge[0][0], opening(ridge[0][0]) + 4])}Z`, stemFill, accent, 3.2);
+
+        const dots = integer(5, 8);
         for (let i = 0; i < dots; i++) {
-          const t = n(0.2, 0.69);
-          circle(offset * t + width * n(-0.26, 0.25), rim - rise * t, n(1.5, 2.4), ink, 'none');
+          const x = w * Math.max(-0.79, Math.min(0.79,
+            lean + (i / (dots - 1) - 0.5) * (form === 0 ? 0.81 : 1.16) + n(-0.055, 0.055)));
+          const edge = ridgeY(x), lip = opening(x);
+          if (lip - edge > 6) circle(x, edge + (lip - edge) * n(0.26, 0.71), n(1.25, 2.1), ink, 'none');
         }
-        path(vesselRim + `C${width * 0.83} ${rim + depth * 0.88} ${width * 0.49} ${rim + depth} 3 ${rim + depth + 1}
-          C${-width * 0.76} ${rim + depth + 1} ${-width * 0.95} ${rim + depth * 0.72} ${-width} ${rim}Z`, light, ink, 3.5);
-        path(vesselRim, 'none', base, 3.1);
-        pin(-width, rim); pin(width, rim + tilt); pin(offset, rim - rise); pin(3, rim + depth + 1);
+
+        const mouth = 'M' + svgPoint(left) + 'Q' + svgPoint([0, (left[1] + right[1]) / 2 + 2 * sag]) + ' ' + svgPoint(right);
+        const leftWall = left[0] * (form === 0 ? 0.91 : 1.03);
+        const rightWall = right[0] * (form === 0 ? 1.04 : 0.95);
+        path(mouth + 'C' + [[rightWall, rim + depth * 0.60], [end[0] + w * 0.65, end[1]], end].map(svgPoint).join(' ') +
+          'C' + [[end[0] - w * 0.68, end[1]], [leftWall, rim + depth * 0.68], left].map(svgPoint).join(' ') + 'Z',
+          vesselFill, ink, 4.9);
+        pin(...left); pin(...right); pin(...ridge[3]); pin(...end);
       });
       return ['tall vessel', 'cup', 'shallow dish'][form];
     },
     Quark({ n, integer, turn, base, accent, third, ink, group, path, circle, anchor }) {
-      const count = integer(2, 3);
-      const colors = [ink, accent, mixHex(third, '#ffffff', 0.23)];
-      oriented(turn * 180, group, anchor, pin => {
-        for (let i = 0; i < count; i++) {
-          const angle = i * 180 / count + n(-11, 11);
-          const major = n(29, 38), minor = n(9, i === 0 ? 29 : 22);
-          const cx = n(-5, 5), cy = n(-6, 6), phase = n(0, 360);
-          const point = a => {
-            const ripple = 1 + 0.10 * polar(3 * a + phase, 1)[1];
-            const [x, y] = polar(a, ripple);
-            const [u, v] = rotatePoint(angle, major * x, minor * y);
-            return [u + cx, v + cy];
-          };
-          const rim = Array.from({ length: 12 }, (_, j) => point(j * 30));
-          const dot = rim[integer(0, 11)];
+      const form = integer(0, 2);
+      // All orbital axes pass through the same point. Only the loops
+      // and their attached particles are drawn.
+      const directions = [[n(-11, 11), n(78, 101)], [n(-9, 9), n(53, 72), n(112, 135)], [n(-11, 11), n(58, 79)]][form];
+      const main = mixHex(base, ink, 0.45), second = mixHex(accent, '#ffffff', 0.23);
+      const colors = [main, second, mixHex(third, base, 0.17)];
+      const widths = [[n(22, 26), n(34, 39)], [n(29, 36), n(30, 36), n(27, 33)], [n(31, 37), n(31, 38)]][form];
+      const heights = [[n(16, 21), n(8, 11)], [n(10, 14), n(11, 15), n(10, 15)], [n(13, 17), n(12, 18)]][form];
+      oriented(turn * 58 + n(-12, 12), group, anchor, pin => {
+        for (const [i, angle] of directions.entries()) {
+          const major = widths[i], minor = heights[i];
+          const slim = form === 0 && i === 1;
+          const uneven = n(0.027, 0.054), phase = n(0, 360), ripple = n(0, 360);
+          const rim = Array.from({ length: 16 }, (_, j) => {
+            const a = j * 360 / 16;
+            // Even harmonics give opposite points the same irregularity.
+            const radius = 1 + uneven * polar(4 * a + phase, 1)[1] + 0.025 * polar(6 * a + ripple, 1)[0];
+            const [x, y] = polar(a, radius);
+            return rotatePoint(angle, major * x, minor * y);
+          });
           const orbit = closedSpline(rim, 0.17);
-          path(orbit, 'none', mixHex(base, '#000000', 0.62), 5.3);
-          path(orbit, 'none', colors[i], 3.2);
-          circle(...dot, n(3.1, 4.3), colors[i], ink, 1.9);
-          pin(...point(0)); pin(...point(180));
+          const sites = rim.filter(point => Math.hypot(...point) >= 14 && Math.hypot(...point) < 42);
+          const end = sites[integer(0, sites.length - 1)];
+          const [x, y] = end;
+          const normal = Math.atan2(y, x) * 180 / Math.PI;
+          const [dx, dy] = polar(normal, n(1.1, 2.5));
+          const w = n(3.5, slim ? 4.6 : 5.1);
+          path(orbit, 'none', colors[i], slim ? 4.6 : 5.3);
+          if (n(0, 1) < 0.79) {
+            // A small eye overlaps its parent loop instead of floating nearby.
+            group(`translate(${x + dx} ${y + dy}) rotate(${normal + n(13, 38)})`, () => {
+              path(`M${-w} 0Q${-w * 0.83} ${-w * 0.83} 0 ${-w * 0.72}
+                Q${w} ${-w * 0.65} ${w} 0Q${w * 0.67} ${w * 0.83} 0 ${w * 0.79}
+                Q${-w * 0.93} ${w * 0.55} ${-w} 0Z`, 'none', colors[i], 4.0);
+            });
+          } else circle(x + dx, y + dy, w * 0.78, colors[i], 'none');
+          pin(...rim[0]); pin(...rim[8]);
         }
       });
-      return count;
+      return ['narrow and round', 'three orbits', 'crossed pair'][form];
     },
     Velour({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
-      const form = integer(0, 2), width = n(31, 39), height = [n(24, 31), n(14, 21), n(17, 24)][form];
-      const phase = n(0, 360), length = integer(28, 42);
-      const points = Array.from({ length }, (_, i) => {
-        const a = 360 * i / length;
-        const [u, v] = polar(a, 1 + 0.07 * polar(3 * a + phase, 1)[1] + 0.035 * polar(5 * a, 1)[0]);
-        const y = form === 1 ? v * (1 - Math.abs(u) * 0.36) : v;
-        return [u * width, y * height + (form === 2 ? 16 * u * u - 8 : 0)];
+      const form = integer(0, 2);
+      const width = n(...[[28, 33], [34, 38], [33, 38]][form]);
+      const height = n(...[[24, 29], [14, 20], [14, 19]][form]);
+      const phase = n(0, 360), count = integer(25, 34), bend = n(14, 20), lean = n(-4, 5);
+      const polarWarp = (x, y) => {
+        if (form === 1) return [width * Math.sign(x) * Math.abs(x) ** 1.45 + y * lean,
+          height * Math.sign(y) * Math.abs(y) ** 1.64 * (1 - 0.13 * x)];
+        if (form === 2) return [width * x, height * y * (0.82 + 0.36 * x * x) + bend * (x * x - 0.47) + lean * x];
+        return [width * x + lean * y, height * y];
+      };
+      const sample = (angle, radius) => polarWarp(...polar(angle, radius));
+      const outline = Array.from({ length: count }, (_, i) => {
+        const a = i * 360 / count;
+        const radius = 1 + 0.072 * polar(3 * a + phase, 1)[1] + 0.048 * polar(7 * a - phase, 1)[0];
+        return sample(a, radius);
       });
-      oriented(turn * 180, group, anchor, pin => {
-        path(form === 1 ? contour(points, 0.18) : closedSpline(points, 0.16), light, ink, 3.5);
-        for (let i = 0; i < points.length; i++) {
-          const [x, y] = points[i];
-          const [px, py] = points[(i + 1) % length];
-          if (n(0, 1) < 0.14) continue;
-          const a = Math.atan2(x - px, py - y) * 180 / Math.PI + n(-30, 30);
-          const [dx, dy] = polar(a, n(3.3, 8.3));
-          const inset = n(1.2, 2.8) / Math.hypot(dx, dy);
-          path(`M${svgPoint([x - dx * inset, y - dy * inset])}q${svgPoint([dx * 0.7 - dy * 0.23, dy * 0.7 + dx * 0.23])} ${svgPoint([dx, dy])}`, 'none', i % 3 === 0 ? accent : ink, n(2, 2.5));
-          if (i % 8 === 0) pin(x + dx * 0.72, y + dy * 0.72);
+      const coat = mixHex(light, '#ffffff', 0.39);
+      const bristleColor = mixHex(accent, ink, 0.31);
+      oriented(turn * 178 + n(-6, 6), group, anchor, pin => {
+        path(closedSpline(outline, form === 1 ? 0.11 : 0.17), coat, ink, 4.6);
+        const sparse = n(0, 360);
+        for (const [i, root] of outline.entries()) {
+          if (n(0, 1) < 0.12 + 0.33 * Math.max(0, polar(i * 360 / count + sparse, 1)[1])) continue;
+          const [x, y] = root;
+          const [px, py] = outline[(i + count - 1) % count];
+          const [nx, ny] = outline[(i + 1) % count];
+          const normal = Math.atan2(px - nx, ny - py) * 180 / Math.PI;
+          const angle = normal + n(-45, 45);
+          const length = n(3.0, Math.min(9.5, 49.7 - Math.hypot(x, y)));
+          const [dx, dy] = polar(angle, length);
+          const flank = n(-0.32, 0.38);
+          // Start at a spline knot so the bristle shares the actual outline.
+          path(`M${svgPoint(root)}Q${svgPoint([x + dx * 0.61 - dy * flank, y + dy * 0.61 + dx * flank])}
+            ${svgPoint([x + dx, y + dy])}`,
+            'none', i % 3 === 0 ? bristleColor : ink, n(2.1, 3.1));
+          if (i % 7 === 0) pin(x + dx, y + dy);
         }
-        const marks = integer(13, 21);
+
+        const marks = integer(14, 23);
         for (let i = 0; i < marks; i++) {
-          const x = width * n(-0.68, 0.68);
-          const y = height * n(-0.55, 0.55) + (form === 2 ? 16 * (x / width) ** 2 - 8 : 0);
-          if (i % 3) circle(x, y, n(1.05, 1.95), i % 2 ? base : ink, 'none');
-          else path(`M${svgPoint([x, y])}l${svgPoint(polar(n(0, 360), n(2.7, 5.2)))}`, 'none', ink, 1.9);
+          const a = phase + i * 137.508 + n(-17, 17), r = n(0.13, 0.77);
+          const point = sample(a, r), color = i % 3 === 0 ? bristleColor : ink;
+          if (i % 5 < 3) circle(...point, n(1.25, 2.3), color, 'none');
+          else {
+            const theta = a + n(-55, 70), reach = n(0.09, 0.18);
+            const [x, y] = polar(a, r), [dx, dy] = polar(theta, reach);
+            const tip = polarWarp(x - dx, y - dy);
+            path('M' + svgPoint(point) + 'L' + svgPoint(tip), 'none', i % 2 ? color : base, n(2.3, 3.3));
+          }
         }
       });
       return ['rounded', 'tapered', 'curved'][form];
     },
-    Skald({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
-      const form = integer(0, 2), width = n(24, 32), rise = n(16, 26);
-      const cheek = form === 2 ? n(13, 20) : n(4, 9);
-      const band = n(8, 11), dome = `M${-width} 7 C${-width * 0.77} ${-rise} ${width * 0.63} ${-rise - 10} ${width} 5`;
-      oriented(turn * 29, group, anchor, pin => {
-        for (const side of [-1, 1]) {
-          const x = side * width * n(0.60, 0.74), tip = n(26, 34), y = n(-30, -23);
-          const hooked = form === 1;
-          const horn = hooked
-            ? `M${x} -6 C${side * (tip + 5)} -6 ${side * (tip + 6)} ${y - 12} ${side * tip} ${y}
-                Q${side * (tip + 2)} ${y + 20} ${x - side * 7} -10Z`
-            : `M${x} -7 C${side * (tip + 4)} -14 ${side * (tip + 8)} ${y - 13} ${side * tip} ${y}
-                C${side * (tip - 9)} ${y - 3} ${x} ${y + 15} ${x - side * 7} -9Z`;
-          path(horn, accent, ink, 3.4);
-          pin(side * tip, y);
+    Skald({ seed, n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
+      const top = integer(0, 2), bottom = integer(0, 2);
+      const lobed = top === 1, guards = bottom === 1;
+      const stubbed = lobed && random('skald-stubbed-crown:' + seed)() < 0.44;
+      const w = n(...[[25, 30], [24, 29], [26, 31]][top]);
+      const rise = n(...[[20, 24], [31, 39], [21, 28]][top]);
+      const cheek = n(...[[5, 9], [-2, 3], [8, 13]][bottom]);
+      const bend = guards ? n(3.8, 6.0) : n(10, 17);
+      const offset = n(-4, 4), band = n(8, 11);
+      const left = [-w, cheek - offset], right = [w, cheek + offset];
+      const rimControl = svgPoint([0, cheek + bend]);
+      const rim = 'M' + svgPoint(left) + 'Q' + rimControl + ' ' + svgPoint(right);
+      const color = mixHex(accent, base, 0.17);
+      const bottomLeft = guards ? [-w + n(0, 3), n(24, 32)] : [-w - 3, left[1] + band];
+      const bottomRight = guards ? [w - n(0, 3), n(24, 32)] : [w + 3, right[1] + band];
+      const underRim = guards
+        ? 2 * (cheek + band) - (bottomLeft[1] + bottomRight[1]) / 2
+        : cheek + bend + band + 4;
+      const crownLeft = [left, [left[0] + (lobed ? 2 : 6), -rise * 0.48], [-w * 0.51, -rise], [-w * 0.16, -rise + 2]];
+      const crownRight = [crownLeft[3], [w * 0.26, -rise - 5], [right[0] - (lobed ? 0 : 7), -rise * 0.43], right];
+      const sample = (points, t) => {
+        const u = 1 - t, weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
+        return [0, 1].map(axis => points.reduce((sum, p, i) => sum + p[axis] * weights[i], 0));
+      };
+      oriented(turn * (guards ? 23 : 29) + n(-6, 6), group, anchor, pin => {
+        if (stubbed) {
+          const sites = [[crownLeft, 0.66], [crownRight, 0.12], [crownRight, 0.53]];
+          for (const [curve, t] of sites) {
+            const point = sample(curve, t), ahead = sample(curve, t + 0.01);
+            const angle = Math.atan2(ahead[1] - point[1], ahead[0] - point[0]) * 180 / Math.PI;
+            const width = n(3.0, 3.7), height = n(4.3, 5.7);
+            group(`translate(${svgPoint(point)}) rotate(${fmt(angle)})`, () => {
+              path(`M${-width} 2.8 V${-height + 1.1}Q${-width} ${-height} ${-width + 1} ${-height}
+                H${width - 1}Q${width} ${-height} ${width} ${-height + 1.1}V2.8Z`, color, ink, 3.2);
+              path(`M${-width * 0.58} ${-height + 1.35}H${width * 0.4}`, 'none', light, 2.2);
+            });
+            const [dx, dy] = polar(angle - 90, height);
+            pin(point[0] + dx, point[1] + dy);
+          }
+        } else if (lobed) {
+          for (let i = 0; i < 4; i++) {
+            const x = -w * 0.67 + i * w * 0.44 + n(-2.2, 2.2);
+            const y = -rise + 5 + Math.abs(x) * 0.44 + n(-2, 2);
+            const lobe = n(3.2, 4.5);
+            path(`M${x - lobe} ${y + 3} Q${x - lobe - 1} ${y - lobe} ${x} ${y - lobe}
+              Q${x + lobe} ${y - lobe - 1} ${x + lobe} ${y + 2}Z`, color, ink, 3.6);
+          }
+        } else {
+          for (const side of [-1, 1]) {
+            const root = -rise * n(0.44, 0.66), width = w * n(0.59, 0.70);
+            const tipX = top === 0 ? n(29, 34) : n(19, 26);
+            const tipY = top === 0 ? n(-31, -26) : n(-41, -36);
+            const swept = top === 0;
+            const edge = swept
+              ? [[width, root], [width - 4, tipY - 6], [tipX + 5, tipY - 6], [tipX + 4, tipY + 5]]
+              : [[width, root], [width + 1, root - 12], [tipX - 8, tipY + 9], [tipX, tipY]];
+            const inside = swept
+              ? [[width + 7, root + 5], [width + 5, tipY + 1], [tipX - 4, tipY + 1], [tipX, tipY + 8]]
+              : [[width + 8, root + 6], [width + 12, root + 3], [tipX + 9, tipY + 23], [tipX + 8, tipY + 13]];
+            const cap = swept ? [tipX + 3, tipY + 10] : [tipX + 3, tipY + 9];
+            const hook = 'M' + svgPoint(edge[0]) + 'C' + edge.slice(1).map(svgPoint).join(' ') +
+              'Q' + [cap, inside[3]].map(svgPoint).join(' ') + 'C' + inside.slice(0, 3).reverse().map(svgPoint).join(' ') + 'Z';
+            const stripe = amount => Array.from({ length: 10 }, (_, i) => {
+              const t = 0.17 + 0.70 * i / 9;
+              const left = sample(edge, t), right = sample(inside, t);
+              const fraction = 0.40 + amount * Math.sin(Math.PI * i / 9);
+              return left.map((x, j) => x + fraction * (right[j] - x));
+            });
+            group(`scale(${side} 1)`, () => {
+              path(hook, mixHex(color, ink, 0.37), ink, 4.6);
+              const highlights = [...stripe(-0.24), ...stripe(0.27).reverse()];
+              path('M' + highlights.map(svgPoint).join('L') + 'Z', mixHex(color, '#ffffff', 0.58), 'none');
+            });
+            pin(side * tipX, tipY);
+          }
         }
-        path(dome + `L${width + 1} ${cheek + band + 4} Q0 ${cheek + band + 5} ${-width - 3} ${cheek + band + 1}Z`, light, ink, 3.3);
-        path(`M${-width} 7 Q0 ${cheek - 4} ${width} 5L${width + 1} ${cheek + band + 4}
-          Q0 ${cheek + band + 5} ${-width - 3} ${cheek + band + 1}Z`, accent, ink, 3.1);
-        const studs = integer(4, 7);
+
+        const crown = 'M' + svgPoint(left) + 'C' + crownLeft.slice(1).map(svgPoint).join(' ') +
+          'C' + crownRight.slice(1).map(svgPoint).join(' ');
+        path(crown + 'Q' + rimControl + ' ' + svgPoint(left) + 'Z', light, ink, 4.8);
+
+        if (bottom === 0) {
+          const peak = n(-8, 10);
+          path(`M${peak - 13} ${cheek + band + 2} Q${peak - 3} ${cheek + band + 5} ${peak + 3} ${cheek + band + 17}
+            Q${peak + 7} ${cheek + band + 12} ${peak + 14} ${cheek + band - 1}Z`, color, ink, 4.1);
+          pin(peak + 3, cheek + band + 17);
+        }
+        path(rim + 'L' + svgPoint(bottomRight) + 'Q' + svgPoint([0, underRim]) +
+          ' ' + svgPoint(bottomLeft) + 'Z', color, ink, 4.5);
+        const studs = lobed && guards ? integer(4, 7) : 0;
         for (let i = 0; i < studs; i++) {
-          const x = width * (1.63 * (i / (studs - 1) - 0.5));
-          circle(x, (cheek + band) * 0.66 + n(-0.6, 1), n(1.3, 2.1), ink, 'none');
+          const t = 0.10 + i * 0.80 / (studs - 1);
+          const x = w * (2 * t - 1);
+          const baseline = (1 - t) * left[1] + t * right[1];
+          const rimY = baseline + 2 * (1 - t) * t * bend;
+          circle(x, rimY + band * 0.54 + n(-0.7, 1.2), n(1.25, 2.0), ink, 'none');
         }
-        if (n(0, 1) < 0.76) path('M-13 1q4 -7 11 -8 M5 -8q6 2 9 8', 'none', base, 2.6);
-        pin(0, cheek + band); pin(0, -rise * 0.8);
+        if (!lobed && n(0, 1) < 0.86) {
+          const mark = top === 0 ? 'M-14 -2q10 -7 21 -8' : 'M-16 -1Q-11 -6 -6 -9 M1 -1l5 -9 M10 -8q5 2 8 8';
+          path(mark, 'none', ink, 3.4);
+        }
+        pin(...left); pin(...right); pin(0, -rise + 2);
       });
-      return ['horned helmet', 'hooked helmet', 'deep helmet'][form];
+      const topName = stubbed ? 'three crown studs' : ['swept horns', 'lobed crown', 'upright horns'][top];
+      return topName + ' / ' + ['pointed flap', 'ear guards', 'plain rim'][bottom];
     },
-    Umber({ n, integer, turn, base, accent, third, ink, light, group, path, anchor }) {
-      const layers = integer(4, 6), width = n(27, 35), rise = n(39, 52);
-      const colors = [light, accent, third, base, ink, mixHex(accent, ink, 0.55)];
-      oriented(turn * 34, group, anchor, pin => {
+    Umber({ n, integer, turn, base, accent, third, group, path, anchor }) {
+      const slanted = n(0, 1) < 0.52;
+      const layers = integer(5, 6), width = n(29, 34), height = n(33, 42);
+      const drift = slanted ? n(17, 26) : n(-8, 8);
+      const lean = slanted ? n(-0.39, -0.24) : n(-0.12, 0.12);
+      const palette = [mixHex(third, '#ffffff', 0.29), accent, third, base,
+        mixHex(accent, base, 0.38), mixHex(base, '#000000', 0.41)];
+      if (layers === 5) palette.splice(4, 1);
+      const luminance = color => {
+        const [r, g, b] = color.slice(1).match(/../g).map(channel => {
+          const value = parseInt(channel, 16) / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const darkest = palette.map((color, i) => ({ i, light: luminance(color) }))
+        .sort((a, b) => a.light - b.light).slice(0, 2);
+      const colors = palette.filter((_, i) => !darkest.some(band => band.i === i))
+        .concat(darkest.reverse().map(band => palette[band.i]));
+      oriented(turn * (slanted ? 21 : 24), group, anchor, pin => {
+        const bands = [];
         for (let i = 0; i < layers; i++) {
-          const y = rise * (i / (layers - 1) - 0.5);
-          const span = width * n(0.72, 1);
-          const drift = n(-5, 5), lean = n(-6, 6);
-          const strokes = integer(3, 5);
-          for (let j = 0; j < strokes; j++) {
-            const row = y + n(-4.9, 4.9);
-            const start = drift - span + n(-2, 9), end = drift + span - n(-2, 9);
-            const middle = n(-12, 12), bend = n(-8, 8);
-            path(`M${svgPoint([start, row])} Q${svgPoint([start * 0.53, row + bend])} ${svgPoint([middle, row + bend * 0.31])}
-              Q${svgPoint([end * 0.56, row - bend])} ${svgPoint([end, row + lean])}`,
-              'none', colors[i], n(4.2, 7.8), n(0.77, 1));
+          const t = i / (layers - 1), center = drift * (t - 0.5) + n(-2.3, 2.3);
+          const y = height * (t - 0.5) + n(-1.5, 1.5);
+          const span = width * n(0.69, 1.0);
+          const passes = integer(4, 6), thickness = n(12.5, 16.2), inclination = lean + n(-0.07, 0.07);
+          bands.push({ center, y, span, inclination });
+          const point = (x, row) => [center + x, y + row + x * inclination];
+          const initial = point(-span * n(0.66, 0.98), -thickness * 0.47);
+          let d = 'M' + svgPoint(initial);
+          // Round turnarounds connect passes of the same color into a dense band.
+          for (let j = 0; j < passes; j++) {
+            const side = j % 2 ? -1 : 1;
+            const row = thickness * (j / (passes - 1) - 0.5);
+            const x = side * span * n(0.58, 1);
+            const landing = point(x, row + n(-1.1, 1.1));
+            const across = point(-side * span * n(0.22, 0.65), row + n(-4.1, 4.1));
+            const handle = point(x * n(0.26, 0.74), row + n(-3.5, 3.5));
+            d += 'C' + [across, handle, landing].map(svgPoint).join(' ');
+            if (j < passes - 1) {
+              const next = row + thickness / (passes - 1);
+              d += 'Q' + svgPoint(point(x + side * n(0.5, 3.8), (row + next) / 2)) + ' ' +
+                svgPoint(point(x - side * n(1.5, 5.1), next));
+            }
           }
-          if (i < layers - 1 && n(0, 1) < 0.72) {
-            const x = n(-span * 0.72, span * 0.29);
-            path(`M${svgPoint([x, y + 6])}q11 -11 25 -12`, 'none', colors[i + 1], 2.4, 0.92);
+          path(d, 'none', colors[i], n(5.2, 6.8));
+          if (i > 0 && n(0, 1) < 0.83) {
+            const x = n(-0.67, 0.03) * span;
+            path('M' + svgPoint(point(x, n(0.5, 4.2))) + 'Q' +
+              [point(x + span * 0.34, -1.4), point(x + span * n(0.81, 1.20), n(-14, -8))].map(svgPoint).join(' '),
+              'none', colors[i - 1], n(2.5, 3.4));
           }
-          pin(drift + (i % 2 ? -span : span), y);
+          pin(...point((i % 2 ? -1 : 1) * span, 0));
+        }
+
+        // At each boundary, interleave marks in the two neighboring inks.
+        // Their proportions shift across the seam without a third blended fill.
+        const borderStrokes = colors.map(() => []);
+        for (let i = 0; i < bands.length - 1; i++) {
+          const upper = bands[i], lower = bands[i + 1];
+          const left = Math.max(upper.center - upper.span, lower.center - lower.span);
+          const right = Math.min(upper.center + upper.span, lower.center + lower.span);
+          const centerY = (upper.y + lower.y) / 2;
+          const angle = (upper.inclination + lower.inclination) / 2;
+          const marks = integer(9, 12);
+          for (const lane of [-1, 0, 1]) {
+            for (let j = 0; j < marks; j++) {
+              const t = (j + n(0.15, 0.85)) / marks;
+              const x = left + 3 + (right - left - 6) * t;
+              const across = lane * 3.35 + n(-1.65, 1.65);
+              const probability = 0.5 + across * 0.068;
+              const color = n(0, 1) < probability ? i + 1 : i;
+              const y = centerY + angle * (x - (upper.center + lower.center) / 2) + across;
+              const reach = n(4, 10);
+              const tilt = angle + n(-0.28, 0.28);
+              const from = [x - reach / 2, y - tilt * reach / 2];
+              const to = [x + reach / 2, y + tilt * reach / 2];
+              const handle = [x + n(-1.4, 1.4), y + n(-1.15, 1.15)];
+              borderStrokes[color].push('M' + svgPoint(from) + 'Q' + [handle, to].map(svgPoint).join(' '));
+            }
+          }
+        }
+        for (const [i, marks] of borderStrokes.entries()) {
+          path(marks.join(''), 'none', colors[i], 2.65);
         }
       });
-      return layers;
+      return slanted ? 'diagonal stack' : 'layered stack';
     },
     Wrack({ n, integer, turn, base, accent, ink, light, group, path, anchor }) {
       const form = integer(0, 2);
-      oriented(turn * 22, group, anchor, pin => {
+      const stone = mixHex(light, base, 0.15), shadow = mixHex(accent, base, 0.34);
+      const seam = mixHex(base, ink, 0.35);
+      oriented(turn * 20 + n(-5, 5), group, anchor, pin => {
         if (form === 0) {
-          // The missing upper corner and door opening identify a wall remnant.
-          const x = n(-15, -8), y = n(-35, -26), w = n(17, 25);
-          path(`M${x - 10} 24L${x - 13} ${y + 6} ${x - 3} ${y} ${x + 4} ${y + 4} ${x + 13} ${y - 1}
-            ${x + 17} ${y + 12} ${w} ${y + 13} ${w + 2} 22 ${x + 14} 28
-            ${x + 11} 10Q${x + 7} 1 ${x + 2} 10L${x + 2} 28Z`, light, ink, 3.4);
-          path(`M${x - 11} -11l12 -2 15 3 5 -4 M${x - 9} 5l9 2 M${x + 7} -12l1 9 M${x + 18} 7l${w - x - 18} -2`, 'none', base, 2.7);
-          pin(x + 4, y + 4);
+          const w = n(19, 24), top = n(-35, -29), shift = n(-6, 5);
+          const foot = n(21, 26), notch = n(6, 11);
+          const rubbleWall = [
+            [-w - 7, foot - 1], [-w - 2, foot - 8], [-w + 2, foot - 11],
+            [-w + 3, top + 14], [-w, top + 8], [-w + 4, top + 1], [-9, top + 4],
+            [-4, top], [2, top + 5], [9, top + 1], [w - 4, top + 8],
+            [w - 1, top + 17], [w - 4, -3], [w, 6], [w, foot - 4], [w - 6, foot + 2],
+            [shift + 7, foot - 1], [shift + notch * 0.47, 6], [shift + 4, 1],
+            [shift - 3, 5], [shift - notch * 0.49, foot - 2], [-12, foot + 1],
+          ];
+          path(contour(rubbleWall, i => i % 4 === 0 ? 0.34 : 0.15), stone, ink, 3.7);
+          path(`M${-w + 3} ${top + 15}l10 3 10 -2 6 4 M${w - 4} -10l-12 1 -4 -4
+            M${-w + 2} 4l8 1 5 -4 M-9 ${top + 6}l-3 9 2 5 M${w - 9} 11l-3 5 1 5
+            M${-w + 1} ${foot - 7}l6 1 3 -3`, 'none', seam, 2.8);
+          path(`M${-w + 6} ${top + 4}l5 -1 3 4 -3 3 -4 -2Z`, shadow, 'none');
+          pin(-4, top); pin(w, 11);
         } else if (form === 1) {
-          // A toppled column retains its scalloped fluting and broken cap.
-          group(`rotate(${n(42, 65)})`, () => {
-            path('M-10 -33L-5 -30 2 -35 6 -29 11 -28 12 17 19 18 18 25 -19 25 -18 16 -11 17Z', light, ink, 3.4);
-            path('M-5 -23L-4 14 M2 -20L3 -7 2 -4 3 14 M8 -13L8 10 M-16 18L17 20', 'none', base, 2.7);
+          // A block broken from a column. Its foot is badly chipped and its
+          // moulding is short enough to read as a fallen fragment.
+          const angle = n(27, 49), x = n(-3, 4), top = n(-31, -25);
+          const w = n(10, 15), foot = n(17, 22);
+          group(`translate(${x} -2) rotate(${angle})`, () => {
+            const column = [
+              [-w - 5, foot + 2], [-w - 1, foot - 5], [-w + 1, foot - 9], [-w + 2, top + 7],
+              [-w + 5, top + 1], [-3, top + 4], [0, top], [6, top + 2], [w - 3, top + 8],
+              [w - 4, top + 15], [w - 1, 0], [w - 2, foot - 9], [w + 4, foot - 5],
+              [w + 3, foot + 2], [w - 6, foot - 1], [1, foot + 3], [-5, foot],
+            ];
+            path(contour(column, 0.20), stone, ink, 3.7);
+            path(contour([[2, top + 5], [w - 4, top + 9], [w - 1, 3], [w - 2, foot - 9],
+              [w + 4, foot - 5], [3, foot - 5], [4, 7], [1, 2]], 0.12), shadow, 'none');
+            path(`M${-w} ${foot - 6}l6 2 7 -2 8 2 6 -1
+              M-6 ${top + 8}l-2 9 2 5 0 9 M0 ${top + 5}l1 9 -2 4 1 5 M-6 9l3 -3 4 1`, 'none', seam, 2.5);
           });
-        } else {
-          // A sagging arch segment stays visible in the heap.
-          group(`rotate(${n(-29, 28)})`, () => {
-            const top = n(-29, -23);
-            path(`M-26 7 Q-26 ${top} -5 ${top}L4 ${top - 2} 7 ${top + 4}
-              Q21 ${top + 4} 25 -8L15 -3 10 -9Q-5 -23 -13 9L-21 13Z`, light, ink, 3.2);
-            path(`M-21 -9l10 6 M-11 ${top + 1}l5 10 M6 ${top + 4}l-3 8`, 'none', base, 2.8);
-          });
+          pin(x, top + 3);
+        } else if (n(0, 1) < 0.59) {
+          // A short broken arch segment can be embedded in the heap.
+          const rise = n(-22, -17);
+          path(contour([[-26, 11], [-25, 1], [-22, -8], [-16, -12], [-13, -17], [-7, rise],
+            [-3, rise + 3], [3, rise + 1], [7, rise + 6], [4, -8], [-3, -6], [-9, -1], [-14, 8], [-20, 14]],
+            0.18), stone, ink, 3.4);
+          path('M-22 -5l8 4 M-13 -15l6 8', 'none', seam, 2.6);
+          pin(-9, rise + 1);
         }
         const sites = form === 2
-          ? [[-27, 19], [-13, 11], [0, 14], [8, 4], [21, 9], [30, 4], [12, 25]]
-          : [[-30, 23], [-12, 29], [21, 26], [32, 17], [33, 0]];
+          ? [[-27, 16], [-18, 7], [-9, 15], [1, 7], [12, -5], [16, 8], [24, 16], [29, 9]]
+          : form === 1
+            ? [[-26, 16], [-17, 26], [-4, 26], [22, 13], [31, 20], [29, -5]]
+            : [[-29, 12], [-16, 29], [14, 25], [30, 14], [30, -3]];
         for (const [i, [x, y]] of sites.entries()) {
-          const xx = x + n(-3, 3), yy = y + n(-3, 3);
-          const w = n(5, form === 2 ? 13 : 9), h = n(4, form === 2 ? 12 : 8);
-          const angle = n(-52, 52);
-          group(`translate(${xx} ${yy}) rotate(${angle})`, () => {
-            path(`M${-w} ${h * 0.52}L${-w * 0.7} ${-h} 0 ${-h * 0.69} ${w * 0.38} ${-h * 1.02}
-              ${w} ${h * 0.39} ${w * 0.55} ${h} ${-w * 0.48} ${h * 0.82}Z`,
-              i % 2 ? light : mixHex(accent, base, 0.5), ink, 2.6);
-            if (w > 7) path(`M${-w * 0.5} ${-h * 0.73}l${w * 0.21} ${h * 0.7} ${w * 0.83} ${h * 0.34}`, 'none', base, 2.1);
+          if (i > 2 && n(0, 1) < 0.23) continue;
+          const xx = x + n(-3, 3), yy = y + n(-2.5, 2.5);
+          const size = form === 2 && i >= 2 && i <= 5 ? n(0.91, 1.12) : n(0.66, 1.03);
+          const w = n(4, form === 2 ? 10.5 : 8.5) * size;
+          const h = n(3.2, form === 2 ? 10 : 7.1) * size;
+          const mode = integer(0, 2);
+          const shape = mode === 0
+            ? [[-w, -h * 0.6], [-w * 0.52, -h], [w * 0.59, -h * 0.79], [w, -h * 0.24], [w * 0.7, h], [-w * 0.88, h * 0.74]]
+            : mode === 1
+              ? [[-w, h * 0.56], [-w * 0.59, -h * 0.53], [-w * 0.05, -h], [w * 0.30, -h * 0.81], [w * 0.97, h * 0.49], [w * 0.43, h]]
+              : [[-w, -h * 0.49], [-w * 0.54, -h], [-w * 0.02, -h * 0.54], [w * 0.81, -h * 0.68], [w, h * 0.1], [w * 0.49, h], [-w * 0.47, h * 0.78]];
+          group(`translate(${xx} ${yy}) rotate(${n(-57, 59)})`, () => {
+            path(contour(shape, n(0.08, 0.25)), i % 3 ? stone : shadow, ink, 2.7);
+            if (w > 6.2 && n(0, 1) < 0.84) {
+              path(`M${-w * 0.65} ${-h * 0.36}l${w * 0.54} ${h * 0.45} ${w * 0.83} ${-h * 0.19}`, 'none', seam, 2.1);
+            }
           });
           if (i % 2 === 0) pin(xx, yy);
         }
@@ -3449,7 +3857,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Umber', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -4491,6 +4899,9 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
+    const finalFamily = category === 'family' &&
+      /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
+    const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
     return svg.replace(
       /<(path|circle|ellipse|rect|line|polyline|polygon)\b[^>]*\/?>/g,
       (element) => {
@@ -4501,8 +4912,9 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
         if (thumbnail && !filled && width < 2 && !hairline) return '';
-        const weight = hairline ? (thumbnail ? 0.55 : 0.9) : thumbnail
-          ? 1
+        const weight = hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
+          ? (thumbnail ? 0.92 : weightedStroke ? Math.min(3, width * 0.65) : width >= 4 ? 2.2 : 1.75)
+          : thumbnail ? 1
           : category === 'prefix'
             ? Math.max(1.15, Math.min(width, 3))
             : category === 'suffix'
@@ -4610,7 +5022,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Umber', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);

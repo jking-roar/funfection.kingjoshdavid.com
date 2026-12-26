@@ -4,10 +4,9 @@
 
 ## Design specification
 
-- Two or three intersecting orbital-like loops with irregular contours ranging from rounded to elongated.
-- Each loop has a small attached knot or particle.
-- Contrasting colors distinguish individual loops.
-- Vary intersection angles, relative sizes and particle positions; loops may overlap without sharing centers.
+- **Artist clarification:** Draw two or three rough ellipses around one shared central point. Leave the point unmarked.
+- Vary axis angles and aspect ratios. The contours can waver slightly while still reading as ellipses.
+- Use contrasting colors for the orbits. Each orbit can carry a small attached particle or eye along its outer portion.
 
 ## Provenance
 

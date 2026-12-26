@@ -29,7 +29,9 @@ Apply this guidance alongside the individual family specifications and original 
 
 Reviewed the ten source drawings against 20 seeds per family (`final-01` through `final-20`) at 234 and 64 pixels. Isolated specimens used Lunar to make the silhouettes comparable. Composed plates used Lunar, Ochre, Velvet, Vivid and Pithy with Crackle, Nuzzle, Whisper, Tizzy and Vroom. A two-seed contact sheet covered all 58 families.
 
-- Hollow, Murmur and Rhyme needed more contrast on Lunar. Hollow retains separate or offset tips, Murmur has a looped main stroke, and Rhyme has two related ends.
-- Tizzy `final-02` and `final-04` initially looked like evenly spaced hatching. The finished stroke varies its angles, reach and spacing and doubles back to form a loop.
-- Wrack `final-03` initially read as a generic fragment cluster. The rubble variant now includes a surviving arch segment. Broken walls and toppled columns give the other variants recognizable architectural details.
-- Velour was sampled over 160 seeds to check that bristles intersected or stayed inside the body. Wider specimens were also checked against the plate's 52-unit body radius.
+- Hollow uses smoothly curved gap tips. Murmur uses tangent lip openings, short outer contours and an optional cheek dimple. Rhyme reflects the same arc or loop across a solid, dashed or wavy connector.
+- Tizzy uses a single non-crossing scribble over a rounded wash. The ink may extend beyond the wash.
+- Myrrh uses three vessel profiles with dotted plumes. Quark uses slightly uneven ellipses with a shared, unmarked center.
+- Velour bristles start on the body outline. Skald mixes four cap tops and three bottoms. The open hood has a shallow cap seam and the horns have visible interior shading.
+- Umber blends neighboring layers with dithered strokes and keeps the two darkest bands at the bottom. Wrack uses chipped wall remnants, fallen columns and broken masonry heaps.
+- The sketch tool influenced the thickness of the drawn lines. The ten revised renderers use lighter outlines, checked at specimen size and 64 pixels.
