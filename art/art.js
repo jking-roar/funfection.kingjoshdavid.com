@@ -454,6 +454,19 @@
   }
 
   const illustrated = {
+    Wobble({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
+  const form=integer(0,2), b=n(19,24), t=b*([n(.88,1.02),n(.70,.85),n(.56,.78)][form]);
+  const h=b*[n(2.8,3.4),n(1.9,2.3),n(2.3,2.8)][form], y=-h/2, z=h/2, e=t*n(.26,.48), f=b*n(.19,.28), bow=n(-.07,.09)*b;
+  const a=([n(-28,-12),n(-6,6),n(13,28)][form]);
+  group(`rotate(${a})`,()=>{
+   path(`M${-t} ${y} Q${-t-bow} 0 ${-b} ${z} C${-b*.85} ${z+f*1.3} ${b*.85} ${z+f*1.3} ${b} ${z} Q${t+bow} 0 ${t} ${y} Z`,light,ink,2.6);
+   path(`M${-t} ${y} C${-t*.87} ${y-e*1.3} ${t*.77} ${y-e*1.1} ${t} ${y} C${t*.84} ${y+e*1.08} ${-t*.85} ${y+e*1.35} ${-t} ${y}Z`,accent,ink,2.6);
+   for(const side of (form===0?[1]:[-1,1])) { const count=integer(2,3); for(let i=0;i<count;i++){const q=side*(b+5+i*4),v=(side>0?-1:1)*h*.17-i*5, len=n(8,19);path(`M${q} ${v-len/2} Q${q+side*n(1,3)} ${v} ${q+side*n(-1,1)} ${v+len/2}`,'none',base,2.5);}}
+  });
+  const r=a*Math.PI/180; for(const [x,v] of [[-b*.65,5],[b*.65,8],[0,y]])anchor(x*Math.cos(r)-v*Math.sin(r),x*Math.sin(r)+v*Math.cos(r));
+  return ['narrow leaning','squat flared','tapered leaning'][form];
+ },
+
     Drizzle({ n, integer, turn, base, light, ink, anchor, group, path }) {
       const form = integer(0, 2);
       const droplets = form === 2;
@@ -2951,7 +2964,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -4148,7 +4161,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -4187,7 +4200,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
