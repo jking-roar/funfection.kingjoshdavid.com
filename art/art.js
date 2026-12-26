@@ -1154,14 +1154,33 @@
       };
       const left = side(-1), right = side(1);
       const center = [cx+n(-0.6,0.6),cy+n(-0.6,0.6)];
-      const gap = n(44,53), axis = 90-offset;
-      const start = axis + gap, sweep = 360 - 2*gap;
+      const opening = n(44,53), axis = 90-offset;
       const warp = n(-1,1);
-      const haloStroke = Array.from({length: 49}, (_,i) => {
-        const angle = start+sweep*i/48;
+      const haloPoint = angle => {
         const [x,y] = polar(angle, halo+warp*Math.cos(angle*Math.PI/90));
-        return svgPoint([center[0]+x,center[1]+y]);
+        return [center[0]+x,center[1]+y];
+      };
+      const flank = ({ a, b, foot }) => Array.from({length: 25}, (_,i) => {
+        const t = i / 24, u = 1 - t;
+        return apex.map((v,k) => v*u**3 + 3*a[k]*u*u*t + 3*b[k]*u*t*t + foot[k]*t**3);
       });
+      const nearFlank = (point, samples) => samples.slice(1).some(([x,y],i) => {
+        const [ax,ay] = samples[i], dx = x-ax, dy = y-ay;
+        const px = point[0]-ax, py = point[1]-ay;
+        const t = Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy)));
+        return Math.hypot(px-t*dx,py-t*dy) < 3.2;
+      });
+      // Extend each end independently so the opening follows the actual
+      // flanks on a leaning or squat tower as well as a straight one.
+      const edge = (sign, side) => {
+        const samples = flank(side);
+        let gap = opening;
+        while (gap > 1 && !nearFlank(haloPoint(axis+sign*(gap-1)),samples)) gap--;
+        return gap;
+      };
+      const start = axis + edge(1,left), finish = axis + 360 - edge(-1,right);
+      const haloStroke = Array.from({length: 57}, (_,i) =>
+        svgPoint(haloPoint(start+(finish-start)*i/56)));
       oriented(turn * 8, group, anchor, pin => {
         path('M' + svgPoint(apex) + 'C' + [left.a,left.b,left.foot].map(svgPoint).join(' ')
           + 'Q' + svgPoint([tilt,bottom+n(-2,3)]) + ' ' + svgPoint(right.foot)
