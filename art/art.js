@@ -1815,11 +1815,13 @@
   }
   return ['cwm',form,count,Math.round(aspect*100)].join('-');
 },
-    Cinder({ n, integer, turn, base, light, ink, third, anchor, path }) {
+    Cinder({ drive, n, integer, turn, base, light, ink, third, anchor, path }) {
   const form=integer(0,3), count=[4,3,6,4][form];
   const aspect=form===2?n(1.35,1.8):form===1?n(.87,1.12):n(.65,.88);
   const rx=47*Math.min(1,aspect),ry=47/Math.max(1,aspect);
-  const gap=n(2.2,2.8);
+  const nominalGap=n(2.2,2.8);
+  const displayScale=Math.max(.01,drive?.displayScale ?? 1);
+  let gap=nominalGap;
   const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], add=(a,b)=>[a[0]+b[0],a[1]+b[1]], mul=(a,t)=>[a[0]*t,a[1]*t];
   const cross=(a,b)=>a[0]*b[1]-a[1]*b[0], dot=(a,b)=>a[0]*b[0]+a[1]*b[1], len=a=>Math.hypot(...a);
   const area=p=>p.reduce((s,a,i)=>s+cross(a,p[(i+1)%p.length]),0)/2;
@@ -1924,17 +1926,27 @@
       if(!success)break;
     }
     if(cells.length!==count)continue;
+    // Widen the inset for smaller specimens, keeping the original partition as a safe fallback.
+    const desiredGap=Math.max(nominalGap,Math.min(5.5,3.2/displayScale));
+    gap=nominalGap;
     pockets=cells.map(p=>inset(p,gap,outer));
     if(pockets.some(p=>!p)||pockets.some(p=>p.some(v=>!inside(outer,v))||separation(p,outer)<gap*.97))continue;
     if(pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<gap*.96||inside(p,q[0])||inside(q,p[0])))))continue;
+    for(let candidate=desiredGap;candidate>nominalGap+.01;candidate-=.15){
+      const wider=cells.map(p=>inset(p,candidate,outer));
+      if(wider.some(p=>!p)||wider.some(p=>p.some(v=>!inside(outer,v))||separation(p,outer)<candidate*.97))continue;
+      if(wider.some((p,i)=>wider.some((q,j)=>j>i&&(separation(p,q)<candidate*.96||inside(p,q[0])||inside(q,p[0])))))continue;
+      pockets=wider;gap=candidate;break;
+    }
     break;
   }
   if(!pockets||pockets.length!==count||pockets.some(p=>!p)||pockets.some(p=>separation(p,outer)<gap*.97)||pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<gap*.96||inside(p,q[0])||inside(q,p[0])))))throw Error('Cinder partition failed');
   const pose=turn*180, project=p=>rotatePoint(pose,...p);
   const polygon=p=>'M'+p.map(v=>project(v).map(fmt).join(' ')).join('L')+'Z';
-  path(polygon(outer),light,ink,1.2);
+  const strokeFactor=Math.min(1,gap*displayScale/3.2);
+  path(polygon(outer),light,ink,1.2*strokeFactor);
   const pocket=mixHex(base,third,.42);
-  for(const p of pockets)path(polygon(p),pocket,ink,0.8);
+  for(const p of pockets)path(polygon(p),pocket,ink,0.8*strokeFactor);
   for(let i=0;i<6;i++){
     const p=project(outer[Math.floor(i*outer.length/6)]);
     anchor(...p,Math.atan2(p[1],p[0])*180/Math.PI);
@@ -4034,6 +4046,7 @@
         bits.push('</g>');
       };
       bits.push(`<g data-family-body="0" transform="${transform}" color="${ink}">`);
+      if (name === 'Cinder') drive = { ...drive, displayScale: size * (drive?.instanceScale ?? 1) * (drive?.viewportWidth ?? 320) / 800 };
       const variant = illustrated[name]({
         drive, seed, n, integer, turn, palette, base, accent, third, ink, light, anchor, group, path, circle, line, rect,
       });
@@ -5176,6 +5189,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         }
         if (family === 'Ripple') drive = { rippleBoundary:boundary, instance };
         if (family === 'Tizzy') drive = { background: bg };
+        if (family === 'Cinder') drive = { instanceScale: fmt(instance.scale), viewportWidth: options.viewportWidth ?? (thumbnail ? 96 : 320) };
         // Each specimen independently selects a primary prefix color and hue.
         // Rotate the palette roles together so a specimen's parts remain coherent.
         const specimenColors = paletteFor(prefix, instanceSeed).colors;
