@@ -90,7 +90,7 @@
     Quiver: ['quiver', 18, 35, 0, 'A strapped case with an oval mouth and a fan of slender rods'],
     Ripple: ['ripple', 7, 45, 0, 'Curved wavefronts around a single source or a merged pair of sources'],
     Sprocket: ['gear', 7, 58, 12, 'A toothed wheel with a central axis, sometimes with a ring of holes or a chain'],
-    Tangle: ['tangle', 11, 75, 0, 'A closed interwoven cord with three to six seeded anchors and smooth curved joins'],
+    Tangle: ['tangle', 11, 75, 0, 'Loose wandering strands attached to one or two small knots'],
     Umber: ['strata', 12, 48, 0, 'Six stacked undulating strata with alternating stroke thicknesses'],
     Velour: ['tuft', 20, 33, 0, 'A fan of fifteen curved translucent plush fibers'],
     Wobble: ['blob', 9, 64, 5, 'A translucent soft blob with three to seven irregular rounded lobes'],

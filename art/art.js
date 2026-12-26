@@ -1314,6 +1314,62 @@
       });
       return ['one-sided waves','closed rings','paired sources'][form];
     },
+    Tangle({ n, integer, turn, base, accent, ink, anchor, group, path }) {
+      const form = integer(0,2), rotation = turn*(form===0?46:25);
+      const knots = form===1 ? [[n(-14,-12),n(-3,2)],[n(10,14),n(-2,3)]]
+        : [[n(-3,2),form===2?n(-19,-15):n(-3,3)]];
+      const r = form===2 ? n(3.2,4.9) : n(3.4,5.1);
+      const at = (knot,angle,radius) => polar(angle,radius).map((v,i)=>v+knot[i]);
+      const strands = [];
+      const loose = (knot,angle,length,amplitude = 12) => {
+        const twist = n(-amplitude,amplitude);
+        const count = integer(3,4);
+        strands.push(Array.from({length:count+1},(_,i)=>{
+          const t=i/count, bend=i===0?0:Math.sin(i*2.1+twist*0.13)*amplitude*n(0.35,0.9)+twist*t*0.35;
+          return at(knot,angle+bend,r*0.65+length*t);
+        }));
+      };
+      if (form===0) {
+        const direction = n(-72,-48);
+        for (const step of [-16,17,150,185,219]) loose(knots[0],direction+step,n(26,41),10.5);
+      } else if(form===1) {
+        const [left,right] = knots;
+        strands.push([left,[-5,n(-4,0)],[4,n(0,3)],right]);
+        if(n(0,1)<0.81) strands.push([left,[left[0]+4,n(-17,-12)],[right[0]-6,n(-23,-13)],right]);
+        for (const angle of [154,207]) loose(left,angle,n(20,29),12);
+        for (const angle of [16,75]) loose(right,angle,n(21,30),12);
+      } else {
+        const [knot] = knots;
+        const [x,y] = knot;
+        strands.push([
+          at(knot,109,r*0.65),[x-12,y+12],[x+n(-27,-22),y+27],[x+n(-22,-15),y+36],
+          [x+3,y+40],[x+n(17,23),y+32],[x+19,y+23],[x+10,y+25],[x+7,y+20],
+          [x+4,y+10],at(knot,61,r*0.65),
+        ]);
+        for (const angle of [-8,24]) loose(knot,angle,n(19,34),9);
+        loose(knot,104,n(17,25),6);
+      }
+      const stroke = points => {
+        const at = i => points[Math.max(0,Math.min(i,points.length-1))];
+        let d = 'M'+svgPoint(points[0]);
+        for(let i=0;i<points.length-1;i++){
+          const a=at(i-1),b=at(i),c=at(i+1),e=at(i+2);
+          d+='C'+[b.map((v,k)=>v+(c[k]-a[k])*0.14),c.map((v,k)=>v-(e[k]-b[k])*0.14),c].map(svgPoint).join(' ');
+        }
+        return d;
+      };
+      oriented(rotation,group,anchor,pin=>{
+        for(const points of strands) path(stroke(points),'none',base,n(2.1,3.3));
+        for(const knot of knots) {
+          const phase = n(0,360);
+          const shell = Array.from({length:7},(_,i)=>at(knot,phase+i*360/7,r*n(0.74,1.24)));
+          path(closedSpline(shell,0.1),accent,ink,2.6);
+        }
+        const picks = form===1 ? strands.slice(-4).filter((_,i)=>i%2===0) : form===2?strands.slice(1,3):[strands[0],strands[3]];
+        for(const points of picks) pin(...points[Math.floor(points.length/2)]);
+      });
+      return ['opposing threads','linked knots','returning loop'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2842,28 +2898,6 @@
             }
             break;
           }
-          case 'tangle': {
-            // Seeded interwoven cord with smooth joins and fixed attachment endpoints.
-            const loops = Math.floor(n(3, 7));
-            const anchors = [[-50, 0], [48, 10]];
-            for (let k = 2; k < loops; k++) {
-              const a = n(0, Math.PI * 2), radius = n(18, 45);
-              anchors.push([Math.cos(a) * radius, Math.sin(a) * radius]);
-            }
-            const tangents = anchors.map(([x, y]) => {
-              const a = n(0, Math.PI * 2), length = n(28, 65);
-              return [Math.cos(a) * length, Math.sin(a) * length];
-            });
-            let d = 'M' + anchors[0].map(fmt).join(' ');
-            for (let k = 0; k < anchors.length; k++) {
-              const j = (k + 1) % anchors.length;
-              const [x, y] = anchors[k], [u, v] = anchors[j];
-              const [dx, dy] = tangents[k], [du, dv] = tangents[j];
-              d += 'C' + [x + dx, y + dy, u - du, v - dv, u, v].map(fmt).join(' ');
-            }
-            path(d + 'Z', 'none', 'currentColor', 3);
-            break;
-          }
           case 'strata':
             for (let k = 0; k < 6; k++)
               path(
@@ -3962,7 +3996,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
