@@ -454,6 +454,32 @@
   }
 
   const illustrated = {
+    Zephyr({n,integer,turn,base,accent,ink,path,anchor,group}) {
+  const form=integer(0,2), angle=form===0?n(65,105):form===1?n(-8,8):n(-23,23), gap=form===2?n(9.75,11.7):n(8.45,11.05);
+  // Independent radius samples; stagger endpoints rather than shrinking a particular stroke.
+  const radii=Array.from({length:3},()=>n(5.2,9.2));
+  const make=(i,x,end,sign,r,bend,sweep)=>{
+    const y=(i-1)*gap,len=x-end,pts=[],samples=[];
+    for(let j=0;j<=30;j++){const t=j/30,u=1-t;samples.push([u**3*x+3*u*u*t*(x-len*.30)+3*u*t*t*(end+len*.25)+t**3*end,y+bend*(u**3+3*u*u*t)]);}
+    for(let j=0;j<=40;j++){const t=j/40,a=sweep*t,rad=r*(1-.40*t*t);pts.push([end-rad*Math.sin(a),y+sign*(r-rad*Math.cos(a))]);}
+    let d=`M${x} ${y+bend} C${x-len*.30} ${y+bend} ${end+len*.25} ${y} ${end} ${y}`;
+    const at=j=>pts[Math.max(0,Math.min(40,j))];for(let j=0;j<40;j++){const a=at(j-1),b=at(j),c=at(j+1),e=at(j+2);d+='C'+[b.map((v,k)=>v+(c[k]-a[k])/6),c.map((v,k)=>v-(e[k]-b[k])/6),c].map(p=>p.join(' ')).join(' ');}
+    return {d, samples:samples.concat(pts),anchor:[x-len*.35,y]};
+  };
+  const clear=(a,b)=>a.samples.every(p=>b.samples.every(q=>(p[0]-q[0])**2+(p[1]-q[1])**2>=4.2**2));
+  let strokes;
+  for(let attempt=0;attempt<120;attempt++){
+    const ends=form===2?[-n(2,18),-n(12,31),-n(2,18)]:[-n(10,34),-n(14,40),-n(10,34)];
+    const ss=radii.map((r,i)=>make(i,n(30,37),ends[i],n(0,1)<.5?-1:1,r,n(-.7,.7),n(3.6,4.65)));
+    if(clear(ss[0],ss[1])&&clear(ss[0],ss[2])&&clear(ss[1],ss[2])){strokes=ss;break;}
+  }
+  // Guaranteed separated layout: outer curls point away; middle starts well beyond both.
+  if(!strokes)strokes=radii.map((r,i)=>make(i,34,i===1?-40:-10,i===0?-1:1,r,0,4.1));
+  group(`rotate(${angle})`,()=>strokes.forEach((s,i)=>path(s.d,'none',i===1?base:ink,n(2.2,3.0))));
+  const a=angle*Math.PI/180;for(const {anchor:[x,y]} of strokes)anchor(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a));
+  return ['upright staggered','long horizontal','compact'][form];
+ },
+
     Xebec({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
   const form=integer(0,2), w=n(38,43), bottom=31, tilt=n(-9,9);
   const masts=form===0?[[-19,n(29,40),n(20,27)],[12,n(58,66),n(30,38)]]:form===1?[[-17,n(54,64),n(19,25)],[23,n(62,72),n(23,30)]]:[[-25,n(39,48),n(17,23)],[0,n(62,70),n(29,34)],[25,n(42,51),n(17,23)]];
@@ -4180,7 +4206,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
