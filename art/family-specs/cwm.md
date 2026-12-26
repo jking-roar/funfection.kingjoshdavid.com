@@ -1,11 +1,7 @@
-# Cwm — parameterization proposal
+# Cwm — parameterization
 
 ![Original hand-drawn reference](../drawn/cwm.png)
 
-Status: proposed; numerical ranges are initial tuning values.
+Rounded mountains or valleys inside a rounded irregular pebble. Every specimen has a continuous rounded W dividing the entire body from one perimeter edge to the other. Vary the valley depths, crest height, lateral spacing, aspect and rotation without losing the W silhouette. Fill the two regions with distinct prefix palette colors. Additional outer lines follow the local curvature of the perimeter, tangential to it, rather than duplicating the central W. Keep them inside their respective regions and avoid intersections.
 
-Rounded irregular pebble containing nested open valley/crest contours. Three sketches show shallow nested U curves, a tall inverted crest, and a wide basin with interrupted shorter curves. Aspect 0.65–1.45; 2–5 correlated contours; amplitude 0.12–0.45 of body height; vary valley offset, asymmetry, slope and truncation. Generate a shared smooth warped profile and offset/scale its nested copies, clipping at silhouette where appropriate. Some ends meet rim; others end cleanly inside; no crossings. Main body filled with prefix palette, optional complementary broad bands, inner lines contrasting. Adornments on broad quiet regions or perimeter, avoiding contour congestion.
-
-## Validation
-
-Use deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements and no accidental clipping. Compare all reference variants and inspect 100 seeds at Lab scale before integration.
+Use deterministic seeds, existing suffix anchors, and visible strokes at Lab scale. Visual validation against the original sketches remains necessary.
