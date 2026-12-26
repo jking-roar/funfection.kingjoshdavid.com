@@ -3300,7 +3300,9 @@
           const flourish=({x,y,angle,curved,gHook},original)=>{
             if (gHook) {
               const {reach,drop}=gHook;
-              path(`M${x} ${y}C${x-reach} ${y} ${x-reach} ${y+drop} ${x} ${y+drop} Q${x+3} ${y+drop} ${x+5} ${y+drop-3}`,'none',base,4);
+              group(`translate(${x} ${y}) rotate(180) scale(1 -1)`,()=>{
+                path(`M0 0H1C${reach} 0 ${reach} ${drop} 0 ${drop} Q-3 ${drop} -5 ${drop-3}`,'none',base,4);
+              });
               return;
             }
             const [dx,dy]=polar(angle,1);
