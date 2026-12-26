@@ -2728,19 +2728,49 @@
         }
         const brightness = c => c.slice(1).match(/../g).reduce((sum,x,i)=>sum+parseInt(x,16)*[0.21,0.72,0.07][i],0);
         const water=mixHex([...palette].sort((a,b)=>brightness(b)-brightness(a))[0],'#ffffff',0.42);
+        if (form===2) {
+          const leftPeak = [n(-18,-12), n(-50,-41)];
+          const rightPeak = [n(34,42), n(-47,-34)];
+          const bayEdge = n(-48,-42);
+          const bayDepth = n(29,36);
+          const leftFoot = n(-10,-3);
+          const bend = n(16,23);
+          const rockStep = n(2,5);
+
+          // Use the rock edges for the shared shores, then close the water
+          // around the open lobe at the foot of the left outcrop.
+          const inlet = [-7,-17];
+          const lip = [-38,9];
+          const rightFoot = [-16,bayDepth];
+          const rightShoulder = [bend-1,-7];
+          const leftShore = `C-6 -10 ${leftFoot-1} -4 ${leftFoot} -1
+            C-17 1 -29 4 ${lip.join(' ')}`;
+          const rightShore = `C6 ${bayDepth-2} ${bend+13} 10 ${rightShoulder.join(' ')}`;
+          path(`M${inlet.join(' ')}${leftShore}
+            C${bayEdge} 14 ${bayEdge-3} 23 ${bayEdge+1} ${bayDepth-7}
+            C${bayEdge+7} ${bayDepth+2} -24 ${bayDepth+5} ${rightFoot.join(' ')}
+            ${rightShore} C${bend-7} -14 1 -17 ${inlet.join(' ')}Z`, water);
+          path(`M${inlet.join(' ')}${leftShore}
+            L-32 -3 -29 -13 ${-29+rockStep} -16 -24 -30
+            Q${leftPeak[0]-4} ${leftPeak[1]+4} ${leftPeak.join(' ')}
+            C${leftPeak[0]+6} ${leftPeak[1]+1} -10 -30 ${inlet.join(' ')}Z`, base);
+          path(`M${rightFoot.join(' ')}${rightShore}
+            L${bend+3} -18 ${bend+7} -24 ${bend+6} -28
+            Q${rightPeak[0]-5} ${rightPeak[1]+1} ${rightPeak.join(' ')}
+            Q${rightPeak[0]+5} ${rightPeak[1]-3} 43 -20
+            L44 2 ${44-rockStep} 7 44 23 45 38
+            Q49 49 37 46 L10 38 -5 ${bayDepth+3}Z`, third);
+          pin(...leftPeak); pin(...rightPeak); pin(...lip); pin(45,38);
+          return;
+        }
+
         const left=[n(-45,-30),n(-50,-35)], right=[n(32,45),n(-54,-40)];
-        const w=form===1?n(6,10):n(12,17);
-        const bank = side => {
-          const x=side*w;
-          return form===1 ? `M${x-9} -14 l16 9 -9 9 12 6 -8 8 7 6 -14 10`
-            : `M${x-6} -15 C${x+31} -8 ${x+20} 24 ${x-12} 31`;
-        };
-        // Both banks cover the edges of the same water surface.
-        const rim = x => form===1 ? [[x-9,-14],[x+7,-5],[x-2,4],[x+10,10],[x+2,18],[x+9,24],[x-5,34]] : [[x-6,-15],[x-12,31]];
-        if (form===1) path('M'+[...rim(-w),...rim(w).reverse()].join('L')+'Z',water,'none');
-        else path(bank(-1)+`L${w-12} 31 C${w+20} 24 ${w+31} -8 ${w-6} -15Z`,water,'none');
-        path(bank(-1)+`L-48 43 Q-48 12 ${left}Z`,base);
-        path(bank(1)+`L48 45 Q49 0 ${right}Z`,third);
+        const w=n(6,10);
+        const bank = x => `M${x-9} -14 l16 9 -9 9 12 6 -8 8 7 6 -14 10`;
+        const rim = x => [[x-9,-14],[x+7,-5],[x-2,4],[x+10,10],[x+2,18],[x+9,24],[x-5,34]];
+        path('M'+[...rim(-w),...rim(w).reverse()].join('L')+'Z',water,'none');
+        path(bank(-w)+`L-48 43 Q-48 12 ${left}Z`,base);
+        path(bank(w)+`L48 45 Q49 0 ${right}Z`,third);
         pin(...left); pin(...right); pin(-48,43); pin(48,45);
       });
       return form;
