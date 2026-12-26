@@ -1932,9 +1932,9 @@
   if(!pockets||pockets.length!==count||pockets.some(p=>!p)||pockets.some(p=>separation(p,outer)<gap*.97)||pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<gap*.96||inside(p,q[0])||inside(q,p[0])))))throw Error('Cinder partition failed');
   const pose=turn*180, project=p=>rotatePoint(pose,...p);
   const polygon=p=>'M'+p.map(v=>project(v).map(fmt).join(' ')).join('L')+'Z';
-  path(polygon(outer),light,ink,2.3);
+  path(polygon(outer),light,ink,1.2);
   const pocket=mixHex(base,third,.42);
-  for(const p of pockets)path(polygon(p),pocket,ink,1.5);
+  for(const p of pockets)path(polygon(p),pocket,ink,0.8);
   for(let i=0;i<6;i++){
     const p=project(outer[Math.floor(i*outer.length/6)]);
     anchor(...p,Math.atan2(p[1],p[0])*180/Math.PI);
