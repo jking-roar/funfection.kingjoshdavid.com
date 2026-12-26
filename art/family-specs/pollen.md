@@ -1,11 +1,11 @@
-# Pollen — parameterization proposal
+# Pollen — parameterization
 
 ![Original hand-drawn reference](../drawn/pollen.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-Rounded central body with radiating thin stalks and small terminal cups, loops or rounded polygonal nodes. Four variants range from tiny hub with long irregular stalks to larger oval hub with sparse detached tips. Hub diameter 20–55% overall span; 5–9 stalks with stratified angular positions ±15 degrees, length 0.3–1.8 hub radius; terminal diameter 0.15–0.4 hub diameter. Terminal forms closed or open cup, some stalks bare or separated by small gap; optional 1–3 short irregular interior marks, omit on tiny hub. Stalks mildly curved, no crossings; nodes clear of hub and neighboring nodes. Prefix fills for hub and closed terminals, contrasting lines; suffix sites on hub rim or stalks without replacing defining terminal nodes.
+Four profiles vary from a small hub to a broad grain, a sparse detached oval and an uneven radial cluster. Five to nine stalks leave the hub rim at jittered angles. Their ends can be open cups, round caps, rounded polygonal caps or bare tips. Some caps have a visible gap between stalk and node. Short interior marks are omitted from the smallest hub. Suffix sites sit on the hub rim between stalks.
 
 ## Validation
 
-Deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Compare all reference variants and 100 seeds at Lab scale.
+Compare the seeded variants at specimen and thumbnail sizes. Check repeatability, component counts, path intersections and clearance where relevant, suffix landmarks, and plate crop clearance.
