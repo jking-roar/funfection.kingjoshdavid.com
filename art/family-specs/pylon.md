@@ -1,11 +1,11 @@
-# Pylon — parameterization proposal
+# Pylon — parameterization
 
 ![Original hand-drawn reference](../drawn/pylon.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-A tapering triangular tower with a closed round node at its apex and one larger open halo arc around node, gap facing tower. Three sketches range from tall narrow straight tower to leaning curved tower and squat triangle. Tower height/base width 0.8–3.0; apex offset ±25% base width, side curvature mild; base slightly curved or straight. Node diameter 0.3–0.8 base width; halo radius 1.5–2.4 node radius, sweep 250–320 degrees, centered approximately on node. Tower joins node at lower edge with no unwanted overlap; halo gap clears tower sides, halo and node never touch. Prefix fills for tower and node, contrasting halo stroke; suffix sites on tower flanks/base or inside broad tower, not in halo gap.
+A tall narrow tower, a curved leaning tower and a squat triangle taper to a closed round node. A larger open halo surrounds the node, with its opening facing the tower. The tower meets the lower edge of the node, and the halo has a separate open contour. The flanks, base curve, node radius, halo and lean vary within each silhouette. Suffix sites sit at the tower flanks below the halo.
 
 ## Validation
 
-Deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Compare all reference variants and 100 seeds at Lab scale.
+Compare the seeded variants at specimen and thumbnail sizes. Check repeatability, component counts, path intersections and clearance where relevant, suffix landmarks, and plate crop clearance.
