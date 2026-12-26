@@ -3275,6 +3275,37 @@
       });
       return count;
     },
+    Velour({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
+      const form = integer(0, 2), width = n(31, 39), height = [n(24, 31), n(14, 21), n(17, 24)][form];
+      const phase = n(0, 360), length = integer(28, 42);
+      const points = Array.from({ length }, (_, i) => {
+        const a = 360 * i / length;
+        const [u, v] = polar(a, 1 + 0.07 * polar(3 * a + phase, 1)[1] + 0.035 * polar(5 * a, 1)[0]);
+        const y = form === 1 ? v * (1 - Math.abs(u) * 0.36) : v;
+        return [u * width, y * height + (form === 2 ? 16 * u * u - 8 : 0)];
+      });
+      oriented(turn * 180, group, anchor, pin => {
+        path(form === 1 ? contour(points, 0.18) : closedSpline(points, 0.16), light, ink, 3.5);
+        for (let i = 0; i < points.length; i++) {
+          const [x, y] = points[i];
+          const [px, py] = points[(i + 1) % length];
+          if (n(0, 1) < 0.14) continue;
+          const a = Math.atan2(x - px, py - y) * 180 / Math.PI + n(-30, 30);
+          const [dx, dy] = polar(a, n(3.3, 8.3));
+          const inset = n(1.2, 2.8) / Math.hypot(dx, dy);
+          path(`M${svgPoint([x - dx * inset, y - dy * inset])}q${svgPoint([dx * 0.7 - dy * 0.23, dy * 0.7 + dx * 0.23])} ${svgPoint([dx, dy])}`, 'none', i % 3 === 0 ? accent : ink, n(2, 2.5));
+          if (i % 8 === 0) pin(x + dx * 0.72, y + dy * 0.72);
+        }
+        const marks = integer(13, 21);
+        for (let i = 0; i < marks; i++) {
+          const x = width * n(-0.68, 0.68);
+          const y = height * n(-0.55, 0.55) + (form === 2 ? 16 * (x / width) ** 2 - 8 : 0);
+          if (i % 3) circle(x, y, n(1.05, 1.95), i % 2 ? base : ink, 'none');
+          else path(`M${svgPoint([x, y])}l${svgPoint(polar(n(0, 360), n(2.7, 5.2)))}`, 'none', ink, 1.9);
+        }
+      });
+      return ['rounded', 'tapered', 'curved'][form];
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3397,16 +3428,6 @@
                 'none',
                 'currentColor',
                 3 + (k % 2),
-              );
-            break;
-          case 'tuft':
-            for (let k = 0; k < 15; k++)
-              path(
-                `M0 45Q${k * 6 - 42} ${n(-15,5)} ${k * 7 - 49} ${-45 + Math.abs(k - 7) * 3 + n(-8,8)}`,
-                'none',
-                'currentColor',
-                1.5,
-                0.65,
               );
             break;
           case 'blob': {
@@ -4465,7 +4486,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
