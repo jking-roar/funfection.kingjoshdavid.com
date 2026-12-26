@@ -246,6 +246,23 @@ test('Fable flourishes share the main stroke color across all three treatments',
   assert.equal(seen.size, 3);
 });
 
+test('Fable B leaves a gap between its bowl flourishes', () => {
+  let pairs=0;
+  for (let i=0; i<1500; i++) {
+    const { svg, variant }=specimen('Fable', i);
+    if (variant!=='B') continue;
+    const outline=svg.match(/<path d="([^"]+)"/)[1];
+    const flourishes=outline.split('M').slice(4);
+    if (flourishes.length!==2) continue;
+    const points = stroke => stroke.match(/-?\d+(?:\.\d+)?/g).map(Number)
+      .filter((_,i)=>i%2===1);
+    const [lower,upper]=flourishes.map(points);
+    assert.ok(Math.min(...lower)-Math.max(...upper)>=13.9);
+    pairs++;
+  }
+  assert.ok(pairs>10);
+});
+
 test('Fable S alternates between a doubled waist and two inset side bars', () => {
   const forms = new Set();
   for (let i=0; i<1600; i++) {
