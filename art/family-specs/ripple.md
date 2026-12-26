@@ -1,11 +1,11 @@
-# Ripple — parameterization proposal
+# Ripple — parameterization
 
 ![Original hand-drawn reference](../drawn/ripple.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-Nested wavefronts around one or two small source nodes. References: one-sided arcs intersecting a slanted boundary, irregular closed concentric rings, and two-source fused peanut-like contours. Choose three modes with equal initial weight; 2–4 wavefronts, radial spacing 0.15–0.3 outer radius, correlated radial irregularity 2–10%; source separation in paired mode 0.35–0.7 overall width. Generate shared warped distance contours; for two sources union equal-distance lobes into continuous scalloped contours, no overlapping ring crossings. One-sided mode clips arcs to a common oblique boundary; boundary line optional pending review because sketch is ambiguous. Source dots or small outlined disks. Prefix stroke and optional alternating subtle band fill; adornments along outer wavefront or open gaps, never obscuring source nodes.
+Three layouts reproduce the one-sided wavefronts against a slanted boundary, closed nested rings around one source, and fused wavefronts around two sources. The paired wavefronts trace the exposed parts of equal-radius lobes and join into a single scalloped outline at each radius. The waves share a seeded distortion and spacing. Suffix sites follow the outermost wavefront, away from the source marks.
 
 ## Validation
 
-Deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Compare all reference variants and 100 seeds at Lab scale.
+Compare the seeded variants at specimen and thumbnail sizes. Check repeatability, component counts, path intersections and clearance where relevant, suffix landmarks, and plate crop clearance.

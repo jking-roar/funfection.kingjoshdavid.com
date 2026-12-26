@@ -1260,6 +1260,60 @@
       });
       return ['tall strapped case','flared case','leaning fan'][form];
     },
+    Ripple({ n, integer, turn, base, light, accent, ink, anchor, group, path, circle }) {
+      const form = integer(0,2), count = integer(2,4);
+      const phase = n(0,360)*Math.PI/180, slant = n(0.16,0.32), stretch = n(0.86,1.08);
+      const horizontal = form===0 ? -15 : 0;
+      const map = ([x,y]) => [horizontal+x+y*(form===0?slant:slant*0.24)
+        +x*Math.sin(y/13+phase)*0.055,y*stretch+(form===2?Math.sin(x/21+phase)*2:0)];
+      const half = form===2 ? n(9,12) : 0;
+      const outer = form===2 ? n(27,31) : n(35,41);
+      const stride = form===2 ? n(4.1,4.9) : n(6,8);
+      const start = Math.max(half+3.6,outer-(count-1)*stride);
+      const wave = (r) => {
+        if (form===2) {
+          // Trace only the exposed parts of the two equal-distance circles.
+          // Their shared endpoints form one scalloped envelope.
+          const angle = Math.acos(half/r)*180/Math.PI;
+          return [-half,half].flatMap((x,side) => Array.from({length: 24},(_,i)=>{
+            const a = (side===0 ? angle : 180+angle) + (360-2*angle)*i/24;
+            const [u,v] = polar(a,r);
+            return map([x+u,v]);
+          }));
+        }
+        const length = form===0 ? 38 : 64;
+        return Array.from({length},(_,i)=>{
+          const a = form===0 ? -90+i*180/(length-1) : i*360/length;
+          const b = a*Math.PI/180;
+          const radius = r*(1+0.048*Math.cos(3*b+phase)+0.042*Math.sin(2*b-phase));
+          return map(polar(a,radius));
+        });
+      };
+      const rings = Array.from({length:count}, (_,i)=>wave(start+(outer-start)*i/(count-1)));
+      const limit = Math.max(...rings.flat().map(p=>Math.hypot(...p)));
+      const scale = Math.min(1,46/limit);
+      const fit = p=>p.map(v=>v*scale);
+      oriented(turn*23,group,anchor,pin=>{
+        if (form===0) {
+          const ends = rings.flatMap(ring => [ring[0][1],ring.at(-1)[1]]);
+          const low = Math.min(...ends) / stretch - 1.7, high = Math.max(...ends) / stretch + 1.7;
+          path('M'+svgPoint(fit(map([0,low])))+'L'+svgPoint(fit(map([0,high]))),'none',accent,2.5,0.77);
+        }
+        for (const [i,ring] of rings.entries()) {
+          const points = ring.map(fit);
+          const d = form===0 ? 'M'+points.map(svgPoint).join('L') : closedSpline(points,0.14);
+          path(d,'none',i===count-1?base:light,i===count-1?3.6:2.6);
+        }
+        for (const x of form===2 ? [-half,half] : [form===0?4.8:0]) {
+          circle(...fit(map([x,0])),n(2.4,3.8)*scale,accent,ink,2.5);
+        }
+        const outline = rings.at(-1);
+        for (const fraction of (form===0?[0.23,0.5,0.77]:[0.09,0.39,0.73])) {
+          pin(...fit(outline[Math.floor(outline.length*fraction)]));
+        }
+      });
+      return ['one-sided waves','closed rings','paired sources'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2788,14 +2842,6 @@
             }
             break;
           }
-          case 'ripple': {
-            const rings = Math.floor(n(4,7)), aspect = n(5,10);
-            for (let k = 1; k <= rings; k++)
-              bits.push(
-                `<ellipse cx="0" cy="0" rx="${k * 13}" ry="${k * aspect}" fill="none" stroke="currentColor" opacity="${1 - k * 0.13}"/>`,
-              );
-            break;
-          }
           case 'tangle': {
             // Seeded interwoven cord with smooth joins and fixed attachment endpoints.
             const loops = Math.floor(n(3, 7));
@@ -3916,7 +3962,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
