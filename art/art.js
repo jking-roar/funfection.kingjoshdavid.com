@@ -982,6 +982,52 @@
       });
       return ['nested lean', 'opposing tips', 'staggered pair'][form];
     },
+    Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
+      const form = integer(0, 3);
+      const examples = [
+        [[-12,-42], [-7,-22], [-15,-6], [-31,13], [-17,28], [2,19], [20,3], [26,19], [27,42]],
+        [[-37,-32], [-24,-16], [-13,-10], [-19,7], [-9,21], [9,16], [13,1], [28,9], [38,32]],
+        [[-30,-32], [-13,-23], [-16,-6], [-9,11], [10,14], [5,0], [0,-13], [13,-21], [27,-14], [40,1]],
+        [[-26,40], [-21,25], [-8,30], [6,19], [3,5], [-6,-10], [1,-22], [18,-29], [31,-39]],
+      ];
+      const width = n(0.87, 1.04), height = n(0.9, 1.05), shear = n(-0.11, 0.11);
+      const points = examples[form].map(([x,y]) => [x * width + y * shear, y * height]);
+      const extent = Math.max(...points.map(p => Math.hypot(...p)));
+      const scale = Math.min(1, 47 / extent);
+      const vertices = points.map(p => p.map(v => v * scale));
+      const at = i => vertices[Math.max(0, Math.min(i, vertices.length - 1))];
+      const segment = i => {
+        const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+        return [b, b.map((v,k) => v + (c[k] - a[k]) / 6),
+          c.map((v,k) => v - (d[k] - b[k]) / 6), c];
+      };
+      const sample = ([a,b,c,d], t) => {
+        const u = 1 - t;
+        return a.map((v,i) => v*u**3 + 3*b[i]*u*u*t + 3*c[i]*u*t*t + d[i]*t**3);
+      };
+      const last = vertices.length - 2;
+      const main = vertices.slice(1,-2).map((_,i) =>
+        'C' + segment(i + 1).slice(1).map(svgPoint).join(' ')).join('');
+      oriented(turn * 23, group, anchor, pin => {
+        path('M' + svgPoint(at(1)) + main, 'none', base, n(4, 5.2));
+        for (const end of [0,last]) {
+          // Slice the same curve that supplies the main stroke's endpoint tangent.
+          const continuation = segment(end);
+          const length = Math.hypot(...continuation[3].map((v,i) => v - continuation[0][i]));
+          const count = length < 19 ? 2 : integer(2, 3);
+          for (let i = 0; i < count; i++) {
+            const start = (i + 0.43) / count, stop = (i + n(0.79, 0.92)) / count;
+            const dash = Array.from({length: 9}, (_, j) => {
+              const t = start + (stop - start) * j / 8;
+              return svgPoint(sample(continuation, end === 0 ? 1 - t : t));
+            });
+            path('M' + dash.join('L'), 'none', i ? accent : base, i ? 2 : 2.6);
+          }
+        }
+        for (const i of [2, Math.floor(last / 2) + 1, last - 1]) pin(...at(i));
+      });
+      return ['deep meander', 'low double bend', 'rounded oxbow', 'slender reverse'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2631,12 +2677,6 @@
             path(`M0 -50L${x} ${y} -25 30M${x} ${y}L35 15M${x} ${y}L25 -19`);
             break;
           }
-          case 'oxbow': {
-            const bend = `M-40 48C-${n(65,95)} -65 ${n(65,95)} -67 40 48`;
-            path(bend, 'none', 'currentColor', 14, 0.35);
-            path(bend, 'none', 'currentColor', 2);
-            break;
-          }
           case 'tower': {
             const upper = n(-15, -5), lower = n(15, 25);
             const halfWidth = (y) => 36 * (y + 55) / 110;
@@ -3682,7 +3722,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);

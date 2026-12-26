@@ -111,7 +111,7 @@
     Lyric: ['notes', 13, 35, 0, 'A rounded base with a fan of sweeping lines ending in small particles'],
     Myrrh: ['resin', 17, 28, 0, 'A translucent angular resin crystal with internal facet seams'],
     Nexus: ['network', 17, 15, 0, 'A double-contoured hub with two to four spokes ending in filled nodes'],
-    Oxbow: ['oxbow', 6, 70, 0, 'A broad horseshoe-shaped river bend with a fine central line'],
+    Oxbow: ['oxbow', 6, 70, 0, 'An open meandering stroke with reversing bends and detached dashes that continue its curve'],
     Pylon: ['tower', 7, 60, 0, 'A triangular transmission tower with cross-braced panels and a projecting hooked crossarm'],
     Quark: ['atom', 6, 55, 3, 'Three to five intersecting elliptical particle orbits with central and satellite dots'],
     Rhyme: ['pairs', 9, 28, 0, 'A filled disc and an outlined ring linked visually by a curved underline'],
