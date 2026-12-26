@@ -2,7 +2,7 @@
 
 Apply this guidance alongside the individual family specifications and original drawings. Artist corrections and original drawings take precedence over inferred distinctions. Do not remove families or alter existing renderers solely on the basis of this preliminary specification-level review.
 
-| Family | Compare against | Preliminary risk | Differentiation guidance |
+| Family | Compare against | Initial risk | Differentiation guidance |
 |---|---|---|---|
 | Hollow | Wobble, Gyoza | High | Preserve an incomplete or visibly overlapping perimeter with distinct turning ends and sparse interior markings; avoid generic fully closed blobs. |
 | Murmur | Lyric, Zephyr, Eddy | High | Retain an elongated asymmetric central stroke with integrated loops and detached surrounding curves; avoid generic waves or vortices. |
@@ -12,6 +12,7 @@ Apply this guidance alongside the individual family specifications and original 
 | Quark | Tangle, Nexus | Moderate | Preserve individually legible orbital loops and attached particles; avoid intersections that obscure the orbits. |
 | Velour | Bramble, Pollen | Moderate | Use short, dense, unbranched bristles and a dominant closed body. Every bristle must touch/cross the contour or be entirely inside it; no detached exterior marks. |
 | Skald | Ibex, Hyrax | Moderate | Preserve helmet-like construction and contrasting rim/band; horns alone must not define the family. |
+| Umber | Lattice, Zephyr, Ripple | Moderate | Keep overlapping groups of predominantly parallel strokes within each color band. Allow gaps between bands and let some crossings interrupt the boundaries. |
 | Wrack | Jumble, Cinder, Voxel | High | Evoke debris from old ruins: broken masonry, incomplete structures, angular fragments and collapse, rather than generic polygon clusters or clean blocks. |
 
 ## Acceptance checks
@@ -24,6 +25,13 @@ Apply this guidance alongside the individual family specifications and original 
 - Prioritize Hollow, Murmur, Rhyme, Tizzy and Wrack.
 - Check all remaining families, including any not covered in the preliminary table, for collisions against the complete current catalog.
 
-## Review status
+## Renderer review
 
-The risk assessments are hypotheses derived from the new written specifications, not verified visual collisions. The original PNGs and current rendered specimens were not directly inspected during the preliminary review. Complete the visual audit during implementation before treating these findings as confirmed.
+Reviewed the ten source drawings against 20 seeds per family (`final-01` through `final-20`) at 234 and 64 pixels. Isolated specimens used Lunar to make the silhouettes comparable. Composed plates used Lunar, Ochre, Velvet, Vivid and Pithy with Crackle, Nuzzle, Whisper, Tizzy and Vroom. A two-seed contact sheet covered all 58 families.
+
+- Hollow uses smoothly curved gap tips. Murmur uses tangent lip openings, short outer contours and an optional cheek dimple. Rhyme reflects the same arc or loop across a solid, dashed or wavy connector.
+- Tizzy uses a single non-crossing scribble over a rounded wash. The ink may extend beyond the wash.
+- Myrrh uses three vessel profiles with dotted plumes. Quark uses slightly uneven ellipses with a shared, unmarked center.
+- Velour bristles start on the body outline. Skald mixes four cap tops and three bottoms. The open hood has a shallow cap seam and the horns have visible interior shading.
+- Umber blends neighboring layers with dithered strokes and keeps the two darkest bands at the bottom. Wrack uses chipped wall remnants, fallen columns and broken masonry heaps.
+- The sketch tool influenced the thickness of the drawn lines. The ten revised renderers use lighter outlines, checked at specimen size and 64 pixels.

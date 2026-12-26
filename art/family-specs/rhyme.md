@@ -4,11 +4,10 @@
 
 ## Design specification
 
-- Paired shapes or repeating motifs with approximate symmetry rather than exact duplication.
-- Use open curves, enclosed loops or branching ends.
-- Connecting strokes may be continuous or interrupted.
-- Vary relative size, curvature, spacing and orientation.
+- Reflect the same arc or circle-like shape across the center. The outline may stay open or form a closed loop.
+- Connect the two halves with a solid, dashed or slightly wavy line. The connector choice is independent of the motif.
+- Vary width, depth, spacing and orientation from one specimen to the next.
 
 ## Provenance
 
-Design notes are interpretations of the submitted sketch unless explicitly identified as artist guidance. Preserve the original PNG unchanged. Parameterization has not yet been implemented or validated.
+Design notes are interpretations of the submitted sketch unless explicitly identified as artist guidance. Preserve the original PNG unchanged.
