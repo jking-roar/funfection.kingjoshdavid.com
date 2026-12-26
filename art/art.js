@@ -3306,6 +3306,35 @@
       });
       return ['rounded', 'tapered', 'curved'][form];
     },
+    Skald({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
+      const form = integer(0, 2), width = n(24, 32), rise = n(16, 26);
+      const cheek = form === 2 ? n(13, 20) : n(4, 9);
+      const band = n(8, 11), dome = `M${-width} 7 C${-width * 0.77} ${-rise} ${width * 0.63} ${-rise - 10} ${width} 5`;
+      oriented(turn * 29, group, anchor, pin => {
+        for (const side of [-1, 1]) {
+          const x = side * width * n(0.60, 0.74), tip = n(26, 34), y = n(-30, -23);
+          const hooked = form === 1;
+          const horn = hooked
+            ? `M${x} -6 C${side * (tip + 5)} -6 ${side * (tip + 6)} ${y - 12} ${side * tip} ${y}
+                Q${side * (tip + 2)} ${y + 20} ${x - side * 7} -10Z`
+            : `M${x} -7 C${side * (tip + 4)} -14 ${side * (tip + 8)} ${y - 13} ${side * tip} ${y}
+                C${side * (tip - 9)} ${y - 3} ${x} ${y + 15} ${x - side * 7} -9Z`;
+          path(horn, accent, ink, 3.4);
+          pin(side * tip, y);
+        }
+        path(dome + `L${width + 1} ${cheek + band + 4} Q0 ${cheek + band + 5} ${-width - 3} ${cheek + band + 1}Z`, light, ink, 3.3);
+        path(`M${-width} 7 Q0 ${cheek - 4} ${width} 5L${width + 1} ${cheek + band + 4}
+          Q0 ${cheek + band + 5} ${-width - 3} ${cheek + band + 1}Z`, accent, ink, 3.1);
+        const studs = integer(4, 7);
+        for (let i = 0; i < studs; i++) {
+          const x = width * (1.63 * (i / (studs - 1) - 0.5));
+          circle(x, (cheek + band) * 0.66 + n(-0.6, 1), n(1.3, 2.1), ink, 'none');
+        }
+        if (n(0, 1) < 0.76) path('M-13 1q4 -7 11 -8 M5 -8q6 2 9 8', 'none', base, 2.6);
+        pin(0, cheek + band); pin(0, -rise * 0.8);
+      });
+      return ['horned helmet', 'hooked helmet', 'deep helmet'][form];
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3350,7 +3379,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -3470,13 +3499,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'harp': {
-            path('M-40 -45Q-10 -68 40 -25L-20 50ZM-40 -45L-20 50', 'none', 'currentColor', 5);
-            const strings = param + Math.floor(n(-2,2));
-            for (let k = 0; k < strings; k++)
-              line(-30 + k * 54 / (strings - 1), -39 + k * 2, -20 + k * 3, 36 - k * 9, 1);
             break;
           }
           case 'wreck':
@@ -4486,7 +4508,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Skald', 'Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -4531,7 +4553,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);

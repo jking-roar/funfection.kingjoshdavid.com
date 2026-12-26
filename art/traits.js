@@ -115,7 +115,7 @@
     Pylon: ['tower', 7, 60, 0, 'A tapered tower with a round apex node and an open halo facing its base'],
     Quark: ['atom', 6, 55, 3, 'Two or three distinct intersecting orbits, each with a particle attached to its rim'],
     Rhyme: ['pairs', 9, 28, 0, 'Two related arches, loops or forks with different curves and a solid or broken bridge'],
-    Skald: ['harp', 5, 69, 7, 'An angular bardic harp with five to eight strings'],
+    Skald: ['harp', 5, 69, 7, 'A domed helmet with curved horns and a broad colored band with small studs'],
     Tizzy: ['burst', 18, 36, 11, 'A continuous angular and curving scribble over an irregular tapered wash'],
     Uvula: ['uvula', 8, 47, 0, 'An open mouth with an inward projection and occasional rows of teeth along part of the rim'],
     Voxel: ['cube', 17, 31, 0, 'A projected block with shaded faces, face markings or dashed hidden edges'],

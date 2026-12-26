@@ -12,4 +12,4 @@
 
 ## Provenance
 
-Design notes are interpretations of the submitted sketch unless explicitly identified as artist guidance. Preserve the original PNG unchanged. Parameterization has not yet been implemented or validated.
+Design notes are interpretations of the submitted sketch unless explicitly identified as artist guidance. Preserve the original PNG unchanged.
