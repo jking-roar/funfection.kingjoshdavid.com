@@ -1132,7 +1132,7 @@
       });
       return ['irregular spike','compact biphasic pulse','oscillation on baseline'][form];
     },
-    Pylon({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
+    Pylon({ seed, n, integer, turn, light, base, accent, ink, anchor, group, path }) {
       const form = integer(0, 2);
       const tall = [n(47,57),n(41,51),n(23,31)][form];
       const span = [n(9,12),n(10,15),n(13,17)][form];
@@ -1141,8 +1141,24 @@
       const cy = bottom - tall - node;
       const tilt = [n(-2,3),n(12,17),n(-4,4)][form], cx = -tilt * 0.46;
       const offset = form === 1 ? n(11,15) : n(-1,2);
-      const [jx,jy] = polar(90-offset,node);
-      const apex = [cx+jx,cy+jy];
+      const axis = 90-offset;
+      const profile = random('pylon:profile:' + seed);
+      const phase = profile() * Math.PI * 2, bias = profile() * Math.PI * 2;
+      const oval = 0.10 + profile() * 0.055, bulge = 0.05 + profile() * 0.035;
+      const corner = 0.018 + profile() * 0.022;
+      const irregularity = angle => {
+        const a = angle * Math.PI / 180 - phase;
+        return oval*Math.cos(2*a) + bulge*Math.sin(3*a+bias) + corner*Math.cos(4*a-bias);
+      };
+      const joinProfile = irregularity(axis);
+      // Begin at the exact tower attachment. The same seeded profile
+      // makes a soft, asymmetric contour around the rest of the node.
+      const nodeOutline = Array.from({length: 24}, (_,i) => {
+        const angle = axis + i*15;
+        const [x,y] = polar(angle,node*(1 + irregularity(angle)-joinProfile));
+        return [cx+x,cy+y];
+      });
+      const apex = nodeOutline[0];
       const west = [tilt - span,bottom + n(-2,2)], east = [tilt + span,bottom + n(-2,2)];
       const side = sign => {
         const foot = sign < 0 ? west : east;
@@ -1154,10 +1170,12 @@
       };
       const left = side(-1), right = side(1);
       const center = [cx+n(-0.6,0.6),cy+n(-0.6,0.6)];
-      const opening = n(44,53), axis = 90-offset;
+      const opening = n(44,53);
       const warp = n(-1,1);
       const haloPoint = angle => {
-        const [x,y] = polar(angle, halo+warp*Math.cos(angle*Math.PI/90));
+        const radius = halo + node*1.65*(irregularity(angle + 9) - joinProfile*0.35)
+          + warp*0.55*Math.cos(angle*Math.PI/90);
+        const [x,y] = polar(angle,radius);
         return [center[0]+x,center[1]+y];
       };
       const flank = ({ a, b, foot }) => Array.from({length: 25}, (_,i) => {
@@ -1185,7 +1203,7 @@
         path('M' + svgPoint(apex) + 'C' + [left.a,left.b,left.foot].map(svgPoint).join(' ')
           + 'Q' + svgPoint([tilt,bottom+n(-2,3)]) + ' ' + svgPoint(right.foot)
           + 'C' + [right.b,right.a,apex].map(svgPoint).join(' ') + 'Z', light, ink, 3.4);
-        circle(cx,cy,node,base,ink,3.4);
+        path(closedSpline(nodeOutline,1/6), base, ink, 3.4);
         path('M' + haloStroke.join('L'), 'none', accent, 3.3);
         pin(...left.middle);
         pin(...right.middle);
