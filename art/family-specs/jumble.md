@@ -4,7 +4,7 @@
 
 Status: implemented on the family renderer branch.
 
-The drawings supply a reusable pool of shapes. A specimen chooses a loose row, an overlapping cluster, or a mixed layout with an overlapping pair and detached companions. Disks, triangles, quadrilaterals, and rounded polygons are sampled independently of the layout. A detached rod can replace a companion in either open layout and has a node at each end. Scale, spacing, rotation, and painter order keep the pieces readable. Suffix sites sit on exposed edges.
+The drawings supply a reusable pool of shapes. A specimen chooses an overlapping cluster, a loose row of small pieces beside a larger focal shape, or a mixed layout with an overlapping pair and detached companions. The focal shape sits on one side of the row, outside its axis. Disks, triangles, quadrilaterals, and rounded polygons are sampled independently of the layout. A detached rod can replace a companion in either open layout and has a node at each end. Scale, spacing, rotation, and painter order keep the pieces readable. Suffix sites sit on exposed edges.
 
 ## Validation
 
