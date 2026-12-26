@@ -1028,6 +1028,71 @@
       });
       return ['deep meander', 'low double bend', 'rounded oxbow', 'slender reverse'][form];
     },
+    Pollen({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
+      const form = integer(0, 3);
+      const hub = [n(5.5, 7.4), n(13, 16), n(10.5, 13.5), n(9.5, 12.5)][form];
+      const aspect = form === 2 ? n(0.72, 0.86) : n(0.89, 1.1);
+      const count = [integer(7, 9), integer(7, 8), integer(5, 6), integer(7, 9)][form];
+      const phase = n(0, 360);
+      const rim = angle => {
+        const [x,y] = polar(angle, hub);
+        return [x, y * aspect];
+      };
+      const stalks = Array.from({length: count}, (_, i) => {
+        const angle = phase + 360 * i / count + n(-8, 8);
+        const type = i === 0 ? 'polygon' : i === 1 ? 'cup'
+          : n(0,1) < 0.18 ? 'bare' : n(0,1) < 0.43 ? 'round' : n(0,1) < 0.6 ? 'polygon' : 'cup';
+        const node = n(2.5, form === 0 ? 4.3 : 4.6);
+        const reach = form === 3 && i === 0 ? n(39, 43) : n(form === 0 ? 19 : 23, form === 2 ? 35 : 40);
+        const detached = type !== 'bare' && (form === 2 ? i % 3 !== 0 : i > 1 && n(0,1) < 0.16);
+        const radius = Math.max(reach, Math.hypot(...rim(angle)) + node + (detached ? 10 : 4));
+        return {angle, type, node, radius, detached, bend: n(-2.6, 2.6)};
+      });
+      oriented(turn * 28, group, anchor, pin => {
+        const [top,right,bottom,left] = [[0,-hub*aspect],[hub,0],[0,hub*aspect],[-hub,0]];
+        const hubOutline = [top,right,bottom,left];
+        const k = 0.552285;
+        const guide = [[hub*k,0],[0,hub*aspect*k],[-hub*k,0],[0,-hub*aspect*k]];
+        const shift = (point, delta, sign) => point.map((v,i) => v + delta[i] * sign);
+        const shell = hubOutline.map((p,i) => {
+          const j = (i+1)%4, q = hubOutline[j];
+          return 'C' + [shift(p,guide[i],1),shift(q,guide[j],-1),q].map(svgPoint).join(' ');
+        }).join('');
+        path('M' + svgPoint(top) + shell + 'Z', light, ink, 3.4);
+        for (const {angle,type,node,radius,detached,bend} of stalks) {
+          const root = rim(angle), terminal = polar(angle,radius);
+          const end = polar(angle, radius - (type === 'bare' ? 0 : node) - (detached ? n(3.4, 5.5) : 0));
+          const control = shift(root.map((v,i) => (v+end[i])/2),polar(angle+90,bend),1);
+          path('M' + svgPoint(root) + 'Q' + svgPoint(control) + ' ' + svgPoint(end), 'none', base, 2.5);
+          if (type === 'bare') continue;
+          if (type === 'round') circle(...terminal,node,accent,ink,2.5);
+          else {
+            const local = (x,y) => shift(terminal,rotatePoint(angle,x,y),1);
+            const back = local(-node,0), edge = local(node * 0.63,-node);
+            if (type === 'cup') {
+              path('M' + svgPoint(edge) + 'C' + [local(-node,-node), back, back].map(svgPoint).join(' ')
+                + 'C' + [back,local(-node,node),local(node*0.7,node)].map(svgPoint).join(' '),
+                'none', base, 2.5);
+            } else {
+              path(contour([back,local(-node*0.25,-node),edge,local(node,node*0.42),local(-node*0.3,node*0.83)],
+                i => i === 0 ? 0 : 0.22), accent, ink, 2.5);
+            }
+          }
+        }
+        if (form !== 0) {
+          const marks = integer(1,3);
+          for (let i = 0; i < marks; i++) {
+            const [x,y] = polar(phase + i * 360 / marks, hub * n(0.2,0.5));
+            path(`M${svgPoint([x-1.5,y*aspect-1.3])}q2.7 ${fmt(n(-2,0.5))} 3.4 2.7`, 'none', ink, 2);
+          }
+        }
+        for (const i of [0,Math.floor(count/3),Math.floor(2*count/3)]) {
+          const here = stalks[i].angle, next = stalks[i+1].angle;
+          pin(...rim((here + next) / 2));
+        }
+      });
+      return ['small hub','broad grain','detached oval','uneven radial'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2562,18 +2627,6 @@
             }
             break;
           }
-          case 'pollen': {
-            circle(0, 0, 28, 'currentColor', 'none', 1, 0.25);
-            const spines = Math.floor(n(9,16));
-            for (let k = 0; k < spines; k++) {
-              let a = (k * Math.PI * 2) / spines, tip = n(35,44);
-              line(Math.cos(a) * 25, Math.sin(a) * 25, Math.cos(a) * tip, Math.sin(a) * 40);
-              circle(Math.cos(a) * 40, Math.sin(a) * 40, n(2,4), 'currentColor');
-            }
-            circle(-7, -4, 4, 'currentColor');
-            circle(10, 9, 3, 'currentColor');
-            break;
-          }
           case 'quiver': {
             const height = n(24,45);
             path(`M-35 35L0 -${height} 35 35M-25 37L10 -${height-2} 45 37`, 'none', 'currentColor', 3);
@@ -3722,7 +3775,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
