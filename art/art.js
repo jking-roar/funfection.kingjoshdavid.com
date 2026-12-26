@@ -3222,6 +3222,34 @@
       });
       return rows;
     },
+    Myrrh({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
+      const form = integer(0, 2);
+      const width = n(...[[12, 18], [23, 30], [32, 40]][form]);
+      const depth = n(...[[28, 40], [18, 26], [7, 13]][form]);
+      const rim = -depth * 0.38 + n(-4, 4), rise = n(19, 31), tilt = n(-4, 4);
+      const offset = width * n(-0.26, 0.31);
+      oriented(turn * 26, group, anchor, pin => {
+        const vesselRim = `M${-width} ${rim} Q${-width * 0.2} ${rim + 14} ${width} ${rim + tilt}`;
+        path(`M${-width} ${rim} Q0 ${rim - 15} ${width} ${rim + tilt} Q0 ${rim + 15} ${-width} ${rim}Z`, ink, ink, 3.2);
+        const tuft = [
+          [-width * 0.86, rim + 1], [-width * 0.69, rim - n(6, 13)],
+          [offset - width * 0.24, rim - rise * 0.59], [offset, rim - rise],
+          [offset + width * 0.25, rim - rise * n(0.66, 0.9)], [width * 0.6, rim - n(4, 12)],
+          [width * 0.88, rim + tilt + 3], [0, rim + 7],
+        ];
+        path(closedSpline(tuft, 0.13), accent, ink, 2.8);
+        const dots = integer(4, 7);
+        for (let i = 0; i < dots; i++) {
+          const t = n(0.2, 0.69);
+          circle(offset * t + width * n(-0.26, 0.25), rim - rise * t, n(1.5, 2.4), ink, 'none');
+        }
+        path(vesselRim + `C${width * 0.83} ${rim + depth * 0.88} ${width * 0.49} ${rim + depth} 3 ${rim + depth + 1}
+          C${-width * 0.76} ${rim + depth + 1} ${-width * 0.95} ${rim + depth * 0.72} ${-width} ${rim}Z`, light, ink, 3.5);
+        path(vesselRim, 'none', base, 3.1);
+        pin(-width, rim); pin(width, rim + tilt); pin(offset, rim - rise); pin(3, rim + depth + 1);
+      });
+      return ['tall vessel', 'cup', 'shallow dish'][form];
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3266,7 +3294,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -3396,12 +3424,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'resin': {
-            const x = n(-10,15), y = n(-10,15);
-            path(`M0 -50L-33 -8 -25 30 2 45 35 15 25 -19Z`, 'currentColor', 'none', 1, 0.45);
-            path(`M0 -50L${x} ${y} -25 30M${x} ${y}L35 15M${x} ${y}L25 -19`);
             break;
           }
           case 'atom': {
@@ -4428,7 +4450,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -4473,7 +4495,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);

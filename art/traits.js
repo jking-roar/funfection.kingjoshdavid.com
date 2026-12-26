@@ -109,7 +109,7 @@
     Jowl: ['jowl', 8, 50, 0, 'Two rounded side lobes flow tangentially into upright stems above a separate central arch'],
     Krait: ['snake', 5, 82, 9, 'A tapered snake that curves or coils, sometimes striped or spotted'],
     Lyric: ['notes', 13, 35, 0, 'A rounded base with a fan of sweeping lines ending in small particles'],
-    Myrrh: ['resin', 17, 28, 0, 'A translucent angular resin crystal with internal facet seams'],
+    Myrrh: ['resin', 17, 28, 0, 'A tall, squat or shallow vessel with a substantial dotted shape emerging through its curved rim'],
     Nexus: ['network', 17, 15, 0, 'A double-contoured hub with two to four spokes ending in filled nodes'],
     Oxbow: ['oxbow', 6, 70, 0, 'An open meandering stroke with reversing bends and detached dashes that continue its curve'],
     Pylon: ['tower', 7, 60, 0, 'A tapered tower with a round apex node and an open halo facing its base'],
