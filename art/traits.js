@@ -122,7 +122,7 @@
     Wrack: ['wreck', 16, 42, 0, 'Broken angular spars accompanied by translucent triangular fragments'],
     Xebec: ['ship', 5, 31, 3, 'A shallow curved hull with two or three masts bearing independently varied triangular or quadrilateral sails'],
     Yolk: ['yolk', 8, 47, 0, 'An irregular egg with a rounded yolk, occasionally a close pair'],
-    Zymic: ['ferment', 16, 27, 0, 'A translucent budding yeast cell with one to three buds, inner granules and rising bubbles'],
+    Zymic: ['ferment', 16, 27, 0, 'Two or three irregular clustered cells with detached, diminishing, laterally staggered rising bubbles'],
   };
   // Suffix: [gesture kind, count, scale, description].
   const suffixes = {
