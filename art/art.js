@@ -3708,7 +3708,7 @@
       });
       return ['compact knot', 'rounded fall', 'angular fall', 'side sweep'][form];
     },
-    Myrrh({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
+    Myrrh({ seed, n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
       const form = integer(0, 2);
       const w = n(...[[10, 14], [25, 31], [33, 39]][form]);
       const depth = n(...[[42, 49], [24, 31], [9, 15]][form]);
@@ -3763,6 +3763,25 @@
         path(mouth + 'C' + [[rightWall, rim + depth * 0.60], [end[0] + w * 0.65, end[1]], end].map(svgPoint).join(' ') +
           'C' + [[end[0] - w * 0.68, end[1]], [leftWall, rim + depth * 0.68], left].map(svgPoint).join(' ') + 'Z',
           vesselFill, ink, 4.9);
+        // Independent seeded overflow: preserve the original vessel variation.
+        const drip = random('myrrh-overflow:' + seed);
+        if (drip() < 0.25) {
+          const count = drip() < 0.18 && form !== 0 ? 2 : 1;
+          const side = drip() < 0.5 ? -1 : 1;
+          for (let i = 0; i < count; i++) {
+            const x = w * side * (i === 0 ? 0.25 + drip() * 0.29 : -(0.18 + drip() * 0.26));
+            const half = Math.min(w * 0.19, 3.2 + drip() * 2.7);
+            const y = opening(x);
+            const top = Math.max(ridgeY(x) + 2, y - 5);
+            const bottom = Math.min(end[1] - 2, y + Math.max(5, depth * (0.24 + drip() * 0.28)));
+            const drift = (drip() - 0.5) * half;
+            // Filled overlay hides the lip; the open contour joins the resin above.
+            path(`M${x-half} ${top} Q${x-half*1.25} ${y} ${x-half*0.7} ${y+3}
+              C${x-half*0.5} ${bottom-2} ${x+drift-half*0.55} ${bottom} ${x+drift} ${bottom}
+              C${x+drift+half*0.7} ${bottom} ${x+half*0.48} ${y+3} ${x+half*0.72} ${y}
+              Q${x+half*1.15} ${y-2} ${x+half} ${top}`, stemFill, accent, 2.5);
+          }
+        }
         pin(...left); pin(...right); pin(...ridge[3]); pin(...end);
       });
       return ['tall vessel', 'cup', 'shallow dish'][form];
