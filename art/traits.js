@@ -106,7 +106,7 @@
     Gyoza: ['dumpling', 9, 49, 7, 'A crimped dumpling with a curved seam just inside its folded edge'],
     Hyrax: ['hyrax', 8, 43, 0, 'A single-eyed head in squat, tall or tilted profile, with a curved mouth and one tooth'],
     Ibex: ['ibex', 6, 56, 0, 'One tapering horn with a ragged root and curved ridges, from long to tightly hooked'],
-    Jowl: ['jowl', 8, 50, 0, 'Two rounded side lobes branch from upright stems above a separate central arch'],
+    Jowl: ['jowl', 8, 50, 0, 'Two rounded side lobes flow tangentially into upright stems above a separate central arch'],
     Krait: ['snake', 5, 82, 9, 'A tapered snake that curves or coils, sometimes striped or spotted'],
     Lyric: ['notes', 13, 35, 0, 'A rounded base with a fan of sweeping lines ending in small particles'],
     Myrrh: ['resin', 17, 28, 0, 'A translucent angular resin crystal with internal facet seams'],

@@ -786,18 +786,19 @@
         for (const { side, x, top, lobeY, floor, rake, spread, lip, droop } of stems) {
           const foot = [x + side * 2, floor + n(4, 8)];
           const join = [x + side * 1.5, lobeY];
+          const lowerTangent = [join[0] - side * 0.65, lobeY + 6];
           const belly = [x + side * spread * 0.65, lobeY + droop];
           const opening = [x + side * (rake + lip), top - n(-1, 5)];
           const edge = x + side * spread;
-          // The descending lobe spurs from the upright stem, above the
-          // separate joint that carries the central arch.
+          // The lobe and the lower stem use the same handle at their join.
+          // The lobe travels toward the join while the stem travels away.
           path(`M${svgPoint([x + side * rake, top])}C${svgPoint([x + side * (rake + 1), top + 8])} `
             + `${svgPoint([join[0] + side * 0.65, lobeY - 6])} ${svgPoint(join)}`
-            + `C${svgPoint([join[0] - side * 0.65, lobeY + 6])} ${svgPoint([x, floor - 7])} ${x} ${floor}`
+            + `C${svgPoint(lowerTangent)} ${svgPoint([x, floor - 7])} ${x} ${floor}`
             + `Q${svgPoint([x, floor + 4])} ${svgPoint(foot)}`, 'none', base, weight);
           path(`M${svgPoint(opening)}C${svgPoint([edge - side * 2, top + 8])} `
             + `${svgPoint([edge + side * 5, belly[1]])} ${svgPoint(belly)}`
-            + `C${svgPoint([belly[0] - side * 6, belly[1]])} ${svgPoint([join[0] + side * 5, lobeY + 6])} ${svgPoint(join)}`,
+            + `C${svgPoint([belly[0] - side * 6, belly[1]])} ${svgPoint(lowerTangent)} ${svgPoint(join)}`,
             'none', base, weight);
           pin(...belly);
         }
