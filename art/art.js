@@ -1370,6 +1370,78 @@
       });
       return ['opposing threads','linked knots','returning loop'][form];
     },
+    Voxel({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
+      const form = integer(0,3);
+      const yaw = [n(25,42),n(37,57),n(21,29),n(38,55)][form]*Math.PI/180;
+      const pitch = [n(18,30),n(25,43),n(14,24),n(28,40)][form]*Math.PI/180;
+      const scale = form===1?n(14,18):n(18,22);
+      const half = Array.from({length:3},()=>scale*n(0.82,1.13));
+      const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+      const project = ([x,y,z]) => {
+        const u = x*cy+z*sy, depth = -x*sy+z*cy;
+        return [u,y*cp-depth*sp,y*sp+depth*cp];
+      };
+      const vertices = Array.from({length:8},(_,id)=>project(half.map((r,axis)=>id&(1<<axis)?r:-r)));
+      const extent = Math.max(...vertices.map(v=>Math.hypot(v[0],v[1])));
+      const fit = Math.min(1,44/extent);
+      const point = id => vertices[id].slice(0,2).map(v=>v*fit);
+      const faces = [];
+      for(let axis=0;axis<3;axis++){
+        const [u,v] = [0,1,2].filter(i=>i!==axis);
+        for(const side of [-1,1]){
+          const normal=project([0,1,2].map(i=>i===axis?side:0));
+          if(normal[2]<=0)continue;
+          const origin=side>0?(1<<axis):0;
+          faces.push({axis,origin,corners:[origin,origin|(1<<u),origin|(1<<u)|(1<<v),origin|(1<<v)],
+            at:(s,t)=>{
+              const p=half.map((r,i)=>r*(i===axis?side:i===u?s:t));
+              return project(p).slice(0,2).map(x=>x*fit);
+            }});
+        }
+      }
+      const wire = form===2, edge = (a,b) => 'M'+svgPoint(a)+'L'+svgPoint(b);
+      const roll = turn*10 + [n(17,27),n(21,38),n(-6,5),n(-29,-16)][form];
+      oriented(roll,group,anchor,pin=>{
+        if(!wire) for(const face of faces){
+          path('M'+face.corners.map(id=>svgPoint(point(id))).join('L')+'Z',[accent,light,base][face.axis],'none');
+        }
+        for(let axis=0;axis<3;axis++)for(let id=0;id<8;id++){
+          const bit=1<<axis;
+          if (id&bit)continue;
+          const a=point(id),b=point(id|bit);
+          const visible=faces.some(face=>face.corners.includes(id)&&face.corners.includes(id|bit));
+          if(visible)path(edge(a,b),'none',wire?base:ink,wire?3.5:3);
+          else if(wire){
+            const along=t=>a.map((v,i)=>v+(b[i]-v)*t);
+            const count=Math.max(3,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/7));
+            for(let i=0;i<count;i++)path(edge(along((i+0.12)/count),along((i+0.63)/count)),'none',accent,2);
+          }
+        }
+        if(!wire){
+          const decorated=faces.find(face=>face.axis===2);
+          const hatch=faces.find(face=>face.axis===(form===0?1:0));
+          const count = form===1?integer(1,3):integer(3,5);
+          for (let i=0;i<count;i++){
+            const s=(i%2?0.34:-0.35)+n(-0.08,0.08),t=-0.54+Math.floor(i/2)*0.49;
+            if(n(0,1)<0.56)circle(...decorated.at(s,t),n(0.85,1.45),ink,'none');
+            else path('M'+svgPoint(decorated.at(s-0.14,t+0.14))+'Q'
+              +svgPoint(decorated.at(s+0.19,t+0.08))+' '+svgPoint(decorated.at(s+0.13,t-0.13)),
+              'none',ink,2);
+          }
+          if(form!==1||n(0,1)<0.65)for(let i=0;i<4;i++){
+            const s=-0.6+i*0.39;
+            path(edge(hatch.at(s,-0.71),hatch.at(s+0.12,0.68)),'none',ink,2);
+          }
+          const empty=faces.find(face=>face!==decorated&&face!==hatch);
+          pin(...empty.at(0,0));
+          pin(...empty.at(-0.76,0.77));
+        }else{
+          pin(...point(3));
+          pin(...point(6));
+        }
+      });
+      return ['decorated oblique block','small rotated block','dashed wireframe','hatched block'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -3000,11 +3072,6 @@
             circle(n(-5, 5), n(-5, 5), n(12, 21), palette[(i + 1) % palette.length], 'none');
             break;
           }
-          case 'cube':
-            path('M0 -40L35 -20 35 20 0 40 -35 20 -35 -20Z', 'currentColor', 'none', 1, 0.35);
-            path('M-35 -20L0 0 35 -20M0 0V40M0 -40V0');
-            if (n(0,1) > 0.5) path('M-35 0L0 20 35 0M-17.5 -30V30M17.5 -30V30', 'none', 'currentColor', 1, 0.5);
-            break;
           case 'wreck':
             path(`M-45 -40L${n(-18,2)} -7 -19 3 22 44M-40 40L-5 ${n(8,24)} 8 25 42 -32`, 'none', 'currentColor', 6);
             path('M-40 5L-13 2 -26 26ZM10 -40L37 -15 20 -5Z', 'currentColor', 'none', 1, 0.4);
@@ -3996,7 +4063,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);

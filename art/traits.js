@@ -118,7 +118,7 @@
     Skald: ['harp', 5, 69, 7, 'An angular bardic harp with five to eight strings'],
     Tizzy: ['burst', 18, 36, 11, 'An irregular eight- to fourteen-point burst with a contrasting offset center'],
     Uvula: ['uvula', 8, 47, 0, 'An open mouth with an inward projection and occasional rows of teeth along part of the rim'],
-    Voxel: ['cube', 17, 31, 0, 'A translucent isometric cube with internal edges and optional subdivision lines'],
+    Voxel: ['cube', 17, 31, 0, 'A projected block with shaded faces, face markings or dashed hidden edges'],
     Wrack: ['wreck', 16, 42, 0, 'Broken angular spars accompanied by translucent triangular fragments'],
     Xebec: ['ship', 5, 73, 3, 'A sailing ship with two to four masts, curved triangular sails, waves and optional rigging and flags'],
     Yolk: ['yolk', 8, 47, 0, 'An irregular egg with a rounded yolk, occasionally a close pair'],

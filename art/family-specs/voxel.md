@@ -1,11 +1,11 @@
-# Voxel — parameterization proposal
+# Voxel — parameterization
 
 ![Original hand-drawn reference](../drawn/voxel.png)
 
-Status: proposed; ranges subject to visual tuning.
+Status: implemented on the family renderer branch.
 
-A single projected cube/cuboid with visible planar faces and optional interior edge or face markings. Four sketches show decorated oblique block, smaller rotated block, large transparent wireframe with dashed hidden edges, and angled block with hatched side. Generate eight 3D vertices from axis lengths 0.75–1.3 relative to unit cube and seeded yaw/pitch/roll; project consistently, reject degenerate face angles. Solid mode draw 2–3 visible faces with depth ordering and unique shared edges; wireframe mode show hidden edges dashed, not solid. Optional face-local dots, irregular glyph-like marks or parallel hatch lines, projected from face coordinates and clipped. Prefix palette shades faces consistently; suffix sites on visible face interiors or exposed edges, transform with face projection; avoid hidden edges and mark overlap. No independent random vertex displacement breaking cube topology.
+Four layouts reproduce the decorated oblique block, smaller rotated block, dashed wireframe, and hatched block. All eight vertices share a seeded orthographic 3D projection. Solid specimens draw each visible edge once and project their surface marks from face-local coordinates. Wireframes retain the visible edges and break the three hidden edges into dashes. Suffix sites sit on a reserved face or on visible wireframe vertices.
 
 ## Validation
 
-Deterministic seed, existing prefix palette and suffix semantics, minimum visible stroke width, normalized bounds, distinct adornment placements, no accidental clipping. Compare all reference variants and 100 seeds at Lab scale.
+Compare the seeded variants at specimen and thumbnail sizes. Check repeatability, component counts, path intersections and clearance where relevant, suffix landmarks, and plate crop clearance.
