@@ -2922,8 +2922,7 @@
         const start=point(-reach,offset);
         if (curl) {
           glyph+=`M${start}C${point(-8,offset)} ${point(end,offset)} ${point(end,offset+5)}
-            C${point(end,offset+10)} ${point(-7,offset+10)} ${point(-7,offset+5)}
-            Q${point(-7,offset+2)} ${point(-4,offset+3)}`;
+            Q${point(end,offset+12)} ${point(-5,offset+13)}`;
         } else {
           glyph+=`M${start}Q${point(-6,offset+1)} ${point(end,offset+3)}`;
         }
@@ -2945,7 +2944,7 @@
           const dx=x-u, dy=y-v, length=Math.hypot(dx,dy);
           const ax=dx/length, ay=dy/length;
           const point=(along,away)=>[x+along*ax-away*side*ay,y+along*ay+away*side*ax];
-          const controls=[point(6,0),point(5,5),point(4,7),point(1,7)];
+          const controls=[point(6,0),point(6,6),point(4,10),point(-1,12)];
           if (controls.every(allows))
             glyph+=`Q${svgPoint(controls[0])} ${svgPoint(controls[1])}Q${svgPoint(controls[2])} ${svgPoint(controls[3])}`;
         }
@@ -3230,7 +3229,34 @@
           edges.push({line:[[-span,-38],[span,-38],1]},{line:[[-span,38],[span,38],-1]});
           break;
       }
-      if (letter!=='B' && edges.length && outside()<0.43) {
+      // Choose attached curls first; detached ornaments must not compete
+      // with an attached curl on the same stroke. For generic edge marks,
+      // conservatively use one treatment per glyph. A/B have explicit
+      // disjoint leg/bowl placements.
+      let selected=[], original;
+      if (letter==='O') {
+        const roll=layer('family:Fable:'+seed).n;
+        for (let i=0;i<3;i++) roll(0,1);
+        if (roll(0,1)<0.64) {
+          landmarks.splice(0,landmarks.length,...sidePins);
+          const radius=roll(5,10), stemLength=roll(2,10), stretch=roll(0.63,1.56);
+          roll(0,1);
+          const sweep=roll(0,1)<0.4 ? roll(155,210) : roll(215,250);
+          original={radius,stemLength,stretch,sweep};
+          selected.push(candidates[0]);
+          if (n(0,1)<0.4) selected.push(candidates[1]);
+        }
+      } else {
+        const terminals=decoratedLegs.length
+          ? candidates.filter(({x})=>!decoratedLegs.includes(Math.sign(x)))
+          : candidates;
+        if (terminals.length && n(0,1)<=(letter==='B'?0.85:0.66)) {
+          const position=integer(0,terminals.length-1);
+          selected.push(terminals[position]);
+          if (letter==='B' && n(0,1)<0.48) selected.push(terminals[1-position]);
+        }
+      }
+      if (!selected.length && letter!=='B' && edges.length && outside()<0.43) {
         const edge=edges[Math.floor(outside()*edges.length)];
         if (edge.line) {
           const [start,end,side]=edge.line;
@@ -3256,12 +3282,12 @@
               }
               const {radius,stemLength,stretch,sweep}=original ?? {
                 radius:n(5,9), stemLength:n(2,8), stretch:n(0.75,1.35),
-                sweep:n(0,1)<0.45 ? n(155,245) : n(310,430),
+                sweep:n(0,1)<0.45 ? n(145,195) : n(200,245),
               };
               let d=`M0 0H${stemLength}`, u=stemLength, v=0;
               const segments=Math.ceil(sweep/36), delta=sweep/segments;
               const velocity=(i)=>{
-                const [a,b]=polar(delta*i,radius*(1-0.78*i/segments)*delta*Math.PI/180);
+                const [a,b]=polar(delta*i,radius*(1-0.32*i/segments)*delta*Math.PI/180);
                 return [a*stretch,b];
               };
               for (let i=0;i<segments;i++) {
@@ -3273,30 +3299,7 @@
               path(d,'none',base,4);
             });
           };
-          if (letter==='O') {
-            // Replay the original O ornament stream independently of the
-            // newer bowl geometry. The first three draws chose letter and pose.
-            const roll=layer('family:Fable:'+seed).n;
-            for (let i=0;i<3;i++) roll(0,1);
-            if (roll(0,1)<0.64) {
-              landmarks.splice(0,landmarks.length,...sidePins);
-              // The original curl used a longer stem and wider sweep.
-              const radius=roll(5,10), stemLength=roll(2,10), stretch=roll(0.63,1.56);
-              roll(0,1); // retired reverse-bend choice
-              const sweep=roll(0,1)<0.4 ? roll(168,260) : roll(340,510);
-              flourish(candidates[0],{radius,stemLength,stretch,sweep});
-              if (n(0,1)<0.4) flourish(candidates[1]);
-            }
-          } else {
-            const terminals=decoratedLegs.length
-              ? candidates.filter(({x})=>!decoratedLegs.includes(Math.sign(x)))
-              : candidates;
-            if (terminals.length && n(0,1)<=(letter==='B'?0.85:0.66)) {
-              const position=integer(0,terminals.length-1);
-              flourish(terminals[position]);
-              if (letter==='B' && n(0,1)<0.48) flourish(terminals[1-position]);
-            }
-          }
+          selected.forEach((candidate,i)=>flourish(candidate,i===0?original:undefined));
         });
         for (const [u,v] of landmarks) pin(...project(u,v));
       });
