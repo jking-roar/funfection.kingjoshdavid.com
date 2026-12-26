@@ -1754,12 +1754,20 @@
   });
   // In SVG coordinates a W has two downward valleys and one central crest.
   const knots=[[-1,0],[n(-.65,-.40),n(.20,.39)],[n(-.12,.12),-n(.16,.35)],[n(.40,.65),n(.20,.39)],[1,0]];
+  // Cubic segments have vertical tangents at the unit-circle junctions.
+  // The shared radial warp, aspect scaling and rotation preserve tangency.
   const seam=[];
+  const entry=n(.14,.20),exit=n(.14,.20);
   for(let i=0;i<4;i++){
-    const [x0,y0]=knots[i],[x1,y1]=knots[i+1];
-    for(let j=0;j<24;j++){
-      const t=j/24,e=t*t*(3-2*t);
-      seam.push([x0+(x1-x0)*t,y0+(y1-y0)*e]);
+    const [x0,y0]=knots[i],[x1,y1]=knots[i+1],dx=x1-x0;
+    const c1=i===0?[x0,y0+entry]:[x0+dx/3,y0];
+    const c2=i===3?[x1,y1+exit]:[x1-dx/3,y1];
+    for(let j=0;j<64;j++){
+      const t=j/64,u=1-t;
+      seam.push([
+        u*u*u*x0+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*x1,
+        u*u*u*y0+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*y1
+      ]);
     }
   }
   seam.push([1,0]);
