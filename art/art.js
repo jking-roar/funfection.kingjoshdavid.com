@@ -3230,34 +3230,41 @@
           break;
       }
       // Choose attached curls first; detached ornaments must not compete
-      // with an attached curl on the same stroke. For generic edge marks,
-      // conservatively use one treatment per glyph. A/B have explicit
-      // disjoint leg/bowl placements.
+      // with an attached curl on the same stroke. Match terminals to
+      // edge endpoints (including either end of a curved stroke).
       let selected=[], original;
       if (letter==='O') {
         const roll=layer('family:Fable:'+seed).n;
         for (let i=0;i<3;i++) roll(0,1);
-        if (roll(0,1)<0.64) {
+        if (roll(0,1)<0.86) {
           landmarks.splice(0,landmarks.length,...sidePins);
           const radius=roll(5,10), stemLength=roll(2,10), stretch=roll(0.63,1.56);
           roll(0,1);
           const sweep=roll(0,1)<0.4 ? roll(155,210) : roll(215,250);
           original={radius,stemLength,stretch,sweep};
           selected.push(candidates[0]);
-          if (n(0,1)<0.4) selected.push(candidates[1]);
+          if (n(0,1)<0.65) selected.push(candidates[1]);
         }
       } else {
         const terminals=decoratedLegs.length
           ? candidates.filter(({x})=>!decoratedLegs.includes(Math.sign(x)))
           : candidates;
-        if (terminals.length && n(0,1)<=(letter==='B'?0.85:0.66)) {
+        if (terminals.length && n(0,1)<0.9) {
           const position=integer(0,terminals.length-1);
           selected.push(terminals[position]);
-          if (letter==='B' && n(0,1)<0.48) selected.push(terminals[1-position]);
+          const other=terminals.filter((t,i)=>i!==position && Math.hypot(t.x-terminals[position].x,t.y-terminals[position].y)>30);
+          if (other.length && n(0,1)<0.58) selected.push(other[integer(0,other.length-1)]);
         }
       }
-      if (!selected.length && letter!=='B' && edges.length && outside()<0.43) {
-        const edge=edges[Math.floor(outside()*edges.length)];
+      const eligible=edges.filter(edge=>{
+        if (letter==='O' && selected.length) return false;
+        // Exclude endpoints and intermediate points on the same stroke.
+        const points=edge.line ? Array.from({length:41},(_,i)=>edge.line[0].map((v,j)=>v+(edge.line[1][j]-v)*i/40)) : Array.from({length:41},(_,i)=>cubic(...edge.curve,i/40));
+        return !selected.some(t=>points.some(([x,y])=>Math.hypot(t.x-x,t.y-y)<7));
+      });
+      if (letter!=='B' && eligible.length && outside()<0.86) {
+        const edge=eligible.splice(Math.floor(outside()*eligible.length),1)[0];
+        const decorate=edge=>{
         if (edge.line) {
           const [start,end,side]=edge.line;
           const t=0.55+0.2*outside();
@@ -3266,6 +3273,10 @@
         } else {
           curveMark(edge.curve,0.52+0.16*outside(),0.22+0.14*outside(),2+3*outside(),7,edge.side,undefined,outside()<0.35);
         }
+        };
+        decorate(edge);
+        if (eligible.length && outside()<0.58)
+          decorate(eligible[Math.floor(outside()*eligible.length)]);
       }
       oriented(turn*(letter==='A'?72:31),group,anchor,pin=>{
         group(`matrix(${width} 0 ${slant} ${height} 0 0)`,()=>{
