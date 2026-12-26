@@ -821,7 +821,9 @@
         [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
       }
       const pieces = kinds.slice(0, count).map((kind, i) => {
-        const r = i === 0 ? n(16, 22) : n(9, 16);
+        const r = layout === 1
+          ? (i === 0 ? n(25, 28) : n(8, 11.8))
+          : (i === 0 ? n(16, 22) : n(9, 16));
         const angle = n(-62, 62), aspect = n(0.7, 1);
         const sides = { triangle: 3, pentagon: 5, hexagon: 6 };
         let points = [];
@@ -867,10 +869,16 @@
         piece.at = polar(heading, distance);
       };
       if (layout === 1) {
-        for (let i = 1; i < count; i++) {
-          const previous = pieces[i - 1], piece = pieces[i];
-          piece.at = [previous.at[0] + previous.r + piece.r + n(4, 7), n(-4, 4)];
+        const [focal, ...row] = pieces;
+        const rowRadius = Math.max(...row.map(piece => piece.r));
+        const side = n(0, 1) < 0.5 ? -1 : 1;
+        const offset = side * (focal.r + rowRadius + n(3.5, 6));
+        let edge = 0;
+        for (const piece of row) {
+          piece.at = [edge + piece.r, offset + n(-2.4, 2.4)];
+          edge += 2 * piece.r + n(4, 6);
         }
+        focal.at = [(edge - 5) / 2 + n(-9, 9), 0];
       } else {
         const heading = n(10, 360);
         overlap(pieces[1], heading);
@@ -929,7 +937,7 @@
           }
         }
       });
-      return ['overlapping cluster', 'loose row', 'mixed arrangement'][layout];
+      return ['overlapping cluster', 'row beside focal shape', 'mixed arrangement'][layout];
     },
     Kindle({ n, integer, turn, base, light, accent, ink, anchor, group, path }) {
       const form = integer(0, 2);
