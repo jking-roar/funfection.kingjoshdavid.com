@@ -4117,82 +4117,153 @@
       return slanted ? 'diagonal stack' : 'layered stack';
     },
     Wrack({ n, integer, turn, base, accent, ink, light, group, path, anchor }) {
-      const form = integer(0, 2);
+      const form = integer(0, 3);
       const stone = mixHex(light, base, 0.15), shadow = mixHex(accent, base, 0.34);
       const seam = mixHex(base, ink, 0.35);
-      oriented(turn * 20 + n(-5, 5), group, anchor, pin => {
-        if (form === 0) {
-          const w = n(19, 24), top = n(-35, -29), shift = n(-6, 5);
-          const foot = n(21, 26), notch = n(6, 11);
-          const rubbleWall = [
-            [-w - 7, foot - 1], [-w - 2, foot - 8], [-w + 2, foot - 11],
-            [-w + 3, top + 14], [-w, top + 8], [-w + 4, top + 1], [-9, top + 4],
-            [-4, top], [2, top + 5], [9, top + 1], [w - 4, top + 8],
-            [w - 1, top + 17], [w - 4, -3], [w, 6], [w, foot - 4], [w - 6, foot + 2],
-            [shift + 7, foot - 1], [shift + notch * 0.47, 6], [shift + 4, 1],
-            [shift - 3, 5], [shift - notch * 0.49, foot - 2], [-12, foot + 1],
-          ];
-          path(contour(rubbleWall, i => i % 4 === 0 ? 0.34 : 0.15), stone, ink, 3.7);
-          path(`M${-w + 3} ${top + 15}l10 3 10 -2 6 4 M${w - 4} -10l-12 1 -4 -4
-            M${-w + 2} 4l8 1 5 -4 M-9 ${top + 6}l-3 9 2 5 M${w - 9} 11l-3 5 1 5
-            M${-w + 1} ${foot - 7}l6 1 3 -3`, 'none', seam, 2.8);
-          path(`M${-w + 6} ${top + 4}l5 -1 3 4 -3 3 -4 -2Z`, shadow, 'none');
-          pin(-4, top); pin(w, 11);
-        } else if (form === 1) {
-          // A block broken from a column. Its foot is badly chipped and its
-          // moulding is short enough to read as a fallen fragment.
-          const angle = n(27, 49), x = n(-3, 4), top = n(-31, -25);
-          const w = n(10, 15), foot = n(17, 22);
-          group(`translate(${x} -2) rotate(${angle})`, () => {
-            const column = [
-              [-w - 5, foot + 2], [-w - 1, foot - 5], [-w + 1, foot - 9], [-w + 2, top + 7],
-              [-w + 5, top + 1], [-3, top + 4], [0, top], [6, top + 2], [w - 3, top + 8],
-              [w - 4, top + 15], [w - 1, 0], [w - 2, foot - 9], [w + 4, foot - 5],
-              [w + 3, foot + 2], [w - 6, foot - 1], [1, foot + 3], [-5, foot],
-            ];
-            path(contour(column, 0.20), stone, ink, 3.7);
-            path(contour([[2, top + 5], [w - 4, top + 9], [w - 1, 3], [w - 2, foot - 9],
-              [w + 4, foot - 5], [3, foot - 5], [4, 7], [1, 2]], 0.12), shadow, 'none');
-            path(`M${-w} ${foot - 6}l6 2 7 -2 8 2 6 -1
-              M-6 ${top + 8}l-2 9 2 5 0 9 M0 ${top + 5}l1 9 -2 4 1 5 M-6 9l3 -3 4 1`, 'none', seam, 2.5);
-          });
-          pin(x, top + 3);
-        } else if (n(0, 1) < 0.59) {
-          // A short broken arch segment can be embedded in the heap.
-          const rise = n(-22, -17);
-          path(contour([[-26, 11], [-25, 1], [-22, -8], [-16, -12], [-13, -17], [-7, rise],
-            [-3, rise + 3], [3, rise + 1], [7, rise + 6], [4, -8], [-3, -6], [-9, -1], [-14, 8], [-20, 14]],
-            0.18), stone, ink, 3.4);
-          path('M-22 -5l8 4 M-13 -15l6 8', 'none', seam, 2.6);
-          pin(-9, rise + 1);
+      const point = p => p.map(v => Math.round(v * 100) / 100).join(' ');
+      const lerp = (a,b,t) => a.map((v,i) => v + (b[i]-v)*t);
+      const center = pts => pts.reduce((a,p) => [a[0]+p[0]/pts.length,a[1]+p[1]/pts.length],[0,0]);
+      // Each edge has its own broken profile, not a scaled stock silhouette.
+      const chip = (a,b,depth) => {
+        const dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy);
+        if(len<5) return [a];
+        const count=integer(0,Math.min(4,Math.floor(len/7)));
+        return [a,...Array.from({length:count},(_,i)=>{
+          const t=(i+ n(0.22,0.78))/count, p=lerp(a,b,t);
+          const d=n(-depth,depth)*Math.min(1,len/16);
+          return [p[0]-dy/len*d,p[1]+dx/len*d];
+        })];
+      };
+      const broken = (pts, depth=3) => pts.flatMap((p,i)=>chip(p,pts[(i+1)%pts.length],depth));
+      const inside = (p,pts) => {
+        let hit=false;
+        for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+          const a=pts[i],b=pts[j];
+          if((a[1]>p[1])!==(b[1]>p[1]) && p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]) hit=!hit;
         }
-        const sites = form === 2
-          ? [[-27, 16], [-18, 7], [-9, 15], [1, 7], [12, -5], [16, 8], [24, 16], [29, 9]]
-          : form === 1
-            ? [[-26, 16], [-17, 26], [-4, 26], [22, 13], [31, 20], [29, -5]]
-            : [[-29, 12], [-16, 29], [14, 25], [30, 14], [30, -3]];
-        for (const [i, [x, y]] of sites.entries()) {
-          if (i > 2 && n(0, 1) < 0.23) continue;
-          const xx = x + n(-3, 3), yy = y + n(-2.5, 2.5);
-          const size = form === 2 && i >= 2 && i <= 5 ? n(0.91, 1.12) : n(0.66, 1.03);
-          const w = n(4, form === 2 ? 10.5 : 8.5) * size;
-          const h = n(3.2, form === 2 ? 10 : 7.1) * size;
-          const mode = integer(0, 2);
-          const shape = mode === 0
-            ? [[-w, -h * 0.6], [-w * 0.52, -h], [w * 0.59, -h * 0.79], [w, -h * 0.24], [w * 0.7, h], [-w * 0.88, h * 0.74]]
-            : mode === 1
-              ? [[-w, h * 0.56], [-w * 0.59, -h * 0.53], [-w * 0.05, -h], [w * 0.30, -h * 0.81], [w * 0.97, h * 0.49], [w * 0.43, h]]
-              : [[-w, -h * 0.49], [-w * 0.54, -h], [-w * 0.02, -h * 0.54], [w * 0.81, -h * 0.68], [w, h * 0.1], [w * 0.49, h], [-w * 0.47, h * 0.78]];
-          group(`translate(${xx} ${yy}) rotate(${n(-57, 59)})`, () => {
-            path(contour(shape, n(0.08, 0.25)), i % 3 ? stone : shadow, ink, 2.7);
-            if (w > 6.2 && n(0, 1) < 0.84) {
-              path(`M${-w * 0.65} ${-h * 0.36}l${w * 0.54} ${h * 0.45} ${w * 0.83} ${-h * 0.19}`, 'none', seam, 2.1);
+        return hit;
+      };
+      const lineInside=(a,b,pts)=>Array.from({length:17},(_,i)=>lerp(a,b,i/16)).every(p=>inside(p,pts));
+      const masonry = (pts, fill=stone, weight=3.5, cracks=true) => {
+        path(contour(pts,n(0.07,0.18)),fill,ink,weight);
+        if(!cracks) return;
+        const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+        const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+        // Sample fractures within the actual polygon, including concave ruins.
+        for(let k=0,count=integer(1,4);k<count;k++){
+          let a=null;
+          for(let j=0;j<24;j++){
+            const p=[n(l,r),n(t,b)];
+            if(inside(p,pts)){a=p;break;}
+          }
+          if(!a) continue;
+          const run=[a], heading=n(0,Math.PI*2);
+          let angle=heading;
+          for(let j=0,steps=integer(2,4);j<steps;j++){
+            angle+=n(-0.9,0.9);
+            const len=n(4,10), p=[a[0]+Math.cos(angle)*len,a[1]+Math.sin(angle)*len];
+            if(!lineInside(a,p,pts)) break;
+            run.push(p);a=p;
+          }
+          if(run.length<2) continue;
+          path('M'+run.map(point).join('L'),'none',seam,weight*0.66);
+          if(run.length>2 && n(0,1)<0.4){
+            const p=run[1], q=[p[0]+Math.cos(heading+1.5)*n(4,9),p[1]+Math.sin(heading+1.5)*n(4,9)];
+            if(lineInside(p,q,pts)) path('M'+point(p)+'L'+point(q),'none',seam,weight*0.52);
+          }
+        }
+      };
+      const shard=(x,y,w,h,angle,fill,detail=true)=>{
+        const pts=broken([[-w,-h*n(0.45,1)],[-w*n(0.2,0.7),-h],[w*n(0.3,0.8),-h*n(0.45,1)],[w,h*n(-0.3,0.5)],[w*n(0.25,0.9),h],[-w*n(0.4,0.95),h*n(0.5,1)]],Math.min(2,w*0.18,h*0.2));
+        group('translate('+x+' '+y+') rotate('+angle+')',()=>masonry(pts,fill,w>10?3.3:2.5,detail&&w>7));
+        return {x,y,w,h,pts};
+      };
+      oriented(turn*26+n(-9,9),group,anchor,pin=>{
+        const bodies=[];
+        if(form===0){
+          const w=n(16,29),top=n(-35,-21),foot=n(15,29),lean=n(-9,9);
+          const left=-w,right=w;
+          // Monotone top with independently missing masonry courses.
+          const count=integer(3,7), roof=[];
+          for(let i=0;i<=count;i++){
+            const x=left+(right-left)*i/count;
+            roof.push([x+lean,top+n(0,13)+(n(0,1)<0.25?n(5,15):0)]);
+          }
+          const pts=[...roof,[right+n(-3,3),n(-1,11)],[right+n(-7,2),foot]];
+          const gaps=integer(0,2);
+          const centers=Array.from({length:gaps},(_,i)=>right-(i+1)*(2*w)/(gaps+1));
+          for(const x of centers){
+            const half=n(3,Math.min(8,w/(gaps+1)-1)), rise=n(5,Math.min(25,foot-top-17));
+            pts.push([x+half,foot+n(-2,2)],[x+half*n(0.3,0.8),foot-rise],[x-half*n(0.4,0.9),foot-rise+n(-2,3)],[x-half,foot+n(-2,2)]);
+          }
+          pts.push([left+n(-1,5),foot+n(-3,2)],[left+n(-3,3),n(-4,10)]);
+          const wall=broken(pts,2.3);
+          masonry(wall);
+          bodies.push(wall);
+        } else if(form===1){
+          const angle=n(-66,66), w=n(9,17), top=n(-32,-21),foot=n(16,27), taper=n(0.55,1.3);
+          const mold=n(0,1)<0.76?n(3,8):0, lean=n(-6,6);
+          const pts=broken([[-w*taper+lean,top+n(0,6)],[-w*0.15+lean,top+n(-3,5)],[w*taper+lean,top+n(0,10)],[w,n(-5,8)],[w,foot-9],[w+mold,foot-5],[w+mold*n(0.3,1),foot+n(-3,2)],[-w-mold*n(0.4,1),foot+n(-3,3)],[-w-mold,foot-5],[-w,foot-10],[-w,n(-5,5)]],2.6);
+          const world=pts.map(p=>rotatePoint(angle,...p));
+          group('rotate('+angle+')',()=>{
+            masonry(pts);
+            if(mold>0){
+              const a=[-w*0.75,foot-6],b=[w*0.75,foot-6+n(-2,2)];
+              if(lineInside(a,b,pts)) path('M'+point(a)+'L'+point(b),'none',seam,2.6);
             }
           });
-          if (i % 2 === 0) pin(xx, yy);
+          bodies.push(world);
+        } else if(form===2){
+          const radius=n(19,29),thickness=n(8,15),start=n(190,245),span=n(55,135),count=integer(3,6);
+          const cx=n(-5,5),cy=n(7,14);
+          const at=(a,r)=>[cx+Math.cos(a*Math.PI/180)*r,cy+Math.sin(a*Math.PI/180)*r];
+          let a=start;
+          for(let i=0;i<count;i++){
+            const end=start+span*(i+1)/count+n(-2,2);
+            const gap=n(0.8,2.5), inner=radius-thickness+n(-2,2);
+            const outer=radius+n(-2,2), mid=(a+end)/2;
+            const pts=broken([at(a+gap,outer),at(mid,outer+n(-1,2)),at(end-gap,outer),at(end-gap,inner),at(mid,inner+n(-1,1)),at(a+gap,inner)],1.5);
+            if(i===0||i===count-1||n(0,1)>0.12){
+              masonry(pts,i%3===0?shadow:stone,3.1,n(0,1)<0.55);
+              bodies.push(pts);
+            }
+            a=end;
+          }
+        } else {
+          // Collapsed heaps can have two large pieces or no dominant body.
+          const count=integer(3,6), dominant=n(0,1)<0.55;
+          for(let i=0;i<count;i++){
+            const x=(i-(count-1)/2)*n(8,11)+n(-3,3);
+            const y=n(-9,17)-(i%2)*n(4,12);
+            const w=dominant&&i===Math.floor(count/2)?n(13,18):n(6,11);
+            const h=n(5,11),angle=n(-75,75);
+            const p=shard(x,y,w,h,angle,i%3===0?shadow:stone);
+            bodies.push(p.pts.map(q=>{const z=rotatePoint(angle,...q);return [x+z[0],y+z[1]];}));
+          }
         }
+        // Pick debris sites on actual exposed edges, then scatter outward.
+        const placed=[];
+        const count=integer(3,8);
+        for(let i=0;i<count;i++){
+          for(let attempt=0;attempt<18;attempt++){
+            const body=bodies[integer(0,bodies.length-1)], j=integer(0,body.length-1);
+            const a=body[j],b=body[(j+1)%body.length],p=lerp(a,b,n(0.15,0.85)),c=center(body);
+            let dx=p[0]-c[0],dy=p[1]-c[1],len=Math.hypot(dx,dy)||1;
+            const w=n(3.5,8),h=n(3,6.5),dist=n(7,17)+Math.max(w,h)*0.5;
+            const x=p[0]+dx/len*dist,y=p[1]+dy/len*dist,extent=Math.hypot(w,h);
+            if(Math.hypot(x,y)+extent>54 || placed.some(q=>Math.hypot(q.x-x,q.y-y)<(q.extent+extent)*0.85)) continue;
+            if(bodies.some(poly=>inside([x,y],poly)||poly.some(q=>Math.hypot(q[0]-x,q[1]-y)<extent*0.8))) continue;
+            shard(x,y,w,h,n(-90,90),i%3===0?shadow:stone);
+            placed.push({x,y,extent});
+            if(i%3===0) pin(x,y);
+            break;
+          }
+        }
+        const primary=bodies.reduce((a,b)=>a.length>b.length?a:b);
+        const topPoint=primary.reduce((a,b)=>a[1]<b[1]?a:b);
+        pin(...topPoint);
       });
-      return ['wall remnant', 'toppled column', 'rubble heap'][form];
+      return ['wall remnant','toppled column','shattered arch','rubble heap'][form];
     },
   };
 
