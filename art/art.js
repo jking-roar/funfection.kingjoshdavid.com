@@ -733,53 +733,41 @@
       return ['scattered strokes', 'long streaks', 'outlined droplets'][form];
     },
     Ember({ n, integer, turn, base, light, ink, anchor, group, path }) {
-      const form = integer(0, 2);
-      const tilt = turn * 20 + (form === 0 ? n(10, 24) : n(-9, 9));
-      const shellWidth = n(29, 35), shellHeight = n(37, 43);
-      const phase = n(0, 360);
-      const offset = [n(-3, 3), n(-4, 3)];
-      const shellAngles = [-24, 24, 70, 111, 157, 202, 248, 290]
-        .filter(angle => form !== 1 || angle !== 70);
-      const shell = shellAngles.map((angle, i) => {
-        const a = angle + n(-5, 5);
-        const radius = 1 + 0.09 * polar(2 * a + phase, 1)[0]
-          + 0.06 * polar(3 * a - phase, 1)[1] + n(-0.035, 0.035);
-        const [x, y] = polar(a, radius);
-        const lean = form === 1 ? -y * 4 : y * 1.5;
-        return [x * shellWidth + lean, y * shellHeight + (i === 4 ? 2 : 0)];
+      const form=integer(0,2), count=integer(8,10), phase=n(0,360);
+      const width=n(28,35), height=n(35,43), lean=n(-5,5), taper=n(-0.12,0.12);
+      const shell=Array.from({length:count},(_,i)=>{
+        const a=phase+360*i/count+n(-8,8), [x,y]=polar(a,1);
+        const r=1+0.09*polar(2*a+phase,1)[0]+0.06*polar(3*a-phase,1)[1];
+        return [x*width*r*(1+taper*y)+lean*y,y*height*r];
       });
-      const coreAngles = form === 0
-        ? [-90, -50, 0, 45, 90, 135, 180, 225]
-        : form === 1
-          ? [-100, -42, 22, 47, 70, 100, 133, 163, 210]
-          : [-98, -54, -22, 24, 47, 73, 111, 150, 183, 221];
-      const radii = form === 0
-        ? [19, 15, 8, 17, 22, 17, 9, 13]
-        : form === 1
-          ? [20, 9, 11, 18, 15, 6, 17, 19, 9]
-          : [15, 10, 7, 12, 15, 12, 9, 12, 13, 8];
-      const breadth = n(0.9, 1.12), height = n(0.93, 1.08);
-      const core = coreAngles.map((angle, i) => {
-        const [x, y] = polar(angle, radii[i] * n(0.9, 1.1));
-        return [offset[0] + x * breadth, offset[1] + y * height];
+      // A single radial contour, with independent lobes and neck depths.
+      const lobes=form===0?2:form===1?3:integer(2,3);
+      const axis=n(-105,-65), depth=n(0.40,0.60), offset=[n(-4,1),n(-3,3)];
+      const peaks=Array.from({length:lobes},(_,i)=>({
+        a:axis+i*360/lobes+n(-13,13), r:n(16,23), spread:n(0.55,0.85)
+      }));
+      const steps=36, stretch=form===0?n(1.05,1.22):n(0.92,1.07);
+      const core=Array.from({length:steps},(_,i)=>{
+        const a=i*360/steps;
+        const r=Math.max(...peaks.map(p=>p.r*(depth+(1-depth)*Math.exp(-Math.pow((1-polar(a-p.a,1)[0])/p.spread,2)*4))));
+        const [x,y]=polar(a,r);
+        return [offset[0]+x*n(0.98,1.02),offset[1]+y*stretch];
       });
-      oriented(tilt, group, anchor, pin => {
-        path(closedSpline(shell, form === 1 ? 0.075 : 0.18), light,
-          mixHex(base, ink, 0.32), form === 1 ? 2 : 2.5);
-        if (form === 2) {
-          for (const [shellIndex, coreIndex, bend] of [[0, 2, 5], [1, 3, 3]]) {
-            const start = core[coreIndex], end = shell[shellIndex];
-            const distance = end[0] - start[0];
-            path(`M${svgPoint(start)}C${svgPoint([start[0] + distance * 0.35, start[1] + bend])} `
-              + `${svgPoint([end[0] - distance * 0.32, end[1] + bend])} ${svgPoint(end)}`,
-              'none', ink, 2);
+      const nearest=(pts,a)=>pts.reduce((best,p)=>polar(a-Math.atan2(p[1],p[0])*180/Math.PI,1)[0]>polar(a-Math.atan2(best[1],best[0])*180/Math.PI,1)[0]?p:best);
+      oriented(turn*20+(form===0?n(10,24):n(-9,9)),group,anchor,pin=>{
+        path(closedSpline(shell,form===1?0.075:0.18),light,mixHex(base,ink,0.32),2.5);
+        if(form===2){
+          const a=n(-15,5), b=a+n(35,48);
+          for(const angle of [a,b]){
+            const start=nearest(core,angle), end=nearest(shell,angle);
+            const dx=end[0]-start[0],dy=end[1]-start[1], bend=n(2,5);
+            path('M'+svgPoint(start)+'C'+svgPoint([start[0]+dx*0.33,start[1]+dy*0.33+bend])+' '+svgPoint([start[0]+dx*0.67,start[1]+dy*0.67+bend])+' '+svgPoint(end),'none',ink,2);
           }
         }
-        path(closedSpline(core, 0.19), base, ink, 4);
-        for (const i of [2, 4, 6]) pin(...shell[i]);
-        if (form !== 2) pin(...shell[0]);
+        path(closedSpline(core,0.16),base,ink,4);
+        for(const a of [90,180,270,...(form===2?[]:[0])])pin(...nearest(shell,a));
       });
-      return ['bilobed core', 'three-pronged core', 'paired connectors'][form];
+      return ['bilobed core','three-pronged core','paired connectors'][form];
     },
     Glimmer({ n, integer, turn, light, ink, base, accent, anchor, group, path, circle }) {
       const form = integer(0, 2);
@@ -916,46 +904,32 @@
       return ['upright cross', 'skewed cross', 'diagonal X'][form];
     },
     Hyrax({ n, integer, turn, base, light, ink, anchor, group, path }) {
-      const form = integer(0, 2);
-      const profiles = [
-        [[-36, 16], [-32, -8], [-16, -24], [10, -26], [25, -16], [33, -1], [34, 10],
-          [24, 20], [8, 22], [-6, 26], [-24, 26], [-34, 28]],
-        [[-28, 1], [-28, -16], [-19, -33], [-3, -39], [16, -30], [28, -14], [34, 7],
-          [24, 18], [18, 30], [6, 39], [-9, 35], [-23, 20]],
-        [[-37, 12], [-35, -6], [-20, -19], [4, -25], [25, -21], [35, -11], [39, 4],
-          [25, 17], [17, 25], [1, 28], [-17, 24], [-32, 20]],
-      ];
-      const width = n(0.9, 1.08), height = n(0.93, 1.1);
-      const lean = n(-0.13, 0.13), muzzle = n(-4, 5);
-      const wave = n(0.7, 2.1);
-      const head = profiles[form].map(([x, y], i) => [
-        x * width + y * lean + (i === 6 ? muzzle : 0),
-        y * height + (i >= 8 ? wave * (i % 2 ? -1 : 1) : 0),
-      ]);
-      const tilt = [0, 0, 32][form] + turn * 9;
-      const eye = [[10, -13], [13, -13], [14, -9]][form];
-      const eyeX = eye[0] * width + eye[1] * lean + n(-3, 2);
-      const eyeY = eye[1] * height + n(-3, 2);
-      const eyeW = n(2.6, 4.4), eyeH = eyeW * (form === 0 ? n(0.55, 0.8) : n(1.1, 1.5));
-      const start = [n(-7, 1) * width, [4, 9, 5][form] * height + n(-2, 2)];
-      const joinsEdge = form !== 0 || n(0, 1) < 0.24;
-      const end = joinsEdge ? head[6] : [head[6][0] - n(6, 9), head[6][1] - 2];
-      const bend = [(start[0] + end[0]) / 2, Math.max(start[1], end[1]) + n(5, form === 2 ? 8 : 11)];
-      const lip = t => start.map((v, i) => (1 - t) ** 2 * v + 2 * (1 - t) * t * bend[i] + t ** 2 * end[i]);
-      const toothPosition = n(0.36, 0.62);
-      const left = lip(toothPosition - 0.065), right = lip(toothPosition + 0.065);
-      const tip = [left[0] * 0.42 + right[0] * 0.58, Math.max(left[1], right[1]) + n(4.5, 7.3)];
-      oriented(tilt, group, anchor, pin => {
-        path(closedSpline(head, 0.16), light, ink, 4);
-        const pupil = [[eyeX - eyeW, eyeY], [eyeX - eyeW * 0.1, eyeY - eyeH],
-          [eyeX + eyeW, eyeY - eyeH * 0.1], [eyeX + eyeW * 0.35, eyeY + eyeH]];
-        path(contour(pupil, form === 1 ? 0.22 : 0.48), base, ink, 2);
-        path(`M${svgPoint(left)}Q${svgPoint([left[0] + 0.8, tip[1] - 0.8])} ${svgPoint(tip)}`
-          + `Q${svgPoint([right[0], tip[1] - 2])} ${svgPoint(right)}`, 'none', ink, 2);
-        path(`M${svgPoint(start)}Q${svgPoint(bend)} ${svgPoint(end)}`, 'none', ink, 2.5);
-        for (const i of [0, 2, 4, 9]) pin(...head[i]);
+      const form=integer(0,2);
+      const w=n(...[[30,37],[25,33],[34,41]][form]), h=n(...[[22,30],[32,40],[22,29]][form]);
+      const brow=n(0.38,0.72), muzzle=n(0.87,1.02), nose=n(0.02,0.30), jaw=n(0.45,0.78);
+      const cheek=n(0.65,0.93), crown=n(-0.25,0.15), lean=n(-0.14,0.14);
+      const p=(x,y)=>[x*w+y*h*lean,y*h];
+      const head=[p(-n(0.88,1),n(0.25,0.65)),p(-n(0.84,0.98),-n(0.35,0.65)),
+        p(-n(0.38,0.68),-n(0.77,0.97)),p(crown,-1),p(brow,-n(0.60,0.87)),
+        p(muzzle,-n(0.12,0.42)),p(muzzle,nose),p(cheek,n(0.46,0.65)),
+        p(jaw,n(0.69,0.92)),p(n(-0.10,0.23),n(0.88,1)),p(-n(0.38,0.68),n(0.75,0.97)),
+        p(-n(0.74,0.91),n(0.53,0.82))];
+      const eye=p(n(0.20,0.43),-n(0.35,0.57)), ew=n(2.7,4.2),eh=ew*(form===0?n(0.55,0.85):n(1.05,1.45));
+      const start=p(n(-0.24,-0.03),n(0.10,0.22));
+      const end=form!==0||n(0,1)<0.24?head[6]:[head[6][0]-n(6,9),head[6][1]-2];
+      const bend=[(start[0]+end[0])/2,Math.max(start[1],end[1])+n(4,8)];
+      const lip=t=>start.map((v,i)=>(1-t)**2*v+2*(1-t)*t*bend[i]+t*t*end[i]);
+      const t=n(0.36,0.58), half=n(0.045,0.075),left=lip(t-half),right=lip(t+half);
+      const tip=[(left[0]+right[0])/2,Math.max(left[1],right[1])+n(4,6)];
+      oriented((form===2?n(23,40):n(-6,6))+turn*9,group,anchor,pin=>{
+        path(closedSpline(head,0.15),light,ink,4);
+        const [x,y]=eye;
+        path(contour([[x-ew,y],[x-ew*0.1,y-eh],[x+ew,y-eh*0.1],[x+ew*0.35,y+eh]],0.35),base,ink,2);
+        path('M'+svgPoint(left)+'Q'+svgPoint([left[0]+0.6,tip[1]-0.8])+' '+svgPoint(tip)+'Q'+svgPoint([right[0],tip[1]-2])+' '+svgPoint(right),'none',ink,2);
+        path('M'+svgPoint(start)+'Q'+svgPoint(bend)+' '+svgPoint(end),'none',ink,2.5);
+        for(const i of [0,2,4,9])pin(...head[i]);
       });
-      return ['squat head', 'tall head', 'elongated profile'][form];
+      return ['squat head','tall head','elongated profile'][form];
     },
     Ibex({ n, integer, turn, light, base, ink, anchor, group, path }) {
       const form = integer(0, 2);
@@ -1346,41 +1320,43 @@
       return ['small hub','broad grain','detached oval','uneven radial'][form];
     },
     Pulse({ n, integer, turn, base, accent, light, ink, anchor, group, path, circle }) {
-      const form = integer(0, 2);
-      const drift = n(-2.3,2.3), scaleY = n(0.83,1.09), scaleX = n(0.89,1);
-      const tall = n(25,35), trough = n(20,29);
-      const points = [
-        [[-41,0],[-30,-13],[-24,-20],[-11,2],[-6,17],[1,12],[7,-tall],[12,-13],
-          [16,8],[21,-4],[25,3],[32,-1],[41,0]],
-        [[-34,0],[-22,1],[-12,-1],[-5,0],[0,-17],[5,-4],[10,14],[14,19],[16,2],[21,-1],[34,0]],
-        [[-43,0],[-32,1],[-23,-2],[-12,-8],[-4,-14],[0,-12],[4,trough],[8,12],
-          [12,-tall],[16,-13],[21,trough*0.88],[24,-9],[28,13],[33,2],[43,0]],
-      ][form].map(([x,y],i,list) => [x * scaleX + (i && i < list.length - 1 ? n(-0.75,0.75) : 0),
-        y * scaleY + drift * x / 44]);
-      const nodeIndex = form === 0 ? 6 : form === 2 ? 10 : 7;
-      const hasNode = n(0,1) < [0.83,0.12,0.78][form];
-      const weight = n(3.2,4.5);
-      oriented(turn * 10, group, anchor, pin => {
-        const start = points[0], end = points.at(-1);
-        if (form === 2) {
-          path('M' + svgPoint(start) + 'L' + svgPoint(end), 'none', accent, 2.3);
-        } else {
-          const height = (form === 0 ? n(15,22) : n(13,20)) * scaleY;
-          for (const [x,y] of [start,end]) {
-            path(`M${svgPoint([x,y-height])}L${svgPoint([x,y+height])}`, 'none', base, 3.5);
-          }
+      const form=integer(0,2), half=form===1?n(30,37):n(38,43), drift=n(-2.3,2.3);
+      const events=[], add=(y,w)=>events.push({y,w});
+      add(0,0);
+      let nodeIndex, spikeIndex;
+      if(form===0){
+        add(-n(12,23),n(8,15));add(n(13,23),n(9,17));
+        spikeIndex=events.length;add(-n(28,36),n(3,7));nodeIndex=spikeIndex;
+        add(n(4,13),n(3,6));
+        let amp=n(5,10);
+        for(let i=0,count=integer(1,4);i<count;i++){add((i%2?1:-1)*amp,n(3,7));amp*=n(0.40,0.72);}
+      }else if(form===1){
+        add(n(-1,1),n(13,23));add(n(-2,2),n(4,10));
+        spikeIndex=events.length;add(-n(12,22),n(2,5));add(n(13,23),n(4,10));nodeIndex=events.length-1;
+        add(n(-1,2),n(2,5));add(n(-1,1),n(7,15));
+      }else{
+        add(n(-2,2),n(8,15));add(-n(8,17),n(8,14));add(n(17,27),n(3,6));
+        spikeIndex=events.length;add(-n(27,35),n(3,6));
+        nodeIndex=events.length;let amp=n(19,28);
+        for(let i=0,count=integer(2,5);i<count;i++){add((i%2?-1:1)*amp,n(3,7));amp*=n(0.55,0.83);}
+      }
+      add(0,n(9,17));
+      const total=events.reduce((a,e)=>a+e.w,0);let elapsed=0;
+      const points=events.map(e=>{elapsed+=e.w;const x=-half+2*half*elapsed/total;return [x,e.y+drift*x/half];});
+      const hasNode=n(0,1)<[0.83,0.12,0.78][form], weight=n(3.2,4.5);
+      oriented(turn*10,group,anchor,pin=>{
+        const start=points[0],end=points.at(-1);
+        if(form===2)path('M'+svgPoint(start)+'L'+svgPoint(end),'none',accent,2.3);
+        else {const height=n(14,22);for(const [x,y] of [start,end])path('M'+svgPoint([x,y-height])+'L'+svgPoint([x,y+height]),'none',base,3.5);}
+        const blend=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+        let trace='M'+svgPoint(start);
+        for(let i=1;i<points.length-1;i++){
+          const p=points[i],round=i===spikeIndex||hasNode&&i===nodeIndex?0:n(0.12,0.30);
+          trace+='L'+svgPoint(blend(p,points[i-1],round))+'Q'+svgPoint(p)+' '+svgPoint(blend(p,points[i+1],round));
+          if(i===1||i===points.length-2)pin(...blend(p,points[i===1?0:points.length-1],round));
         }
-        const blend = (p,q,t) => p.map((v,i) => v + (q[i] - v) * t);
-        let trace = 'M' + svgPoint(start);
-        for (let i = 1; i < points.length - 1; i++) {
-          const p = points[i];
-          const round = hasNode && i === nodeIndex ? 0 : n(0.15,0.34);
-          trace += 'L' + svgPoint(blend(p, points[i-1],round))
-            + 'Q' + svgPoint(p) + ' ' + svgPoint(blend(p,points[i+1],round));
-          if (i === 1 || i === points.length - 2) pin(...blend(p,points[i===1 ? 0 : points.length-1],round));
-        }
-        path(trace + 'L' + svgPoint(end), 'none', base, weight);
-        if (hasNode) circle(...points[nodeIndex],n(2.7,3.5),light,ink,2.3);
+        path(trace+'L'+svgPoint(end),'none',base,weight);
+        if(hasNode)circle(...points[nodeIndex],n(2.7,3.5),light,ink,2.3);
       });
       return ['irregular spike','compact biphasic pulse','oscillation on baseline'][form];
     },
@@ -2106,17 +2082,30 @@
       return [count, spiky, holes].join('-');
     },
     Icicle({ n, integer, turn, light, path, anchor }) {
-      const form = integer(0,2), wide = n(0.8,1.24);
-      const vertices = [
-        [[-4,54],[-5,1],[-11,-4],[-13,-44],[-6,-48],[-2,-6],[3,-5],[5,-54],[12,-52],[10,0],[5,4],[4,54]],
-        [[-10,54],[-11,-28],[-5,-10],[0,-11],[5,-54],[12,-54],[10,18],[5,4],[0,4],[-3,54]],
-        [[-16,30],[-20,-37],[-10,-20],[-5,-20],[-3,-54],[3,-54],[6,-14],[10,-14],[16,-42],[20,22],[13,3],[9,3],[9,54],[2,54],[-5,-9],[-10,-9],[-10,30]],
-      ][form];
-      const project = ([x,y]) => polar(turn*180 + Math.atan2(y,x*wide)*180/Math.PI, Math.hypot(x*wide,y));
-      const points = vertices.map(([x,y]) => project([x+n(-0.75,0.75),y*n(0.88,1.05)]));
-      const sharpness = n(0.09,0.44);
-      path(contour(points, i => Math.abs(vertices[i][1])>35 ? sharpness : 0.37),light);
-      for (const i of [[0,4,7],[0,1,4,6],[0,1,4,8,9,12]][form]) anchor(...points[i]);
+      const form=integer(0,2), topCount=form===2?integer(2,3):2, bottomCount=form===2?integer(2,3):form===1?2:1;
+      const width=n(...(form===2?[25,37]:[15,24])), shift=form===1?n(7,13):n(-4,4);
+      const length=n(45,53), neck=n(3,8);
+      // Each edge is an ordered sequence of independent prongs and valleys.
+      const edge=(count,sign,offset,dominant)=>{
+        const weights=Array.from({length:count},()=>n(0.7,1.4)),sum=weights.reduce((a,b)=>a+b,0);
+        let x=offset-width/2;
+        const points=[[x,sign*neck]], tips=[];
+        for(let i=0;i<count;i++){
+          const span=width*weights[i]/sum, tall=i===dominant?length:n(19,length-5), center=x+span*n(0.38,0.62);
+          const cap=span*n(0.10,0.24), end=x+span;
+          points.push([x+span*0.10,sign*tall*n(0.52,0.78)],[center-cap,sign*tall],[center+cap,sign*tall*n(0.96,1.02)],[end-span*0.10,sign*tall*n(0.48,0.76)]);
+          tips.push(points[points.length-3]);
+          points.push([end,sign*(i===count-1?neck:n(1,12))]);
+          x=end;
+        }
+        return {points,tips};
+      };
+      const top=edge(topCount,-1,shift,form===1?1:integer(0,topCount-1));
+      const bottom=edge(bottomCount,1,-shift,form===1?0:integer(0,bottomCount-1));
+      const angle=turn*180, project=p=>rotatePoint(angle,...p);
+      const points=[...top.points,...bottom.points.reverse()].map(project);
+      path(contour(points,n(0.36,0.48)),light);
+      for(const p of [...top.tips,...bottom.tips])anchor(...project(p));
       return form;
     },
     Bramble({ n, integer, turn, base, light, ink, path, anchor }) {
