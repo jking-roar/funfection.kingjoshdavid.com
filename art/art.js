@@ -1294,15 +1294,18 @@
       };
       const radii = Array.from({length:count}, (_,i)=>start+(outer-start)*i/(count-1));
       const rings = radii.map(wave);
-      // The strong fronts meet the boundary. Their weaker continuations
-      // curl a short way around the edge, with the same tangent at contact.
-      const diffraction = form===0 ? radii.flatMap((r,i) => [-1,1].map(sign =>
+      // Reflect only a short continuation of each incident front. The
+      // mapped wall is oblique, so reflect in its actual normal after warping.
+      const wallLength = Math.hypot(slant,stretch);
+      const [nx,ny] = [stretch/wallLength,-slant/wallLength];
+      const reflection = form===0 ? radii.flatMap((r,i) => [-1,1].map(sign =>
         Array.from({length:19},(_,j)=>{
-          const t = j/18, sweep = 19+4*i+4*Math.sin(phase+sign);
-          const [x,y] = wavePoint(r,sign*(90+t*sweep));
-          return map([x,y+sign*r*0.105*t*t]);
+          const sweep = 15+2.5*i+2.5*Math.sin(phase+sign);
+          const [x,y] = map(wavePoint(r,sign*(90+sweep*j/18)));
+          const distance = (x-horizontal)*nx + y*ny;
+          return [x-2*distance*nx,y-2*distance*ny];
         }))) : [];
-      const limit = Math.max(...[...rings,...diffraction].flat().map(p=>Math.hypot(...p)));
+      const limit = Math.max(...[...rings,...reflection].flat().map(p=>Math.hypot(...p)));
       const scale = Math.min(1,46/limit);
       const fit = p=>p.map(v=>v*scale);
       oriented(turn*23,group,anchor,pin=>{
@@ -1311,7 +1314,7 @@
           const low = Math.min(...ends) / stretch - 1.7, high = Math.max(...ends) / stretch + 1.7;
           path('M'+svgPoint(fit(map([0,low])))+'L'+svgPoint(fit(map([0,high]))),'none',accent,2.5,0.77);
         }
-        for (const [i,arc] of diffraction.entries()) {
+        for (const [i,arc] of reflection.entries()) {
           path('M'+arc.map(p=>svgPoint(fit(p))).join('L'),'none',base,2,0.39+i*0.025);
         }
         for (const [i,ring] of rings.entries()) {
