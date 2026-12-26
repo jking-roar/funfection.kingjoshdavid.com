@@ -91,7 +91,7 @@
     Ripple: ['ripple', 7, 45, 0, 'Curved wavefronts from one or two sources, with faint reflections off a boundary'],
     Sprocket: ['gear', 7, 58, 12, 'A toothed wheel with a central axis, sometimes with a ring of holes or a chain'],
     Tangle: ['tangle', 11, 75, 0, 'Loose wandering strands attached to one or two small knots'],
-    Umber: ['strata', 12, 48, 0, 'Six stacked undulating strata with alternating stroke thicknesses'],
+    Umber: ['strata', 12, 48, 0, 'Stacked bands of layered colored strokes with irregular ends and intermingled boundaries'],
     Velour: ['tuft', 20, 33, 0, 'A closed rounded, tapered or hooked body with attached bristles and interior speckles'],
     Wobble: ['blob', 9, 31, 5, 'A tilted rounded cylinder or tapered body with an oval rim and detached motion strokes'],
     Xyloid: ['wood', 8, 55, 0, 'A tree with a lobed or angular canopy, visible branches and exposed roots'],

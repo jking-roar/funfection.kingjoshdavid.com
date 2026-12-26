@@ -3335,6 +3335,32 @@
       });
       return ['horned helmet', 'hooked helmet', 'deep helmet'][form];
     },
+    Umber({ n, integer, turn, base, accent, third, ink, light, group, path, anchor }) {
+      const layers = integer(4, 6), width = n(27, 35), rise = n(39, 52);
+      const colors = [light, accent, third, base, ink, mixHex(accent, ink, 0.55)];
+      oriented(turn * 34, group, anchor, pin => {
+        for (let i = 0; i < layers; i++) {
+          const y = rise * (i / (layers - 1) - 0.5);
+          const span = width * n(0.72, 1);
+          const drift = n(-5, 5), lean = n(-6, 6);
+          const strokes = integer(3, 5);
+          for (let j = 0; j < strokes; j++) {
+            const row = y + n(-4.9, 4.9);
+            const start = drift - span + n(-2, 9), end = drift + span - n(-2, 9);
+            const middle = n(-12, 12), bend = n(-8, 8);
+            path(`M${svgPoint([start, row])} Q${svgPoint([start * 0.53, row + bend])} ${svgPoint([middle, row + bend * 0.31])}
+              Q${svgPoint([end * 0.56, row - bend])} ${svgPoint([end, row + lean])}`,
+              'none', colors[i], n(4.2, 7.8), n(0.77, 1));
+          }
+          if (i < layers - 1 && n(0, 1) < 0.72) {
+            const x = n(-span * 0.72, span * 0.29);
+            path(`M${svgPoint([x, y + 6])}q11 -11 25 -12`, 'none', colors[i + 1], 2.4, 0.92);
+          }
+          pin(drift + (i % 2 ? -span : span), y);
+        }
+      });
+      return layers;
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3450,15 +3476,6 @@
             for(let k=0;k<sparks;k++) circle(n(-35,35),n(-70,-40),n(1,3.5),'currentColor','none',1,n(0.4,0.95));
             break;
           }
-          case 'strata':
-            for (let k = 0; k < 6; k++)
-              path(
-                `M-55 ${k * 13 - 35}q25 ${n(-20, 20)} 55 0t55 0`,
-                'none',
-                'currentColor',
-                3 + (k % 2),
-              );
-            break;
           case 'blob': {
             const lobes = param + Math.floor(n(-2,3)), amplitude = n(6,13), phase = n(0,6.28);
             let d = '';
@@ -4508,7 +4525,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Skald', 'Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Umber', 'Skald', 'Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
