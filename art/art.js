@@ -3554,6 +3554,30 @@
       const fuzz = random('velour-fuzz:' + seed);
       const fineInk = mixHex(ink, coat, 0.24);
       const fineAccent = mixHex(bristleColor, coat, 0.28);
+      const onCurve = (segment, t) => {
+        const u = 1 - t, weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
+        return [0, 1].map(axis => segment.reduce((value, p, i) => value + p[axis] * weights[i], 0));
+      };
+      const drawnSegments = segments.map(segment => segment.map(point => point.map(fmt)));
+      const rim = drawnSegments.flatMap(segment => [0, 0.25, 0.5, 0.75].map(t => onCurve(segment, t)));
+      const fitsInside = ([x, y], margin) => {
+        let inside = false;
+        for (const [i, [ax, ay]] of rim.entries()) {
+          const [bx, by] = rim[(i + 1) % rim.length];
+          const dx = bx - ax, dy = by - ay;
+          const px = x - ax, py = y - ay;
+          const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+          if ((px - t * dx) ** 2 + (py - t * dy) ** 2 < margin ** 2) return false;
+          if ((ay > y) !== (by > y) && x < ax + (y - ay) * dx / dy) inside = !inside;
+        }
+        return inside;
+      };
+      const grain = random('velour-interior-grain:' + seed);
+      const twoCenters = form === 2 || grain() < 0.44;
+      const centers = twoCenters
+        ? [polarWarp(-0.43 + grain() * 0.16, (grain() - 0.5) * 0.31),
+          polarWarp(0.29 + grain() * 0.18, (grain() - 0.5) * 0.31)]
+        : [polarWarp((grain() - 0.5) * 0.28, (grain() - 0.5) * 0.25)];
       oriented(turn * 178 + n(-6, 6), group, anchor, pin => {
         path(closedSplinePath(segments), coat, ink, 4.6);
         const sparse = n(0, 360);
@@ -3574,42 +3598,42 @@
           if (i % 7 === 0) pin(x + dx, y + dy);
         }
 
-        // Sample between outline knots for the short undercoat, using a
-        // separate seed stream so the longer bristles and markings keep their placement.
-        for (const segment of segments) {
-          const [a,,,b] = segment;
-          const spacing = 2.65 + fuzz() * 0.7;
-          const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / spacing) - 1);
-          const points = segment.map(p => p.map(fmt));
-          const onRim = t => {
-            const u = 1 - t, weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
-            return [0, 1].map(axis => points.reduce((value, p, i) => value + p[axis] * weights[i], 0));
-          };
-          for (let i = 0; i < count; i++) {
-            const t = (i + 0.29 + fuzz() * 0.42) / count;
-            const root = onRim(t), next = onRim(t + 0.025);
-            const normal = Math.atan2(root[0] - next[0], next[1] - root[1]) * 180 / Math.PI;
-            const length = Math.min(2.8 + fuzz() * 2.9, 49.7 - Math.hypot(...root));
-            const [dx, dy] = polar(normal + (fuzz() - 0.5) * 86, length);
-            const curl = (fuzz() - 0.5) * 0.48;
-            path('M' + svgPoint(root) + 'Q' +
-              [[root[0] + dx * 0.56 - dy * curl, root[1] + dy * 0.56 + dx * curl],
-                [root[0] + dx, root[1] + dy]].map(svgPoint).join(' '),
-              'none', fuzz() < 0.29 ? fineAccent : fineInk, 2.02 + fuzz() * 0.25);
-          }
+        // A lighter scattering of short edge bristles frames the interior grain.
+        for (const segment of drawnSegments) {
+          if (fuzz() < 0.53) continue;
+          const t = 0.29 + fuzz() * 0.42;
+          const root = onCurve(segment, t), next = onCurve(segment, t + 0.025);
+          const normal = Math.atan2(root[0] - next[0], next[1] - root[1]) * 180 / Math.PI;
+          const length = Math.min(2.8 + fuzz() * 2.9, 49.7 - Math.hypot(...root));
+          const [dx, dy] = polar(normal + (fuzz() - 0.5) * 86, length);
+          const curl = (fuzz() - 0.5) * 0.48;
+          path('M' + svgPoint(root) + 'Q' +
+            [[root[0] + dx * 0.56 - dy * curl, root[1] + dy * 0.56 + dx * curl],
+              [root[0] + dx, root[1] + dy]].map(svgPoint).join(' '),
+            'none', fuzz() < 0.29 ? fineAccent : fineInk, 2.02 + fuzz() * 0.25);
         }
 
-        const marks = integer(14, 23);
+        const marks = 46 + Math.floor(grain() * 15);
         for (let i = 0; i < marks; i++) {
-          const a = phase + i * 137.508 + n(-17, 17), r = n(0.13, 0.77);
-          const point = sample(a, r), color = i % 3 === 0 ? bristleColor : ink;
-          if (i % 5 < 3) circle(...point, n(1.25, 2.3), color, 'none');
-          else {
-            const theta = a + n(-55, 70), reach = n(0.09, 0.18);
-            const [x, y] = polar(a, r), [dx, dy] = polar(theta, reach);
-            const tip = polarWarp(x - dx, y - dy);
-            path('M' + svgPoint(point) + 'L' + svgPoint(tip), 'none', i % 2 ? color : base, n(2.3, 3.3));
+          const angle = phase + i * 137.508 + (grain() - 0.5) * 17;
+          const r = 0.82 * Math.sqrt((i + 0.55) / marks);
+          const point = sample(angle, r);
+          const color = grain() < 0.32 ? bristleColor : fineInk;
+          if (!fitsInside(point, 1.65)) continue;
+          const [x, y] = point;
+          const nearest = centers.reduce((best, other) =>
+            Math.hypot(other[0] - x, other[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? other : best);
+          const dx = x - nearest[0], dy = y - nearest[1], radius = Math.hypot(dx, dy);
+          if (radius > 2.4 && grain() < 0.66) {
+            const reach = 2.6 + grain() * 3.0;
+            const tip = [x + dx / radius * reach, y + dy / radius * reach];
+            const middle = [(x + tip[0]) / 2, (y + tip[1]) / 2];
+            if (fitsInside(tip, 1.65) && fitsInside(middle, 1.65)) {
+              path('M' + svgPoint(point) + 'L' + svgPoint(tip), 'none', color, 2.05 + grain() * 0.52);
+              continue;
+            }
           }
+          circle(x, y, 0.86 + grain() * 0.66, color, 'none');
         }
       });
       return ['rounded', 'tapered', 'curved'][form];
