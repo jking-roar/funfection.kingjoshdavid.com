@@ -3104,6 +3104,41 @@
       });
       return form;
     },
+    Hollow({ n, integer, turn, base, accent, group, path, circle, anchor }) {
+      const form = integer(0, 3);
+      const gap = form === 3 ? n(-24, -8) : n(42, 78);
+      const width = n(34, 43), height = n(28, 38), phase = n(0, 360);
+      const contour = angle => {
+        const wobble = 1 + 0.075 * polar(3 * angle + phase, 1)[1];
+        const [x, y] = polar(angle, wobble);
+        return [x * width, y * height];
+      };
+      const rim = Array.from({ length: 65 }, (_, i) => {
+        const point = contour(gap / 2 + i * (360 - gap) / 64);
+        const scale = form === 3 ? 1 - 0.24 * (i / 64) ** 8 : 1;
+        return point.map(v => v * scale);
+      });
+      const [x, y] = rim.at(-1);
+      const tip = form === 0 || form === 3 ? '' : `q${form === 2 ? 8 : -9} 8 ${form === 2 ? 7 : -11} ${form === 2 ? 14 : 10}`;
+      oriented(turn * 180, group, anchor, pin => {
+        path('M' + rim.map(svgPoint).join('L') + tip, 'none', base, n(4.1, 5));
+        const marks = integer(4, 7);
+        for (let i = 0; i < marks; i++) {
+          const a = i * 360 / marks + phase + n(-19, 19);
+          const [u, v] = polar(a, n(0.24, 0.60));
+          const px = u * width, py = v * height;
+          const mark = integer(0, 2);
+          if (mark === 0) circle(px, py, n(1.6, 2.7), accent, 'none');
+          else group(`translate(${px} ${py}) rotate(${a + n(45, 115)})`, () => {
+            const length = n(4, 9);
+            path(mark === 1 ? `M0 0h${length}` : `M0 0q${length / 2} -4 ${length} 0`, 'none', accent, 2.8);
+          });
+        }
+        pin(x, y);
+        for (const angle of [85, 180, 270]) pin(...contour(angle));
+      });
+      return ['open', 'inward', 'outward', 'overlapping'][form];
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3219,15 +3254,6 @@
             for(let k=0;k<sparks;k++) circle(n(-35,35),n(-70,-40),n(1,3.5),'currentColor','none',1,n(0.4,0.95));
             break;
           }
-          case 'hollow':
-            path(
-              `M-42 -8Q-47 ${n(-58,-38)} -4 -43Q${n(40,60)} -56 45 1Q56 ${n(30,50)} 9 47Q-45 45 -42 -8Z`,
-              'none',
-              'currentColor',
-              6,
-            );
-            path('M-24 0Q-25 -28 2 -28', 'none', 'currentColor', 1);
-            break;
           case 'murmur': {
             const bend=n(35,55), count=Math.floor(n(3,6)), width=n(39,49), spacing=n(8,12);
             for(let k=0;k<count;k++){
@@ -4345,7 +4371,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);

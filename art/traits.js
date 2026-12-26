@@ -78,7 +78,7 @@
     Ember: ['ember', 21, 28, 0, 'A softly outlined shell around one lobed nucleus, sometimes joined by paired strands'],
     Fable: ['book', 6, 65, 0, 'A blackboard-bold letter from A to Z with doubled strokes and optional curls'],
     Glimmer: ['glint', 28, 16, 4, 'Four narrow rays with mixed parallel strokes, uneven tip hooks, valley sweeps, dots and dashes'],
-    Hollow: ['hollow', 9, 52, 0, 'An irregular thick-walled empty shell with a short inner contour'],
+    Hollow: ['hollow', 9, 52, 0, 'An incomplete or overlapping rounded outline with turning tips and sparse dots and dashes'],
     Icicle: ['icicle', 15, 70, 0, 'A smooth narrow fork, staggered bolt or cluster of frozen prongs'],
     Jumble: ['jumble', 25, 35, 0, 'A changing mix of shapes in overlapping clusters, mixed groups or a loose row beside a larger form'],
     Kindle: ['flame', 12, 43, 0, 'Two overlapping flames with offset tips and a small crescent in the front flame'],
