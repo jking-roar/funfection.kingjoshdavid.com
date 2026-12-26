@@ -513,9 +513,10 @@
       return ['asymmetric triangular cluster','stacked nested pair','diagonal pair'][form];
     },
 
-    Zephyr({ n, integer, base, light, anchor, group, path }) {
+    Zephyr({ n, integer, turn, base, light, anchor, group, path }) {
       const form = integer(0, 2);
-      const angle = [n(66, 103), n(-9, 9), n(-25, 25)][form];
+      // Rotate the whole bundle independently of its stem and curl layout.
+      const angle = [n(66, 103), n(-9, 9), n(-25, 25)][form] + turn * 180;
       const gap = n(7.2, 8.9);
       const radii = Array.from({length:3}, () => n(4.7, 7.2));
       const make = (i, x, end, side, departure, arrival, bend, curlAngle, sweep) => {
