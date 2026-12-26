@@ -93,7 +93,7 @@
     Tangle: ['tangle', 11, 75, 0, 'Loose wandering strands attached to one or two small knots'],
     Umber: ['strata', 12, 48, 0, 'Six stacked undulating strata with alternating stroke thicknesses'],
     Velour: ['tuft', 20, 33, 0, 'A fan of fifteen curved translucent plush fibers'],
-    Wobble: ['blob', 9, 64, 5, 'A translucent soft blob with three to seven irregular rounded lobes'],
+    Wobble: ['blob', 9, 31, 5, 'A tilted rounded cylinder or tapered body with an oval rim and detached motion strokes'],
     Xyloid: ['wood', 8, 55, 0, 'A tree with a lobed or angular canopy, visible branches and exposed roots'],
     Yonder: ['horizon', 5, 85, 0, 'A distant skyline, disc or mountain range with a highway, winding trail or open mountain foreground'],
     Zephyr: ['wind', 13, 65, 0, 'Two flowing horizontal wind strokes with curved ends'],
