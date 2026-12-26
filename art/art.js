@@ -1212,11 +1212,11 @@
       });
       return ['tall narrow tower','leaning tower','squat triangle'][form];
     },
-    Quiver({ n, integer, turn, light, base, accent, ink, anchor, group, path }) {
+    Quiver({ n, integer, turn, light, base, ink, anchor, group, path }) {
       const form = integer(0, 2);
       const width = [n(8,10),n(10,12.7),n(7.5,9.5)][form];
       const top = n(-18,-12), bottom = [n(39,44),n(33,39),n(38,43)][form];
-      const lip = width*n(0.21,0.35), spread = form===1 ? n(1.08,1.27) : n(0.74,0.94);
+      const hem = width*n(0.21,0.35), spread = form===1 ? n(1.08,1.27) : n(0.74,0.94);
       const shift = n(-2,2), height = bottom-top, tilt = (form===2 ? n(12,19) : n(-6,6)) + turn*7;
       const sides = [-1,1].map(sign => ({
         root: [sign*width,top],
@@ -1234,19 +1234,16 @@
       const far = flank(sides[side<0?0:1], n(0.72,0.93));
       const reach = width*n(0.55,0.95);
       const bend = [((near[0]+far[0])/2)+side*reach, far[1]-height*0.1];
-      const rim = (from,to,depth) => 'C'+[[from[0],top+depth],[to[0],top+depth],to].map(svgPoint).join(' ');
-      const mouth = 'M'+svgPoint(left.root)+rim(left.root,right.root,-lip*1.33)+rim(right.root,left.root,lip*1.33)+'Z';
       oriented(tilt,group,anchor,pin => {
         path('M'+svgPoint(near)+'C'+[[near[0]+side*reach*0.85, near[1]+6],
           [bend[0],bend[1]-height*0.22],bend].map(svgPoint).join(' ')
           +'Q'+[[bend[0],far[1]],far].map(svgPoint).join(' '),'none',base,3.3);
-        path(mouth,accent,ink,3.1);
         const count = [integer(2,3),integer(3,4),integer(3,5)][form];
         const fan = [n(0.04,0.13),n(0.11,0.25),n(0.19,0.31)][form];
         const rake = n(-0.085,0.085);
         for (let i=0;i<count;i++) {
           const slot = 2*i/(count-1)-1;
-          const x = slot*width*0.57, loose = top+n(0.6,lip*0.66);
+          const x = slot*width*0.57, loose = top+n(0.6,hem*0.66);
           const rise = Math.min(n(height*0.31,height*0.67),loose+44);
           path('M'+svgPoint([x,loose])+'L'+svgPoint([x+rise*(rake+slot*fan),loose-rise]),'none',mixHex(base,ink,0.28),2.7);
         }
@@ -1254,7 +1251,11 @@
         path('M'+svgPoint(left.root)+'C'+[left.guide1,left.guide2,left.foot].map(svgPoint).join(' ')
           +'Q'+[[shift,bottom+rounded],right.foot].map(svgPoint).join(' ')
           +'C'+[right.guide2,right.guide1,right.root].map(svgPoint).join(' ')
-          +rim(right.root,left.root,lip*1.33)+'Z',light,ink,3.1);
+          +'Q'+svgPoint([0,top-hem*0.6])+' '+svgPoint(left.root)+'Z',light,ink,3.1);
+        // The rods sit behind the fabric; a single front seam marks the hem.
+        const hemLeft = flank(left,0.095), hemRight = flank(right,0.095);
+        path('M'+svgPoint(hemLeft)+'Q'+svgPoint([width*0.12,hemLeft[1]-hem*0.65])
+          +' '+svgPoint(hemRight),'none',mixHex(base,ink,0.35),2.3);
         pin(...flank(sides[side<0?1:0],0.56));
         pin(...bend);
       });

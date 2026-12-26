@@ -87,7 +87,7 @@
     Nimbus: ['cloud', 7, 64, 0, 'Overlapping cloud masses with a shared outline and soft interior edges'],
     Oracle: ['eye', 5, 76, 0, 'A filled eye with a small pupil under a long sweeping lid'],
     Pollen: ['pollen', 29, 16, 0, 'A rounded grain with uneven radial stalks, open cups and closed or detached tips'],
-    Quiver: ['quiver', 18, 35, 0, 'A strapped case with an oval mouth and a fan of slender rods'],
+    Quiver: ['quiver', 18, 35, 0, 'A strapped case with a stitched upper hem and a fan of slender rods'],
     Ripple: ['ripple', 7, 45, 0, 'Curved wavefronts around a single source or a merged pair of sources'],
     Sprocket: ['gear', 7, 58, 12, 'A toothed wheel with a central axis, sometimes with a ring of holes or a chain'],
     Tangle: ['tangle', 11, 75, 0, 'Loose wandering strands attached to one or two small knots'],
