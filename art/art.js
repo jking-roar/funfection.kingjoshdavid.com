@@ -513,31 +513,64 @@
       return ['asymmetric triangular cluster','stacked nested pair','diagonal pair'][form];
     },
 
-    Zephyr({n,integer,turn,base,accent,ink,path,anchor,group}) {
-  const form=integer(0,2), angle=form===0?n(65,105):form===1?n(-8,8):n(-23,23), gap=form===2?n(9.75,11.7):n(8.45,11.05);
-  // Independent radius samples; stagger endpoints rather than shrinking a particular stroke.
-  const radii=Array.from({length:3},()=>n(5.2,9.2));
-  const make=(i,x,end,sign,r,bend,sweep)=>{
-    const y=(i-1)*gap,len=x-end,pts=[],samples=[];
-    for(let j=0;j<=30;j++){const t=j/30,u=1-t;samples.push([u**3*x+3*u*u*t*(x-len*.30)+3*u*t*t*(end+len*.25)+t**3*end,y+bend*(u**3+3*u*u*t)]);}
-    for(let j=0;j<=40;j++){const t=j/40,a=sweep*t,rad=r*(1-.40*t*t);pts.push([end-rad*Math.sin(a),y+sign*(r-rad*Math.cos(a))]);}
-    let d=`M${x} ${y+bend} C${x-len*.30} ${y+bend} ${end+len*.25} ${y} ${end} ${y}`;
-    const at=j=>pts[Math.max(0,Math.min(40,j))];for(let j=0;j<40;j++){const a=at(j-1),b=at(j),c=at(j+1),e=at(j+2);d+='C'+[b.map((v,k)=>v+(c[k]-a[k])/6),c.map((v,k)=>v-(e[k]-b[k])/6),c].map(p=>p.join(' ')).join(' ');}
-    return {d, samples:samples.concat(pts),anchor:[x-len*.35,y]};
-  };
-  const clear=(a,b)=>a.samples.every(p=>b.samples.every(q=>(p[0]-q[0])**2+(p[1]-q[1])**2>=4.2**2));
-  let strokes;
-  for(let attempt=0;attempt<120;attempt++){
-    const ends=form===2?[-n(2,18),-n(12,31),-n(2,18)]:[-n(10,34),-n(14,40),-n(10,34)];
-    const ss=radii.map((r,i)=>make(i,n(30,37),ends[i],n(0,1)<.5?-1:1,r,n(-.7,.7),n(3.6,4.65)));
-    if(clear(ss[0],ss[1])&&clear(ss[0],ss[2])&&clear(ss[1],ss[2])){strokes=ss;break;}
-  }
-  // Guaranteed separated layout: outer curls point away; middle starts well beyond both.
-  if(!strokes)strokes=radii.map((r,i)=>make(i,34,i===1?-40:-10,i===0?-1:1,r,0,4.1));
-  group(`rotate(${angle})`,()=>strokes.forEach((s,i)=>path(s.d,'none',i===1?base:ink,n(2.2,3.0))));
-  const a=angle*Math.PI/180;for(const {anchor:[x,y]} of strokes)anchor(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a));
-  return ['upright staggered','long horizontal','compact'][form];
- },
+    Zephyr({ n, integer, base, light, anchor, group, path }) {
+      const form = integer(0, 2);
+      const angle = [n(66, 103), n(-9, 9), n(-25, 25)][form];
+      const gap = n(7.2, 8.9);
+      const radii = Array.from({length:3}, () => n(4.7, 7.2));
+      const make = (i, x, end, side, departure, arrival, bend, curlAngle, sweep) => {
+        const lane = (i - 1) * gap;
+        const start = [x, lane + departure], join = [end, lane + arrival];
+        const length = x - end, [dx,dy] = polar(curlAngle, length*0.25);
+        const first = [x-length*0.34, lane+departure+bend], last = [join[0]+dx, join[1]+dy];
+        const stem = Array.from({length:33}, (_,j) => {
+          const t = j/32, u = 1-t;
+          return start.map((v,k)=>v*u**3+3*first[k]*u*u*t+3*last[k]*u*t*t+join[k]*t**3);
+        });
+        const r = radii[i];
+        const curl = Array.from({length:42}, (_,j) => {
+          const t = (j+1)/42, a = t*sweep, radius = r*(1-0.46*t*t);
+          const point = rotatePoint(curlAngle,-radius*Math.sin(a),side*(r-radius*Math.cos(a)));
+          return point.map((v,k)=>v+join[k]);
+        });
+        return {start, first, last, join, curl, stem, points:stem.concat(curl)};
+      };
+      const clear = (a,b) => a.every(([x,y]) => b.every(([u,v]) => (x-u)**2+(y-v)**2 >= 3.8**2));
+      const compact = form===2;
+      let strokes;
+      for (let attempt=0; attempt<90; attempt++) {
+        const side = form===1 ? [-1,n(0,1)<0.5?-1:1,1] : [-1,1].map(v=>v*(n(0,1)<0.5?-1:1));
+        const candidates = radii.map((_,i) => {
+          const x = compact?n(13,19):n(24,33);
+          const end = compact ? [n(-6,0),n(-16,-9),n(-9,-2)][i] : [n(-18,-8),n(-34,-20),n(-17,-7)][i];
+          const direction = i===1&&form!==1 ? (n(0,1)<0.5?-1:1) : side[form===1?i:Number(i===2)];
+          const departure = n(-3.4,3.4)+(i-1)*n(-2,2);
+          const arrival = n(-2.5,2.5);
+          return make(i,x,end,direction,departure,arrival,n(-4.6,4.6),n(-18,18),n(4.02,4.9));
+        });
+        if (clear(candidates[0].points,candidates[1].points)
+            &&clear(candidates[0].points,candidates[2].points)
+            &&clear(candidates[1].points,candidates[2].points)) {
+          strokes = candidates;
+          break;
+        }
+      }
+      // Separate the middle curl by starting it farther upwind.
+      if (!strokes) strokes = radii.map((_,i) => make(i,compact?16:28,
+        (compact?[-3,-20,-4]:[-10,-29,-12])[i],i===0?-1:1,(i-1)*1.5,0,(i-1)*2.6,(i-1)*7,4.5));
+      const points = strokes.flatMap(stroke=>stroke.points);
+      const center = [0,1].map(i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2);
+      const fit = p=>p.map((v,i)=>v-center[i]);
+      const plot = p=>svgPoint(fit(p));
+      oriented(angle,group,anchor,pin=>{
+        for (const [i,stroke] of strokes.entries()) {
+          path('M'+plot(stroke.start)+'C'+[stroke.first,stroke.last,stroke.join].map(plot).join(' ')
+            +'L'+stroke.curl.map(plot).join('L'),'none',i===1?base:mixHex(base,light,0.27),n(2.2,3));
+          pin(...fit(stroke.stem[8]));
+        }
+      });
+      return ['upright staggered','long horizontal','compact'][form];
+    },
 
     Xebec({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
   const form=integer(0,2), w=n(38,43), bottom=31, tilt=n(-9,9);
@@ -3114,7 +3147,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -4356,7 +4389,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
