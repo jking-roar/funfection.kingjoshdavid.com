@@ -2342,30 +2342,105 @@
       for (const t of [0,0.27,0.54,0.8]) anchor(...section(t,-1));
       return ['extended','wave','coil'][shape]+'-'+pattern;
     },
-    Axon({ n, integer, turn, light, ink, path, anchor }) {
-      const count=integer(3,6), radius=n(13,17);
-      // Unequal sectors leave room for a tuft on one side and an isolated
-      // long arm on the other. Each arm tapers back into the same bulb.
-      const weights=Array.from({length:count},()=>n(0.5,1.45));
-      weights[0]=n(1.7,2.35);
-      const total=weights.reduce((a,b)=>a+b,0);
-      const gaps=weights.map(w=>32+(360-32*count)*w/total);
-      let angle=turn*180, d='';
-      for (let i=0;i<count;i++) {
-        const gap=gaps[i], previous=gaps[(i+count-1)%count];
-        const width=Math.min(14,0.28*Math.min(gap,previous));
-        const length=i===0?n(57,64):n(35,60), bend=n(-0.29,0.29)*Math.min(gap,previous,82);
-        const tip=polar(angle+bend,length);
-        d+=(i ? `A${radius} ${radius} 0 ${previous-2*width>180?1:0} 1 ` : 'M')+pointAt(angle-width,radius);
-        d+='C'+pointAt(angle-width*0.6,24)+' '+pointAt(angle-bend*0.34-3,length*0.71)+' '+tip;
-        d+='C'+pointAt(angle-bend*0.34+3,length*0.71)+' '+pointAt(angle+width*0.6,24)+' '+pointAt(angle+width,radius);
-        anchor(...tip);
-        angle+=gap;
-      }
-      const firstWidth=Math.min(14,0.28*Math.min(gaps[0],gaps.at(-1)));
-      path(d+`A${radius} ${radius} 0 0 1 ${pointAt(turn*180-firstWidth,radius)}Z`,light);
-      path('M-3 -8Q-12 -2 -5 6','none',ink,1);
-      return count;
+    Axon({ n, integer, turn, base, light, ink, group, path, anchor }) {
+      const choice = n(0, 1);
+      const form = choice < 0.31 ? 'directional' : choice < 0.56 ? 'synaptic pair' : 'radial';
+      oriented(turn * 180, group, anchor, pin => {
+        if (form === 'synaptic pair') {
+          const gap = Number(fmt(n(5.4, 7.4)));
+          const sideOfBend = n(0, 1) < 0.5 ? -1 : 1;
+          const steepSide = n(0, 1) < 0.5 ? -1 : 1;
+          for (const side of [-1, 1]) {
+            const steep = side === steepSide;
+            const x = n(32, 39);
+            const y = n(-5, 8);
+            const tilt = (steep ? n(38, 55) : n(-7, 7)) * sideOfBend * side;
+            const w = n(8, 11), h = n(7, 12);
+            const tip = [gap, 0];
+            group(`scale(${side} 1) rotate(${tilt} ${gap} 0)`, () => {
+              path(`M${svgPoint(tip)}C${gap + 11} ${y - 5} ${x - 11} ${y - 7} ${x - 5} ${y - 4}
+                C${x - 1} ${y - h * 1.22} ${x + w} ${y - h * 1.27} ${x + w} ${y - 1}
+                C${x + w + 2} ${y + h * 0.89} ${x + 3} ${y + h * 1.27} ${x - 2} ${y + h * 0.74}
+                C${x - 6} ${y + 3} ${gap + 11} ${y + 5} ${svgPoint(tip)}Z`, light, ink, 2.7);
+              if (n(0, 1) < 0.72) {
+                path(`M${x + w * 0.59} ${y - h * 0.46}Q${x + w * 0.87} ${y + h * 0.15} ${x + w * 0.19} ${y + h * 0.48}`,
+                  'none', base, 2);
+              }
+            });
+            const [pinX, pinY] = rotatePoint(tilt, x + w - gap, y);
+            pin(side * (gap + pinX), pinY);
+          }
+          const flash = mixHex(light, '#ffffff', 0.65);
+          path(`M${-gap} 0L${-gap * 0.13} -4.8 ${-gap * 0.29} -0.8 ${gap * 0.46} -2.5
+            ${gap * 0.23} 0 ${gap} 0 ${gap * 0.01} 4.1 ${gap * 0.07} 1.3 ${-gap * 0.49} 2.6 ${-gap * 0.37} 0.4Z`,
+            flash, ink, 1.6);
+          path('M-1.1 -7.1L-2.2 -10.6M1.5 6.5L2.9 9.8', 'none', ink, 1.6);
+          return;
+        }
+
+        const directional = form === 'directional';
+        const radialCount = directional ? 0 : integer(4, 6);
+        const axes = directional
+          ? [n(-143, -132), n(-96, -83), n(-48, -36), n(72, 99)]
+          : Array.from({ length: radialCount }, (_, i) => (i + 0.5) / radialCount * 360);
+        if (!directional) {
+          const gap = 360 / axes.length;
+          for (let i = 0; i < axes.length; i++) axes[i] += n(-0.17, 0.17) * gap;
+        }
+        const rx = n(11, 17), ry = n(12, 18);
+        const ellipse = a => {
+          const [x, y] = polar(a, 1);
+          return [rx * x, ry * y];
+        };
+        const arms = axes.map((a,i) => {
+          const prev = axes[i - 1] ?? axes.at(-1) - 360, next = axes[i + 1] ?? axes[0] + 360;
+          const halfWidth = Math.min(n(10, 18), 0.31 * Math.min(a - prev, next - a));
+          const tail = directional && i === 3;
+          const far = tail ? n(54, 59) : directional ? n(36, 52) : n(34, 57);
+          const bendLimit = Math.min(13, 0.19 * Math.min(a - prev, next - a));
+          const bend = n(-bendLimit, bendLimit), mid = n(-5, 5);
+          const tipWidth = n(0, 1) < 0.70 ? n(0.55, 1.6) : n(2.0, 3.5);
+          const shaft = n(1.4, 3.9);
+          const local = (x,y) => rotatePoint(a,x,y);
+          const baseLeft = ellipse(a - halfWidth), baseRight = ellipse(a + halfWidth);
+          const middleX = far * 0.55;
+          const [axisX, axisY] = local(1, 0);
+          const betweenBase = (point, f) => {
+            const projection = point[0] * axisX + point[1] * axisY;
+            return projection + (middleX - projection) * f;
+          };
+          const section = side => [
+            local(middleX, mid + side * shaft),
+            local(far * 0.74, bend - mid * 0.12 + side * shaft),
+            local(far - tipWidth, bend + side * tipWidth),
+          ];
+          const away = section(-1), back = section(1);
+          const tip = local(far, bend);
+          const shape = 'C' + [local(betweenBase(baseLeft, 0.36), -shaft - 1),
+            local(betweenBase(baseLeft, 0.77), mid - shaft * 1.18), away[0]].map(svgPoint).join(' ') +
+            'C' + [local(far * 0.60, mid - shaft * 0.92), away[1], away[2]].map(svgPoint).join(' ') +
+            'Q' + [local(far + tipWidth, bend), back[2]].map(svgPoint).join(' ') +
+            'C' + [back[1], local(far * 0.60, mid + shaft * 0.92), back[0]].map(svgPoint).join(' ') +
+            'C' + [local(betweenBase(baseRight, 0.77), mid + shaft * 1.18),
+              local(betweenBase(baseRight, 0.36), shaft + 1), baseRight].map(svgPoint).join(' ');
+          pin(...tip);
+          return { a, halfWidth, baseLeft, shape };
+        });
+        const arc = (from, next, wrap = 0) => {
+          const degrees = next.a + wrap - next.halfWidth - from.a - from.halfWidth;
+          return `A${rx} ${ry} 0 ${degrees > 180 ? 1 : 0} 1 ${svgPoint(next.baseLeft)}`;
+        };
+        let outline = 'M' + svgPoint(arms[0].baseLeft) + arms[0].shape;
+        for (let i = 1; i < arms.length; i++) outline += arc(arms[i - 1], arms[i]) + arms[i].shape;
+        path(outline + arc(arms.at(-1), arms[0], 360) + 'Z', light, ink, 2.6);
+        const dir = n(0, 1) < 0.5 ? -1 : 1;
+        group(`rotate(${fmt(n(-55, 55))}) scale(${dir} 1)`, () => {
+          const y = ry * n(0.36, 0.57);
+          path(`M${-rx * 0.27} ${-y} Q${-rx * 0.77} -1 ${-rx * 0.27} ${y}`, 'none', base, 2);
+          if (n(0, 1) < 0.44) path(`M${rx * 0.24} ${-y * 0.77} Q${rx * 0.67} 1 ${rx * 0.32} ${y * 0.65}`, 'none', base, 2);
+        });
+      });
+      return form;
     },
     Nimbus({ n, integer, turn, base, light, accent, third, ink, path, anchor }) {
       const count=integer(2,4), multi=n(0,1)<0.5;

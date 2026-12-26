@@ -35,4 +35,4 @@
 ## Acceptance criteria
 Axon reads as neuron-inspired anatomy, distinct from Bramble's wiry filaments and Nexus's node-link structure. Paired synaptic specimens are self-contained and clearly depict one-to-one arm communication, with optional nonparticipating arms.
 
-Numerical bounds, configuration weights and spark styling are provisional. Status: specification only; renderer unchanged.
+The web prototype uses seeded directional, radial and synaptic variants. Directional specimens have an upper tuft and a long tail. Paired specimens have two separate one-armed bulbs and one localized spark across their gap.
