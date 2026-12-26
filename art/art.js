@@ -5277,6 +5277,30 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     }
     return instances;
   }
+  // Fit Cwm body disks independently of the crop: shrinking the entire
+  // plate would also shrink center distances and would not cure overlaps.
+  function fitCwmInstances(instances, seed, viewportWidth) {
+    if (instances.length < 2) return instances;
+    const radii = instances.map((instance,index) => {
+      const instanceSeed = index === 0 ? seed : seed + ':instance:' + index;
+      const pose = random('pose:Cwm:' + instanceSeed);
+      pose();
+      const size = 1.7 * iconScale('family','Cwm') * (0.96 + pose()*0.08);
+      // 47 is the largest ellipse semiaxis; radial distortion is <= 5.5%.
+      return (47*1.055 + .03)*size;
+    });
+    // Non-scaling outlines are 2 CSS pixels; reserve 2 more pixels of
+    // visible clearance, with a minimum of 12 plate units.
+    const gap = Math.max(12, 4*800/Math.max(1,viewportWidth));
+    let factor=1;
+    for(let i=0;i<instances.length;i++) for(let j=i+1;j<instances.length;j++){
+      const a=instances[i],b=instances[j];
+      const distance=Math.hypot(fmt(a.x)-fmt(b.x),fmt(a.y)-fmt(b.y));
+      const extent=(a.scale+.005)*radii[i]+(b.scale+.005)*radii[j];
+      factor=Math.min(factor,Math.max(0,(distance-gap)/extent));
+    }
+    return instances.map(p=>({...p,scale:Math.floor(p.scale*factor*100)/100}));
+  }
   // Non-scaling strokes are measured in displayed CSS pixels, even through
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
@@ -5362,7 +5386,10 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const measured = ['Wrack', 'Umber', 'Skald', 'Velour', 'Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
-    const instances = instanceLayout(seed);
+    const layout = instanceLayout(seed);
+    const instances = family === 'Cwm'
+      ? fitCwmInstances(layout,seed,options.viewportWidth ?? (thumbnail ? 96 : 320))
+      : layout;
     const boundary = family === 'Ripple' && rippleReflects(seed) ? rippleBoundary(seed,instances) : null;
     const crowded = instances.length >= 7;
     const wheels = [];
