@@ -1329,8 +1329,15 @@
       });
       return ['one-sided waves','closed rings','paired sources'][form];
     },
-    Tangle({ n, integer, turn, base, accent, ink, anchor, group, path }) {
-      const form = integer(0,2), rotation = turn*(form===0?46:25);
+    Tangle({ seed, n, integer, turn, base, accent, ink, anchor, group, path }) {
+      let form = integer(0,2);
+      // Retain the customary forms for existing seeds. Only a quarter
+      // of the returning-loop candidates keep their loop (1 in 12 overall).
+      if (form===2) {
+        const rarity = random('tangle:returning-loop:' + seed);
+        if (rarity() >= 0.25) form = rarity() < 0.5 ? 0 : 1;
+      }
+      const rotation = turn*(form===0?46:25);
       const knots = form===1 ? [[n(-14,-12),n(-3,2)],[n(10,14),n(-2,3)]]
         : [[n(-3,2),form===2?n(-19,-15):n(-3,3)]];
       const r = form===2 ? n(3.2,4.9) : n(3.4,5.1);
