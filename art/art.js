@@ -1805,7 +1805,9 @@
     const p=seam[k],q=seam[k+1];
     return p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]);
   }
-  for(const side of [-1,1]){
+  // Only one colored region carries contours; the other remains quiet.
+  const contourSide=integer(0,1)===0?-1:1;
+  for(const side of [contourSide]){
     const count=integer(2,3);
     for(let i=0;i<count;i++){
       const blend=(i+1)/(count+1);
