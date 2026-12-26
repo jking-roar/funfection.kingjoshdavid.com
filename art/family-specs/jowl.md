@@ -4,7 +4,7 @@
 
 Status: implemented on the family renderer branch.
 
-Two open side hooks rejoin their own upright stems at the same two junctions as the central arch. The stem tips remain open above and extend below their junctions. Seeds choose a low arch, a high arch, or a compact form with shorter, asymmetrical hooks. Stems, hooks, and arch retain distinct paths with exact shared endpoints at the intended junctions. Suffix sites sit on the hook bends and arch apex.
+Two rounded side lobes branch from the upward stems and sweep outward before returning to those stems. These junctions sit above the separate lower junctions for the central arch. The lobe tips and the upper stem ends remain open. The central arch can be low, high, or compact, and the lobes can differ in size and depth. Suffix sites sit at the lobe bends and arch apex.
 
 ## Validation
 
