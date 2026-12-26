@@ -113,7 +113,7 @@
     Nexus: ['network', 17, 15, 0, 'A double-contoured hub with two to four spokes ending in filled nodes'],
     Oxbow: ['oxbow', 6, 70, 0, 'An open meandering stroke with reversing bends and detached dashes that continue its curve'],
     Pylon: ['tower', 7, 60, 0, 'A tapered tower with a round apex node and an open halo facing its base'],
-    Quark: ['atom', 6, 55, 3, 'Three to five intersecting elliptical particle orbits with central and satellite dots'],
+    Quark: ['atom', 6, 55, 3, 'Two or three distinct intersecting orbits, each with a particle attached to its rim'],
     Rhyme: ['pairs', 9, 28, 0, 'Two related arches, loops or forks with different curves and a solid or broken bridge'],
     Skald: ['harp', 5, 69, 7, 'An angular bardic harp with five to eight strings'],
     Tizzy: ['burst', 18, 36, 11, 'A continuous angular and curving scribble over an irregular tapered wash'],

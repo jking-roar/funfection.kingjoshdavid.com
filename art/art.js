@@ -3250,6 +3250,31 @@
       });
       return ['tall vessel', 'cup', 'shallow dish'][form];
     },
+    Quark({ n, integer, turn, base, accent, third, ink, group, path, circle, anchor }) {
+      const count = integer(2, 3);
+      const colors = [ink, accent, mixHex(third, '#ffffff', 0.23)];
+      oriented(turn * 180, group, anchor, pin => {
+        for (let i = 0; i < count; i++) {
+          const angle = i * 180 / count + n(-11, 11);
+          const major = n(29, 38), minor = n(9, i === 0 ? 29 : 22);
+          const cx = n(-5, 5), cy = n(-6, 6), phase = n(0, 360);
+          const point = a => {
+            const ripple = 1 + 0.10 * polar(3 * a + phase, 1)[1];
+            const [x, y] = polar(a, ripple);
+            const [u, v] = rotatePoint(angle, major * x, minor * y);
+            return [u + cx, v + cy];
+          };
+          const rim = Array.from({ length: 12 }, (_, j) => point(j * 30));
+          const dot = rim[integer(0, 11)];
+          const orbit = closedSpline(rim, 0.17);
+          path(orbit, 'none', mixHex(base, '#000000', 0.62), 5.3);
+          path(orbit, 'none', colors[i], 3.2);
+          circle(...dot, n(3.1, 4.3), colors[i], ink, 1.9);
+          pin(...point(0)); pin(...point(180));
+        }
+      });
+      return count;
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3424,16 +3449,6 @@
             circle(eyeX-gap,eyeY,n(3,5),'currentColor');
             circle(eyeX+gap,eyeY+n(-3,3),n(3,5),'currentColor');
             path(`M0 10Q${tail-18} 30 ${tail} ${end}`);
-            break;
-          }
-          case 'atom': {
-            const orbits = param + Math.floor(n(0,3)), minor = n(12,23);
-            for (let k = 0; k < orbits; k++)
-              bits.push(
-                `<ellipse rx="52" ry="${minor}" fill="none" stroke="currentColor" transform="rotate(${k * 180 / orbits})"/>`,
-              );
-            circle(0, 0, 8, 'currentColor');
-            circle(40, 10, 5, 'currentColor');
             break;
           }
           case 'harp': {
@@ -4450,7 +4465,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Quark', 'Myrrh', 'Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
