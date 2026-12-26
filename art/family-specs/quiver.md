@@ -4,7 +4,7 @@
 
 Status: implemented on the family renderer branch.
 
-A tall case, a flared case and a leaning fan each have one oval mouth, one lateral strap, and two to five rods. Rods are ordered from their roots toward their tips. Their roots sit inside the mouth, whose front lip is drawn over them. The strap joins two evaluated points on the same flank. The sleeve has seeded width, taper, base rounding and tilt. Suffix sites sit on the opposite flank and the outer strap bend.
+A tall case, a flared case and a leaning fan each have one stitched upper hem, one lateral strap, and two to five rods. The case is seen from the front. Its fabric covers the lower ends of the rods, and a shallow seam marks the upper hem. The strap joins two evaluated points on the same flank. The sleeve has seeded width, taper, base rounding and tilt. Suffix sites sit on the opposite flank and the outer strap bend.
 
 ## Validation
 
