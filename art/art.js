@@ -722,11 +722,12 @@
         return a.map((v, i) => u ** 3 * v + 3 * u ** 2 * t * b[i] + 3 * u * t ** 2 * c[i] + t ** 3 * d[i]);
       };
       const power = n(0.94, 1.24);
+      const cap = 2.1 + (power - 0.94) * 2.4;
       const station = t => {
         const p = center(t), a = center(Math.max(0, t - 0.001)), b = center(Math.min(1, t + 0.001));
         const dx = b[0] - a[0], dy = b[1] - a[1], distance = Math.hypot(dx, dy);
         const tangent = [dx / distance, dy / distance], normal = [-tangent[1], tangent[0]];
-        const width = rootWidth * (1 - t) ** power * (1 + 0.33 * Math.sin(Math.PI * t));
+        const width = rootWidth * (1 - t) ** power * (1 + 0.33 * Math.sin(Math.PI * t)) + cap * t ** 3;
         return { p, tangent, normal, width };
       };
       const at = (t, across, along = 0) => {
@@ -739,13 +740,14 @@
         return at(0, 1 - 2 * t, i % 2 ? n(-2.4, 0.3) : n(-7, -3));
       });
       const samples = Array.from({ length: 41 }, (_, i) => i / 40);
-      const contourPoints = [
-        ...samples.map(t => at(t, -1)),
-        ...samples.slice(0, -1).reverse().map(t => at(t, 1)),
-        ...teeth,
-      ];
+      const near = samples.map(t => at(t, -1));
+      const far = samples.slice().reverse().map(t => at(t, 1));
       oriented(lean, group, anchor, pin => {
-        path('M' + contourPoints.map(svgPoint).join('L') + 'Z', light, ink, 3);
+        // Bridge the taper with a rounded cap instead of collapsing its
+        // two flanks to the same point.
+        const capCurve = [at(1, -1, cap * 1.32), at(1, 1, cap * 1.32), far[0]];
+        path('M' + near.map(svgPoint).join('L') + 'C' + capCurve.map(svgPoint).join(' ')
+          + 'L' + [...far.slice(1), ...teeth].map(svgPoint).join('L') + 'Z', light, ink, 3);
         const count = form === 2 ? integer(2, 3) : integer(4, 6);
         for (let i = 0; i < count; i++) {
           // Compress band spacing toward the tip and curve each band across the horn.

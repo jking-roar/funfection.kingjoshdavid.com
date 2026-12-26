@@ -4,7 +4,7 @@
 
 Status: implemented on the family renderer branch.
 
-A long recurved horn, a tight curl, and a short point each start at one ragged root. Long and short forms follow cubic centerlines. The curl follows a tapered arc with room between tip and root. A width profile narrows each horn toward its point. Variable transverse ridges follow the band cross-sections with progressively tighter spacing. Some ridges run almost across the band and others end partway across. The suffix sites sit on one exposed flank.
+A long recurved horn, a tight curl, and a short tapered horn each start at one ragged root. The centerline is cubic in the long and short forms and circular in the hooked form. The width profile narrows toward a small rounded cap. Transverse ridges grow closer together toward the tip, and some stop partway across the band. Suffix sites sit on an exposed flank.
 
 ## Validation
 
