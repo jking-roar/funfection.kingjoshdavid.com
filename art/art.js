@@ -397,6 +397,62 @@
     ).join('') + 'Z';
   }
 
+  function rippleReflects(seed) {
+    return random('ripple-reflection:v1:' + seed)() < 0.1;
+  }
+
+  function reflectingRipple({ angle, distance, shared }, { n, integer, group, anchor, path, circle, base, light, accent, ink }) {
+    const count = integer(3,4), phase = n(0,Math.PI*2), outer = n(37,42), step = n(6.1,7.6);
+    const wall = -distance;
+    const waves = Array.from({length:count}, (_,i) => {
+      const radius = outer - (count-1-i)*step;
+      const ring = Array.from({length:96}, (_,j) => {
+        const heading = -180 + j*360/96, a = heading*Math.PI/180;
+        return polar(heading,radius*(1+0.037*Math.cos(3*a+phase)+0.032*Math.sin(2*a-phase)));
+      });
+      const left = ring.reduce((outer,p,i) => p[0]<ring[outer][0] ? i : outer,0);
+      const points = [...ring.slice(left),...ring.slice(0,left+1)];
+      const first = points.findIndex(([x])=>x>=wall);
+      const last = points.findLastIndex(([x])=>x>=wall);
+      if (first===0 || first===-1) return { points:ring, closed:true, echoes:[] };
+      const contact = (inside,outside) => {
+        const t = (wall-inside[0])/(outside[0]-inside[0]);
+        return [wall,inside[1]+t*(outside[1]-inside[1])];
+      };
+      const top = contact(points[first],points[first-1]);
+      const bottom = contact(points[last],points[last+1]);
+      const echo = (hit,inside,outside,sign) => {
+        const dx = inside[0]-outside[0], dy = outside[1]-inside[1];
+        const length = sign<0 ? 13 : 8.5;
+        const handle = length*0.29/Math.hypot(dx,dy);
+        return [hit,[hit[0]+dx*handle,hit[1]+dy*handle],
+          [wall+length*0.72,hit[1]+sign*length*0.53],
+          [wall+length*0.77,hit[1]+sign*length]];
+      };
+      return {
+        points:[top,...points.slice(first,last+1),bottom],
+        closed:false,
+        echoes:[echo(top,points[first],points[first-1],-1),echo(bottom,points[last],points[last+1],1)],
+      };
+    });
+    oriented(angle,group,anchor,pin=>{
+      if (!shared) {
+        path(`M${fmt(wall)} -47L${fmt(wall)} 47`,'none',accent,2.5,0.77);
+      }
+      for (const [i,wave] of waves.entries()) {
+        for (const [side,[hit,...controls]] of wave.echoes.entries()) {
+          path('M'+svgPoint(hit)+'C'+controls.map(svgPoint).join(' '),'none',base,2.4,side?0.56:0.71);
+        }
+        const d = wave.closed ? closedSpline(wave.points,0.14) : 'M'+wave.points.map(svgPoint).join('L');
+        path(d,'none',i===count-1?base:light,i===count-1?3.6:2.6);
+      }
+      circle(0,0,n(2.4,3.8),accent,ink,2.5);
+      const outline = waves.at(-1).points;
+      for (const fraction of [0.24,0.5,0.76]) pin(...outline[Math.floor(outline.length*fraction)]);
+    });
+    return waves.some(wave=>!wave.closed) ? 'one-sided waves' : 'closed rings';
+  }
+
   const illustrated = {
     Drizzle({ n, integer, turn, base, light, ink, anchor, group, path }) {
       const form = integer(0, 2);
@@ -1261,11 +1317,15 @@
       });
       return ['tall strapped case','flared case','leaning fan'][form];
     },
-    Ripple({ n, integer, turn, base, light, accent, ink, anchor, group, path, circle }) {
-      const form = integer(0,2), count = integer(2,4);
+    Ripple(context) {
+      const { seed, drive, n, integer, turn, base, light, accent, ink, anchor, group, path, circle } = context;
+      const surface = drive ? drive.rippleSurface : rippleReflects(seed)
+        ? { angle:turn*23-12, distance:13, shared:false } : null;
+      if (surface && surface.distance < 48) return reflectingRipple(surface,context);
+      const previous = integer(0,2), count = integer(2,4);
+      const form = previous || (random('ripple-open-water:' + seed)() < 0.5 ? 1 : 2);
       const phase = n(0,360)*Math.PI/180, slant = n(0.16,0.32), stretch = n(0.86,1.08);
-      const horizontal = form===0 ? -15 : 0;
-      const map = ([x,y]) => [horizontal+x+y*(form===0?slant:slant*0.24)
+      const map = ([x,y]) => [x+y*slant*0.24
         +x*Math.sin(y/13+phase)*0.055,y*stretch+(form===2?Math.sin(x/21+phase)*2:0)];
       const half = form===2 ? n(9,12) : 0;
       const outer = form===2 ? n(27,31) : n(35,41);
@@ -1286,51 +1346,28 @@
             return map([x+u,v]);
           }));
         }
-        const length = form===0 ? 38 : 64;
-        return Array.from({length},(_,i)=>{
-          const a = form===0 ? -90+i*180/(length-1) : i*360/length;
-          return map(wavePoint(r,a));
-        });
+        return Array.from({length:64},(_,i)=>map(wavePoint(r,i*360/64)));
       };
       const radii = Array.from({length:count}, (_,i)=>start+(outer-start)*i/(count-1));
       const rings = radii.map(wave);
-      // Reflect only a short continuation of each incident front. The
-      // mapped wall is oblique, so reflect in its actual normal after warping.
-      const wallLength = Math.hypot(slant,stretch);
-      const [nx,ny] = [stretch/wallLength,-slant/wallLength];
-      const reflection = form===0 ? radii.flatMap((r,i) => [-1,1].map(sign =>
-        Array.from({length:19},(_,j)=>{
-          const sweep = 15+2.5*i+2.5*Math.sin(phase+sign);
-          const [x,y] = map(wavePoint(r,sign*(90+sweep*j/18)));
-          const distance = (x-horizontal)*nx + y*ny;
-          return [x-2*distance*nx,y-2*distance*ny];
-        }))) : [];
-      const limit = Math.max(...[...rings,...reflection].flat().map(p=>Math.hypot(...p)));
+      const limit = Math.max(...rings.flat().map(p=>Math.hypot(...p)));
       const scale = Math.min(1,46/limit);
       const fit = p=>p.map(v=>v*scale);
       oriented(turn*23,group,anchor,pin=>{
-        if (form===0) {
-          const ends = rings.flatMap(ring => [ring[0][1],ring.at(-1)[1]]);
-          const low = Math.min(...ends) / stretch - 1.7, high = Math.max(...ends) / stretch + 1.7;
-          path('M'+svgPoint(fit(map([0,low])))+'L'+svgPoint(fit(map([0,high]))),'none',accent,2.5,0.77);
-        }
-        for (const [i,arc] of reflection.entries()) {
-          path('M'+arc.map(p=>svgPoint(fit(p))).join('L'),'none',base,2,0.39+i*0.025);
-        }
         for (const [i,ring] of rings.entries()) {
           const points = ring.map(fit);
-          const d = form===0 ? 'M'+points.map(svgPoint).join('L') : closedSpline(points,0.14);
+          const d = closedSpline(points,0.14);
           path(d,'none',i===count-1?base:light,i===count-1?3.6:2.6);
         }
-        for (const x of form===2 ? [-half,half] : [form===0?4.8:0]) {
+        for (const x of form===2 ? [-half,half] : [0]) {
           circle(...fit(map([x,0])),n(2.4,3.8)*scale,accent,ink,2.5);
         }
         const outline = rings.at(-1);
-        for (const fraction of (form===0?[0.23,0.5,0.77]:[0.09,0.39,0.73])) {
+        for (const fraction of [0.09,0.39,0.73]) {
           pin(...fit(outline[Math.floor(outline.length*fraction)]));
         }
       });
-      return ['one-sided waves','closed rings','paired sources'][form];
+      return form===2?'paired sources':'closed rings';
     },
     Tangle({ seed, n, integer, turn, base, accent, ink, anchor, group, path }) {
       let form = integer(0,2);
@@ -2907,7 +2944,14 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const boundary = drive?.rippleBoundary;
+      if (boundary) {
+        const { x, y, scale } = drive.instance;
+        const [nx,ny] = boundary.normal;
+        const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
+        drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
+      }
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -4079,6 +4123,22 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     }
     return fit;
   }
+  function rippleBoundary(seed, instances) {
+    const rng = random('ripple-wall-pose:' + seed);
+    const ring = instances.length >= 7 ? instances.slice(1) : instances;
+    const i = Math.floor(rng()*ring.length);
+    let angle = rng()*360;
+    if (ring.length > 1) {
+      const a = ring[i], b = ring[(i+1)%ring.length];
+      angle = Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI+90;
+      const [nx,ny] = polar(angle,1);
+      if ((a.x+b.x-800)*nx+(a.y+b.y-800)*ny > 0) angle += 180;
+    }
+    const normal = polar(angle,1);
+    const nearest = Math.min(...instances.map(({x,y})=>(fmt(x)-400)*normal[0]+(fmt(y)-400)*normal[1]));
+    const nominal = 1.7*iconScale('family','Ripple')*Math.min(...instances.map(({scale})=>scale));
+    return { angle, normal, offset:nearest-nominal*12 };
+  }
   // Recipe validation and final SVG composition.
   function render(recipe, catalog, options = {}) {
     const thumbnail = options.thumbnail === true;
@@ -4092,6 +4152,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
+    const boundary = family === 'Ripple' && rippleReflects(seed) ? rippleBoundary(seed,instances) : null;
     const crowded = instances.length >= 7;
     const wheels = [];
     const chainRoll = random('chain:' + seed)();
@@ -4120,11 +4181,12 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
           drive={ teeth:pair.teeth, size:pair.radius/(39*fmt(instance.scale)),
             phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI };
         }
+        if (family === 'Ripple') drive = { rippleBoundary:boundary, instance };
         const application = familyLayer(family, instanceSeed, palette, drive);
         const scale = instance.scale;
         let glyphBounds;
         if (measured) {
-          const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
+          const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
           const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
@@ -4148,10 +4210,18 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         return `<g data-instance="${index}" transform="${transform}">${readableStrokes(application.svg, 'family', thumbnail)}${readableStrokes(adornments, 'suffix', thumbnail)}</g>`;
       })
       .join('');
+    let surface = '';
+    if (boundary) {
+      const [nx,ny] = boundary.normal;
+      const x = 400+nx*boundary.offset, y = 400+ny*boundary.offset;
+      const from = svgPoint([x-ny*850,y+nx*850]), to = svgPoint([x+ny*850,y-nx*850]);
+      surface = readableStrokes(`<path data-ripple-boundary="shared" d="M${from}L${to}" fill="none" stroke="${palette[1]}" stroke-width="3" opacity="0.77"/>`,
+        'family',thumbnail);
+    }
     const fit = measured ? fitPlate(crop.perimeter, disks) : 1;
     const specimenArt = fit < 1
-      ? `<g data-plate-fit="${fit}" transform="translate(400 400) scale(${fit}) translate(-400 -400)">${specimens}</g>`
-      : specimens;
+      ? `<g data-plate-fit="${fit}" transform="translate(400 400) scale(${fit}) translate(-400 -400)">${surface}${specimens}</g>`
+      : surface+specimens;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${crop.path}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette), 'family', thumbnail) : ''}</g></svg>`;
   }
   root.FunfectionArt = {
