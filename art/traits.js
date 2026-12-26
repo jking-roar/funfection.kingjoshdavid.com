@@ -7,7 +7,7 @@
     Velvet: ['#160d28', '#c281df #e0a0bd #9787ce', 'nap', 'Soft clusters of curved parallel fibers in violet and pink on dark purple'],
     Wild: ['#f7fff7', '#13834b #e84065 #e5b62c', 'splatter', 'Organic splashes of green, pink and gold with scattered satellite droplets'],
     Lucky: ['#f7fff5', '#16834a #74bb45 #c69c24', 'clover', 'Four-leaf clovers with short stems in green and gold'],
-    Static: ['#f3f5f7', '#26394e #596e80 #818e9b', 'noise', 'Dense scattered rectangular interference marks in cool gray and slate'],
+    Static: ['#f3f5f7', '#65798d #798b9b #8c9aa7', 'noise', 'Dense scattered rectangular interference marks in cool gray and slate'],
     Sunny: ['#ffffff', '#ffbf00 #ff7619 #ffdf55', 'rays', 'Eight-rayed sunbursts in bright yellow and orange'],
     Amber: ['#fff9ec', '#ce750d #e9a52b #8f471d', 'resin', 'Translucent amber-toned resin shapes with small inclusions'],
     Brisk: ['#f6fcff', '#1988ae #5acde0 #25416d', 'speed', 'Crisp blue and teal directional strokes'],
