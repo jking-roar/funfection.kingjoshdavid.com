@@ -454,6 +454,25 @@
   }
 
   const illustrated = {
+    Xebec({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
+  const form=integer(0,2), w=n(38,43), bottom=31, tilt=n(-9,9);
+  const masts=form===0?[[-19,n(29,40),n(20,27)],[12,n(58,66),n(30,38)]]:form===1?[[-17,n(54,64),n(19,25)],[23,n(62,72),n(23,30)]]:[[-25,n(39,48),n(17,23)],[0,n(62,70),n(29,34)],[25,n(42,51),n(17,23)]];
+  const points=[];
+  const triangular=masts.map(()=>n(0,1)<.45);
+  group(`rotate(${tilt})`,()=>{
+   const order=form===2?[0,2,1]:[0,1];
+   for(const i of order){const [x,h,s]=masts[i], top=bottom-h, low=bottom-n(11,17), l=x-s/2,r=x+s/2, bulge=n(1,4), skew=n(-3,3);
+    path(`M${x} ${bottom+2} L${x+skew} ${top-5}`,'none',ink,2.5);
+    if(triangular[i]){const sign=i===0?1:-1, width=Math.min(s*.78,masts.length===3?21:27), mid=(top+low)/2;path(`M${x+skew} ${top} Q${x+sign*width*.48} ${mid-8} ${x+sign*width} ${mid} Q${x+sign*width*.45} ${mid+8} ${x} ${low}Z`,i===1?light:accent,ink,2.1);points.push([x+sign*width*.3,mid]);}
+    else {path(`M${l+skew} ${top} Q${x} ${top+n(-2,4)} ${r+skew} ${top+n(-2,2)} Q${r+bulge} ${(top+low)/2} ${r-1} ${low} Q${x} ${low+n(-2,4)} ${l+1} ${low} Q${l-bulge} ${(top+low)/2} ${l+skew} ${top}Z`,i===1?light:accent,ink,2.2);
+      if(i===1&&form!==1){const count=integer(1,4);for(let j=0;j<count;j++){if(form===2){let v=top+6+j*4;path(`M${l+5} ${v} Q${x} ${v+n(-2,2)} ${r-5} ${v}`,'none',base,1.8);}else{let u=x+3+j*3;path(`M${u} ${top+6} Q${u+2} ${(top+low)/2} ${u+1} ${low-7}`,'none',base,1.8);}}}
+      if(n(0,1)<.7)path(`M${x} ${low} L${x+skew*.4} ${top+(low-top)*.38}`,'none',ink,1.8);points.push([x-4,(top+low)/2]);}
+   }
+   path(`M${-w} ${bottom-5} Q${-w*.48} ${bottom+8} ${w} ${bottom-7} Q${w*.67} ${bottom+5} ${w*.16} ${bottom+8} Q${-w*.64} ${bottom+10} ${-w} ${bottom-5}Z`,base,ink,2.3);
+  }); const a=tilt*Math.PI/180;for(const [x,y] of points)anchor(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a));
+  return triangular.map(v=>v?'T':'Q').join('');
+ },
+
     Wobble({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
   const form=integer(0,2), b=n(19,24), t=b*([n(.72,.90),n(.68,.84),n(.56,.76)][form]);
   const h=b*[n(2.8,3.4),n(1.9,2.3),n(2.3,2.8)][form], y=-h/2, z=h/2, e=t*n(.26,.48), f=b*n(.19,.28), bow=n(-.07,.09)*b;
@@ -2964,7 +2983,7 @@
         const distance = ((fmt(x)-400)*nx+(fmt(y)-400)*ny-boundary.offset)/(size*fmt(scale));
         drive = { rippleSurface: { angle:boundary.angle, distance, shared:true } };
       }
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -4161,7 +4180,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -4200,7 +4219,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = boundary ? { x:1, y:1 } : mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Wobble', 'Xebec'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
