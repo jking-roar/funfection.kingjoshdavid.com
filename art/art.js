@@ -1466,11 +1466,22 @@
         return Array.from({length:64},(_,i)=>map(wavePoint(r,i*360/64)));
       };
       const radii = Array.from({length:count}, (_,i)=>start+(outer-start)*i/(count-1));
+      // Optional innermost wave, with clearance from the source dots.
+      // For paired sources a small wave is a separate loop around each source.
+      const extra = random('ripple:inner-wave:' + seed)() < 0.5;
       const rings = radii.map(wave);
+      const innerRadius = form===2 ? Math.min(half-1.8, 7.5) : start-stride*0.8;
+      const innerRings = extra && innerRadius >= 6.8
+        ? (form===2 ? [-half,half].map(x=>Array.from({length:48},(_,i)=>{
+            const [u,v]=wavePoint(innerRadius,i*360/48);
+            return map([x+u,v]);
+          })) : [wave(innerRadius)])
+        : [];
       const limit = Math.max(...rings.flat().map(p=>Math.hypot(...p)));
       const scale = Math.min(1,46/limit);
       const fit = p=>p.map(v=>v*scale);
       oriented(turn*23,group,anchor,pin=>{
+        for (const ring of innerRings) path(closedSpline(ring.map(fit),0.14),'none',light,2.6);
         for (const [i,ring] of rings.entries()) {
           const points = ring.map(fit);
           const d = closedSpline(points,0.14);
