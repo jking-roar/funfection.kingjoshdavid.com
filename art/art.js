@@ -2371,10 +2371,9 @@
             pin(side * (gap + pinX), pinY);
           }
           const flash = mixHex(light, '#ffffff', 0.65);
-          path(`M${-gap} 0L${-gap * 0.13} -4.8 ${-gap * 0.29} -0.8 ${gap * 0.46} -2.5
-            ${gap * 0.23} 0 ${gap} 0 ${gap * 0.01} 4.1 ${gap * 0.07} 1.3 ${-gap * 0.49} 2.6 ${-gap * 0.37} 0.4Z`,
-            flash, ink, 1.6);
-          path('M-1.1 -7.1L-2.2 -10.6M1.5 6.5L2.9 9.8', 'none', ink, 1.6);
+          path('M-1.6 0A1.6 1.6 0 1 0 1.6 0A1.6 1.6 0 1 0 -1.6 0Z', flash, ink, 1.35);
+          path('M-2.5 -3.8L-3.7 -6.6M2.7 -3.4L4.1 -5.4M-2.7 3.6L-3.8 5.7M2.1 4.1L3.1 7.2',
+            'none', ink, 1.65);
           return;
         }
 
