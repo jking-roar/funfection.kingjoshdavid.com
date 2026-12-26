@@ -4,7 +4,7 @@
 
 Status: implemented on the family renderer branch.
 
-Three layouts reproduce the one-sided wavefronts against a slanted boundary, closed nested rings around one source, and fused wavefronts around two sources. The paired wavefronts trace the exposed parts of equal-radius lobes and join into a single scalloped outline at each radius. The waves share a seeded distortion and spacing. Suffix sites follow the outermost wavefront, away from the source marks.
+Three layouts reproduce the one-sided wavefronts against a slanted boundary, closed nested rings around one source, and fused wavefronts around two sources. At the boundary, lighter diffracted arcs continue each stronger wavefront around the edge. The paired wavefronts trace the exposed parts of equal-radius lobes and join into a single scalloped outline at each radius. The waves share a seeded distortion and spacing. Suffix sites follow the outermost wavefront, away from the source marks.
 
 ## Validation
 
