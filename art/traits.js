@@ -114,7 +114,7 @@
     Oxbow: ['oxbow', 6, 70, 0, 'An open meandering stroke with reversing bends and detached dashes that continue its curve'],
     Pylon: ['tower', 7, 60, 0, 'A tapered tower with a round apex node and an open halo facing its base'],
     Quark: ['atom', 6, 55, 3, 'Three to five intersecting elliptical particle orbits with central and satellite dots'],
-    Rhyme: ['pairs', 9, 28, 0, 'A filled disc and an outlined ring linked visually by a curved underline'],
+    Rhyme: ['pairs', 9, 28, 0, 'Two related arches, loops or forks with different curves and a solid or broken bridge'],
     Skald: ['harp', 5, 69, 7, 'An angular bardic harp with five to eight strings'],
     Tizzy: ['burst', 18, 36, 11, 'An irregular eight- to fourteen-point burst with a contrasting offset center'],
     Uvula: ['uvula', 8, 47, 0, 'An open mouth with an inward projection and occasional rows of teeth along part of the rim'],

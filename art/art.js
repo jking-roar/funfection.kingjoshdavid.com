@@ -3157,6 +3157,39 @@
       });
       return loops === 1 ? 'single loop' : 'double loop';
     },
+    Rhyme({ n, integer, turn, base, accent, group, path, anchor }) {
+      const form = integer(0, 2), gap = n(13, 20);
+      oriented(turn * 180, group, anchor, pin => {
+        const roots = [];
+        for (const side of [-1, 1]) {
+          const w = n(15, 23), h = n(13, 23), rise = n(-4, 4);
+          const x = side * gap;
+          group(`translate(${x} ${rise}) scale(${side} 1)`, () => {
+            if (form === 0) {
+              roots.push([x - 4 * side, rise + 10]);
+              path(`M-4 10 C4 11 0 ${-h} ${w / 2} ${-h} Q${w} ${-h - 3} ${w + 3} ${n(8, 16)}`, 'none', base, 4.3);
+            } else if (form === 1) {
+              roots.push([x - w * 0.54 * side, rise]);
+              path(`M${-w * 0.54} 0 C${-w * 0.67} ${-h} ${w * 0.73} ${-h} ${w * 0.78} -2
+                C${w} ${h} ${-w * 0.62} ${h * 0.67} ${-w * 0.54} 0Z`, side < 0 ? 'none' : mixHex(base, accent, 0.6), base, 4);
+            } else {
+              roots.push([x - 6 * side, rise]);
+              path(`M-6 0 Q3 -2 8 0 Q13 ${-h} ${w + 2} ${-h * 0.68} M8 0 Q14 ${h} ${w + 1} ${h * 0.53}`, 'none', base, 4);
+            }
+          });
+          pin(x + side * (form === 1 ? w * 0.69 : w), rise + (form === 0 ? -h / 2 : 0));
+        }
+        const [left, right] = roots;
+        if (form === 1) {
+          const [lx, ly] = left, [rx, ry] = right;
+          path(`M${svgPoint(left)}L${svgPoint([(lx * 2 + rx) / 3, (ly * 2 + ry) / 3])}
+            M${svgPoint([(lx + rx * 2) / 3, (ly + ry * 2) / 3])}L${svgPoint(right)}`, 'none', accent, 3);
+        } else {
+          path(`M${svgPoint(left)}Q0 ${(left[1] + right[1]) / 2 + 4} ${svgPoint(right)}`, 'none', base, 4);
+        }
+      });
+      return ['paired arches', 'paired loops', 'paired forks'][form];
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3349,11 +3382,6 @@
             circle(40, 10, 5, 'currentColor');
             break;
           }
-          case 'pairs':
-            circle(-22, 0, n(17,25), 'currentColor', 'none', 1, 0.45);
-            circle(28, 0, n(17,25), 'none', 'currentColor', 3);
-            path('M-22 32Q3 52 28 32');
-            break;
           case 'harp': {
             path('M-40 -45Q-10 -68 40 -25L-20 50ZM-40 -45L-20 50', 'none', 'currentColor', 5);
             const strings = param + Math.floor(n(-2,2));
@@ -4381,7 +4409,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
