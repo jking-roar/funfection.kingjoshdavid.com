@@ -70,7 +70,7 @@
     Mirth: ['face', 12, 30, 0, 'A filled crescent smile following the inside edge of a rounded body'],
     Glitch: ['glitch', 28, 33, 0, 'A solid shield with displaced strips, a circle with rigid extensions or a pixel cluster'],
     Bloom: ['flower', 7, 74, 8, 'A flower with bright rounded petals, a second layer of rounded or pointed petals and one or two centers'],
-    Pulse: ['pulse', 7, 40, 0, 'A jagged heartbeat trace crossing three fading concentric rings'],
+    Pulse: ['pulse', 7, 40, 0, 'A seeded waveform with end bars or a straight baseline and an occasional marked extremum'],
     Aether: ['ribbon', 9, 75, 0, 'A broken perimeter of ticks and hooks around fine crossed lines or two swashes'],
     Bramble: ['branch', 7, 90, 1, 'A squat stalk crowned by squiggly branching filaments'],
     Cinder: ['ember', 36, 16, 1, 'An angular charred fragment with a dim core, branching cracks and scattered sparks'],
