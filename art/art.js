@@ -1797,20 +1797,27 @@
   const upperColor=form===1?base:light,lowerColor=form===1?light:base;
   path('M'+upper.map(f).join('L')+'L'+seam.slice().reverse().map(f).join('L')+'Z',upperColor,'none',0);
   path('M'+lower.map(f).join('L')+'L'+seam.map(f).join('L')+'Z',lowerColor,'none',0);
-  // Inset arcs follow the same warped perimeter, rather than repeating the W.
+  // Interpolate at the same x between the W and the corresponding half of
+  // the perimeter. Every intermediate curve stays in its own region;
+  // increasing blend progressively removes the W's valleys and crest.
+  function seamY(x){
+    let k=0;while(k<seam.length-2&&seam[k+1][0]<x)k++;
+    const p=seam[k],q=seam[k+1];
+    return p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]);
+  }
   for(const side of [-1,1]){
-    const count=integer(1,2),margin=n(.22,.38);
+    const count=integer(2,3);
     for(let i=0;i<count;i++){
-      const inset=.87-i*.13;
-      const from=side===1?margin:Math.PI+margin,to=side===1?Math.PI-margin:2*Math.PI-margin;
-      const pts=arc(from,to,48).map(([x,y])=>[x*inset,y*inset]);
-      // Only keep points on the appropriate side of the central divide.
-      const safe=pts.filter(([x,y])=>{
-        let k=0;while(k<seam.length-2&&seam[k+1][0]<x)k++;
-        const p=seam[k],q=seam[k+1],v=p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]);
-        return side*(y-v)>.10;
+      const blend=(i+1)/(count+1);
+      // Progressively shorten the outer contours, like the sketch.
+      const left=n(.07,.14)+blend*n(.12,.22);
+      const right=n(.07,.14)+blend*n(.12,.22);
+      const pts=Array.from({length:97},(_,k)=>{
+        const x=-1+left+(2-left-right)*k/96;
+        const rim=side*Math.sqrt(Math.max(0,1-x*x));
+        return [x,seamY(x)*(1-blend)+rim*blend];
       });
-      if(safe.length>2)path('M'+safe.map(f).join('L'),'none',ink,1.5);
+      path('M'+pts.map(f).join('L'),'none',ink,1.45);
     }
   }
   path('M'+seam.map(f).join('L'),'none',ink,1.8);
