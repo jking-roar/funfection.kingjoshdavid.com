@@ -313,7 +313,7 @@
 
   // Rollers sit in the gaps between teeth. Each engaged link straddles
   // one tooth. Work in plate coordinates after applying both mirror axes.
-  function sprocketChain(wheels, mode, palette) {
+  function sprocketChain(wheels, mode, palette, prefix = null) {
     if (mode === 'bare') return '';
     const bits = [], { path, circle } = tools(bits);
     const [a,b] = wheels;
@@ -359,7 +359,7 @@
       run(points.at(-1),end,pitch(a));
       points.push(end);
     }
-    const ink=mixHex(palette[0],'#000000',0.55), width=a.radius*0.073;
+    const ink=prefix === 'Static' ? '#101923' : mixHex(palette[0],'#000000',0.55), width=a.radius*0.073;
     bits.push(`<g data-chain="${mode}" stroke-linejoin="round">`);
     for (let i=1;i<points.length;i++) {
       const [x,y]=points[i-1], [u,v]=points[i];
@@ -4196,7 +4196,7 @@
     },
   };
 
-  function familyLayer(name, seed, palette, drive = null) {
+  function familyLayer(name, seed, palette, drive = null, prefix = null) {
     const attachments = [];
     const profile = traits.adornments[name];
     const record = (bodyTransform, color, point, extent = profile.suffixRadius * 1.5) => {
@@ -4240,8 +4240,9 @@
       }
       const transform = `translate(400 400) scale(${size}) ${name === 'Fable' || boundary ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver', 'Myrrh', 'Skald', 'Umber', 'Wrack', 'Wobble', 'Xebec', 'Zymic', 'Zephyr'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
-      const ink = mixHex(base, '#000000', 0.53);
-      const light = mixHex(base, '#ffffff', 0.36);
+      // Static uses midtone fills and a dedicated dark ink across all illustrated families.
+      const ink = prefix === 'Static' ? '#101923' : mixHex(base, '#000000', 0.53);
+      const light = mixHex(base, '#ffffff', prefix === 'Static' ? 0.55 : 0.36);
       const integer = (lo, hi) => Math.floor(n(lo, hi + 1));
       const anchor = (x, y, angle = Math.atan2(y, x) * 180 / Math.PI) =>
         record(transform, accent, [x, y, angle], 11);
@@ -5427,7 +5428,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         const colorRng = random('specimen-color:v1:' + prefix + ':' + instanceSeed);
         const colorIndex = Math.floor(colorRng() * specimenColors.length);
         const specimenPalette = specimenColors.slice(colorIndex).concat(specimenColors.slice(0, colorIndex));
-        const application = familyLayer(family, instanceSeed, specimenPalette, drive);
+        const application = familyLayer(family, instanceSeed, specimenPalette, drive, prefix);
         const scale = instance.scale;
         let glyphBounds;
         if (measured) {
@@ -5467,7 +5468,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
     const specimenArt = fit < 1
       ? `<g data-plate-fit="${fit}" transform="translate(400 400) scale(${fit}) translate(-400 -400)">${surface}${specimens}</g>`
       : surface+specimens;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${crop.path}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette), 'family', thumbnail) : ''}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 800 800"><title>${esc(title)}</title><desc>Funfection Art Lab. Semantic recipe version 7. Seed: ${esc(seed)}. ${esc(traits.prefixes[prefix][3])}; ${esc(traits.suffixes[suffix][3])}; ${esc(traits.families[family][4])}.</desc><defs><clipPath id="art-crop"><path d="${crop.path}"/></clipPath></defs><g clip-path="url(#art-crop)"><rect width="800" height="800" fill="${bg}"/>${thumbnail ? '' : readableStrokes(textureLayer(prefix, seed, palette), 'prefix')}${specimenArt}${wheels.length ? readableStrokes(sprocketChain(wheels, chainMode, palette, prefix), 'family', thumbnail) : ''}</g></svg>`;
   }
   root.FunfectionArt = {
     render,
