@@ -425,13 +425,20 @@
 
   // Interpolate anatomical landmarks using the same tangent on both
   // sides of each point. Lower tension keeps angular outlines angular.
-  function closedSpline(points, tension) {
+  function closedSplineSegments(points, tension) {
     const at = i => points[(i + points.length) % points.length];
     const control = (i, direction) => at(i).map((v, axis) =>
       v + direction * tension * (at(i + 1)[axis] - at(i - 1)[axis]));
-    return 'M' + svgPoint(points[0]) + points.map((_, i) =>
-      'C' + [control(i, 1), control(i + 1, -1), at(i + 1)].map(svgPoint).join(' ')
-    ).join('') + 'Z';
+    return points.map((point, i) => [point, control(i, 1), control(i + 1, -1), at(i + 1)]);
+  }
+
+  function closedSplinePath(segments) {
+    return 'M' + svgPoint(segments[0][0]) +
+      segments.map(segment => 'C' + segment.slice(1).map(svgPoint).join(' ')).join('') + 'Z';
+  }
+
+  function closedSpline(points, tension) {
+    return closedSplinePath(closedSplineSegments(points, tension));
   }
 
   function rippleReflects(seed) {
@@ -3524,7 +3531,7 @@
       });
       return ['narrow and round', 'three orbits', 'crossed pair'][form];
     },
-    Velour({ n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
+    Velour({ seed, n, integer, turn, base, accent, ink, light, group, path, circle, anchor }) {
       const form = integer(0, 2);
       const width = n(...[[28, 33], [34, 38], [33, 38]][form]);
       const height = n(...[[24, 29], [14, 20], [14, 19]][form]);
@@ -3543,8 +3550,12 @@
       });
       const coat = mixHex(light, '#ffffff', 0.39);
       const bristleColor = mixHex(accent, ink, 0.31);
+      const segments = closedSplineSegments(outline, form === 1 ? 0.11 : 0.17);
+      const fuzz = random('velour-fuzz:' + seed);
+      const fineInk = mixHex(ink, coat, 0.24);
+      const fineAccent = mixHex(bristleColor, coat, 0.28);
       oriented(turn * 178 + n(-6, 6), group, anchor, pin => {
-        path(closedSpline(outline, form === 1 ? 0.11 : 0.17), coat, ink, 4.6);
+        path(closedSplinePath(segments), coat, ink, 4.6);
         const sparse = n(0, 360);
         for (const [i, root] of outline.entries()) {
           if (n(0, 1) < 0.12 + 0.33 * Math.max(0, polar(i * 360 / count + sparse, 1)[1])) continue;
@@ -3561,6 +3572,31 @@
             ${svgPoint([x + dx, y + dy])}`,
             'none', i % 3 === 0 ? bristleColor : ink, n(2.1, 3.1));
           if (i % 7 === 0) pin(x + dx, y + dy);
+        }
+
+        // Sample between outline knots for the short undercoat, using a
+        // separate seed stream so the longer bristles and markings keep their placement.
+        for (const segment of segments) {
+          const [a,,,b] = segment;
+          const spacing = 2.65 + fuzz() * 0.7;
+          const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / spacing) - 1);
+          const points = segment.map(p => p.map(fmt));
+          const onRim = t => {
+            const u = 1 - t, weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
+            return [0, 1].map(axis => points.reduce((value, p, i) => value + p[axis] * weights[i], 0));
+          };
+          for (let i = 0; i < count; i++) {
+            const t = (i + 0.29 + fuzz() * 0.42) / count;
+            const root = onRim(t), next = onRim(t + 0.025);
+            const normal = Math.atan2(root[0] - next[0], next[1] - root[1]) * 180 / Math.PI;
+            const length = Math.min(2.8 + fuzz() * 2.9, 49.7 - Math.hypot(...root));
+            const [dx, dy] = polar(normal + (fuzz() - 0.5) * 86, length);
+            const curl = (fuzz() - 0.5) * 0.48;
+            path('M' + svgPoint(root) + 'Q' +
+              [[root[0] + dx * 0.56 - dy * curl, root[1] + dy * 0.56 + dx * curl],
+                [root[0] + dx, root[1] + dy]].map(svgPoint).join(' '),
+              'none', fuzz() < 0.29 ? fineAccent : fineInk, 2.02 + fuzz() * 0.25);
+          }
         }
 
         const marks = integer(14, 23);
