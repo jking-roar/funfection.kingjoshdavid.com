@@ -3190,6 +3190,38 @@
       });
       return ['paired arches', 'paired loops', 'paired forks'][form];
     },
+    Tizzy({ n, integer, turn, base, accent, ink, group, path, anchor }) {
+      const rows = integer(5, 8), width = n(26, 32), height = n(48, 59), lean = n(-10, 10);
+      const exponent = n(0.54, 1.17);
+      const center = t => lean * (t - 0.5) + 5 * Math.sin(t * 4);
+      const widthAt = t => 6 + (width - 6) * (1 - t) ** exponent;
+      const yAt = t => (t - 0.5) * height;
+      const edge = side => Array.from({ length: 7 }, (_, i) => {
+        const t = i / 6;
+        return [center(t) + side * widthAt(t) * n(0.70, 1.13), yAt(t) + n(-6, 6)];
+      });
+      oriented(turn * 180, group, anchor, pin => {
+        const points = [...edge(-1), ...edge(1).reverse()];
+        path(closedSpline(points, 0.17), mixHex(accent, base, 0.38), 'none');
+        let d = `M${svgPoint([center(0) - width * 0.79, yAt(0) + n(0, 9)])}`;
+        const loopRow = integer(0, 2);
+        for (let i = 0; i < rows; i++) {
+          const t = (i + n(0.25, 0.82)) / rows, y = yAt(t), w = widthAt(t), c = center(t);
+          const x1 = c + w * n(0.21, 1.02), x2 = c - w * n(0.38, 1.10);
+          const tip = [x1, y + n(-8, 5)];
+          d += i % 2 ? `L${svgPoint(tip)}`
+            : `C${svgPoint([c - w * 0.32, y - 11])} ${svgPoint([x1 + 5, y - 12])} ${svgPoint(tip)}`;
+          if (i === loopRow) {
+            d += `C${svgPoint([x1 + w * 0.25, y + 14])} ${svgPoint([x1 - w * 0.73, y + 9])} ${svgPoint(tip)}`;
+          }
+          d += i % 3 ? `Q${svgPoint([c, y + n(-8, 7)])} ${svgPoint([x2, y + n(-4, 6)])}`
+            : `L${svgPoint([x2, y + n(-6, 4)])}`;
+        }
+        path(d, 'none', ink, n(4.1, 4.7));
+        for (const i of [0, 5, 12]) pin(...points[i]);
+      });
+      return rows;
+    },
   };
 
   function familyLayer(name, seed, palette, drive = null) {
@@ -3387,19 +3419,6 @@
             const strings = param + Math.floor(n(-2,2));
             for (let k = 0; k < strings; k++)
               line(-30 + k * 54 / (strings - 1), -39 + k * 2, -20 + k * 3, 36 - k * 9, 1);
-            break;
-          }
-          case 'burst': {
-            const spikes = Math.max(7, param + Math.floor(n(-3, 4)));
-            const step = Math.PI / spikes;
-            let d = '';
-            for (let k = 0; k < spikes * 2; k++) {
-              const a = k * step + n(-0.22, 0.22) * step;
-              const r = k % 2 === 0 ? n(43, 58) : n(19, 35);
-              d += (k === 0 ? 'M' : 'L') + fmt(Math.cos(a) * r) + ' ' + fmt(Math.sin(a) * r);
-            }
-            path(d + 'Z', 'currentColor', 'none');
-            circle(n(-5, 5), n(-5, 5), n(12, 21), palette[(i + 1) % palette.length], 'none');
             break;
           }
           case 'wreck':
@@ -4409,7 +4428,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
+    const measured = ['Tizzy', 'Rhyme', 'Murmur', 'Hollow', 'Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver', 'Ripple', 'Tangle', 'Voxel', 'Wobble', 'Xebec', 'Zephyr', 'Zymic'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);

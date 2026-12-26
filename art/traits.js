@@ -116,7 +116,7 @@
     Quark: ['atom', 6, 55, 3, 'Three to five intersecting elliptical particle orbits with central and satellite dots'],
     Rhyme: ['pairs', 9, 28, 0, 'Two related arches, loops or forks with different curves and a solid or broken bridge'],
     Skald: ['harp', 5, 69, 7, 'An angular bardic harp with five to eight strings'],
-    Tizzy: ['burst', 18, 36, 11, 'An irregular eight- to fourteen-point burst with a contrasting offset center'],
+    Tizzy: ['burst', 18, 36, 11, 'A continuous angular and curving scribble over an irregular tapered wash'],
     Uvula: ['uvula', 8, 47, 0, 'An open mouth with an inward projection and occasional rows of teeth along part of the rim'],
     Voxel: ['cube', 17, 31, 0, 'A projected block with shaded faces, face markings or dashed hidden edges'],
     Wrack: ['wreck', 16, 42, 0, 'Broken angular spars accompanied by translucent triangular fragments'],
