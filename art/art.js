@@ -5077,7 +5077,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
         if (thumbnail && !filled && width < 2 && !hairline) return '';
-        const weight = hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
+        const weight = category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
           ? (thumbnail ? 0.92 : weightedStroke ? Math.min(3, width * 0.65) : width >= 4 ? 2.2 : 1.75)
           : thumbnail ? 1
           : category === 'prefix'
