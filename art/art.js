@@ -1212,6 +1212,54 @@
       });
       return ['tall narrow tower','leaning tower','squat triangle'][form];
     },
+    Quiver({ n, integer, turn, light, base, accent, ink, anchor, group, path }) {
+      const form = integer(0, 2);
+      const width = [n(8,10),n(10,12.7),n(7.5,9.5)][form];
+      const top = n(-18,-12), bottom = [n(39,44),n(33,39),n(38,43)][form];
+      const lip = width*n(0.21,0.35), spread = form===1 ? n(1.08,1.27) : n(0.74,0.94);
+      const shift = n(-2,2), height = bottom-top, tilt = (form===2 ? n(12,19) : n(-6,6)) + turn*7;
+      const sides = [-1,1].map(sign => ({
+        root: [sign*width,top],
+        guide1: [sign*width*(form===0 ? n(1.15,1.29) : n(0.96,1.1)),top+height*0.34],
+        guide2: [shift+sign*width*spread*n(0.97,1.16),bottom-height*0.28],
+        foot: [shift+sign*width*spread,bottom],
+      }));
+      const flank = ({root,guide1,guide2,foot},t) => {
+        const u=1-t;
+        return root.map((v,i)=>v*u**3+3*guide1[i]*u*u*t+3*guide2[i]*u*t*t+foot[i]*t**3);
+      };
+      const [left,right] = sides;
+      const side = form===2 ? 1 : -1;
+      const near = flank(sides[side<0?0:1], n(0.21,0.31));
+      const far = flank(sides[side<0?0:1], n(0.72,0.93));
+      const reach = width*n(0.55,0.95);
+      const bend = [((near[0]+far[0])/2)+side*reach, far[1]-height*0.1];
+      const rim = (from,to,depth) => 'C'+[[from[0],top+depth],[to[0],top+depth],to].map(svgPoint).join(' ');
+      const mouth = 'M'+svgPoint(left.root)+rim(left.root,right.root,-lip*1.33)+rim(right.root,left.root,lip*1.33)+'Z';
+      oriented(tilt,group,anchor,pin => {
+        path('M'+svgPoint(near)+'C'+[[near[0]+side*reach*0.85, near[1]+6],
+          [bend[0],bend[1]-height*0.22],bend].map(svgPoint).join(' ')
+          +'Q'+[[bend[0],far[1]],far].map(svgPoint).join(' '),'none',base,3.3);
+        path(mouth,accent,ink,3.1);
+        const count = [integer(2,3),integer(3,4),integer(3,5)][form];
+        const fan = [n(0.04,0.13),n(0.11,0.25),n(0.19,0.31)][form];
+        const rake = n(-0.085,0.085);
+        for (let i=0;i<count;i++) {
+          const slot = 2*i/(count-1)-1;
+          const x = slot*width*0.57, loose = top+n(0.6,lip*0.66);
+          const rise = Math.min(n(height*0.31,height*0.67),loose+44);
+          path('M'+svgPoint([x,loose])+'L'+svgPoint([x+rise*(rake+slot*fan),loose-rise]),'none',mixHex(base,ink,0.28),2.7);
+        }
+        const rounded = form===1 ? n(0,1.7) : n(1.8,4);
+        path('M'+svgPoint(left.root)+'C'+[left.guide1,left.guide2,left.foot].map(svgPoint).join(' ')
+          +'Q'+[[shift,bottom+rounded],right.foot].map(svgPoint).join(' ')
+          +'C'+[right.guide2,right.guide1,right.root].map(svgPoint).join(' ')
+          +rim(right.root,left.root,lip*1.33)+'Z',light,ink,3.1);
+        pin(...flank(sides[side<0?1:0],0.56));
+        pin(...bend);
+      });
+      return ['tall strapped case','flared case','leaning fan'][form];
+    },
     Djin({n,integer,turn,light,ink,anchor,path}){
   const form=integer(0,2),w=n(22,27),h=w*n(.93,1.29),tail=n(24,39),side=n(0,1)<.5?-1:1;
   const neck=form===1?w*n(.17,.24):form===2?w*n(.55,.68):w*n(.30,.44);
@@ -2652,7 +2700,7 @@
       const pose = random('pose:' + name + ':' + seed);
       const turn = pose() * 2 - 1;
       const size = drive?.size ?? (1.7 * iconSize * (0.96 + pose() * 0.08));
-      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
+      const transform = `translate(400 400) scale(${size}) ${name === 'Fable' ? '' : ['Yonder', 'Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(name) ? 'scale(' + mirrorFor(seed, 'family', name, 0).x + ' 1)' : mirrorTransform(seed, 'family', name, 0)}`;
       const [base, accent, third = base] = palette;
       const ink = mixHex(base, '#000000', 0.53);
       const light = mixHex(base, '#ffffff', 0.36);
@@ -2738,12 +2786,6 @@
               const y=(k-(count-1)/2)*spacing;
               path(`M-${width} ${y}Q${n(-5,5)} ${y-bend+n(-3,3)} ${width} ${y}`,'none','currentColor',1,0.75-k*0.11);
             }
-            break;
-          }
-          case 'quiver': {
-            const height = n(24,45);
-            path(`M-35 35L0 -${height} 35 35M-25 37L10 -${height-2} 45 37`, 'none', 'currentColor', 3);
-            path('M-50 -18l-5 20M50 -18l5 20', 'none', 'currentColor', 1);
             break;
           }
           case 'ripple': {
@@ -3874,7 +3916,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
       if (!catalog[k].includes(recipe[k])) throw Error('Unknown ' + k);
     const { background: bg, colors: palette } = paletteFor(prefix, seed);
     const title = [prefix, suffix, family].join(' ');
-    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon'].includes(family);
+    const measured = ['Drizzle', 'Ember', 'Glimmer', 'Hyrax', 'Ibex', 'Jowl', 'Jumble', 'Kindle', 'Oxbow', 'Pollen', 'Pulse', 'Pylon', 'Quiver'].includes(family);
     const crop = cropGeometry(seed, measured);
     const disks = [];
     const instances = instanceLayout(seed);
@@ -3911,7 +3953,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         let glyphBounds;
         if (measured) {
           const { x, y } = mirrorFor(instanceSeed, 'family', family, 0);
-          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon'].includes(family) ? 1 : y;
+          const mirrorY = ['Hyrax', 'Jowl', 'Jumble', 'Kindle', 'Pylon', 'Quiver'].includes(family) ? 1 : y;
           const factor = fmt(scale) * application.size;
           const cx = fmt(instance.x) - 400, cy = fmt(instance.y) - 400;
           disks.push([cx, cy, 52 * factor]);
