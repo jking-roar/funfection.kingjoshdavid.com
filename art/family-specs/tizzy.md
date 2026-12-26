@@ -6,7 +6,7 @@
 
 - Erratic continuous scribble alternating sharp turns and smooth curves.
 - Generally tapered silhouette, but not necessarily triangular.
-- Broad contrasting background fill follows the scribble’s overall shape.
+- Broad contrasting background fill follows the scribble’s overall shape. Adjust the wash and ink to the plate background so the scribble stays legible inside and outside the wash.
 - The ink is one continuous non-crossing scribble. Portions can extend beyond the fill.
 - Vary complexity, orientation and spacing between turns.
 

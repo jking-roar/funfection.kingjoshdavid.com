@@ -77,6 +77,43 @@
       Math.round(c + (to[i] - c) * t).toString(16).padStart(2, '0')
     ).join('');
   }
+  function relativeLuminance(color) {
+    const [r, g, b] = color.slice(1).match(/../g).map(channel => {
+      const value = parseInt(channel, 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function tintToLuminance(color, target) {
+    const lightens = target > relativeLuminance(color);
+    const endpoint = lightens ? '#ffffff' : '#000000';
+    let near = 0, far = 1;
+    for (let i = 0; i < 9; i++) {
+      const amount = (near + far) / 2;
+      const luminance = relativeLuminance(mixHex(color, endpoint, amount));
+      if (lightens ? luminance < target : luminance > target) near = amount;
+      else far = amount;
+    }
+    return mixHex(color, endpoint, far);
+  }
+
+  function tizzyColors(wash, ink, background) {
+    const original = relativeLuminance(wash);
+    const field = background ? relativeLuminance(background) : Number(original >= 0.18);
+    const lightField = field >= 0.42;
+    // Reserve space for contrast both inside the wash and on the bare plate
+    // where the scribble sometimes extends beyond the wash.
+    const min = lightField ? 0.21 : Math.min(0.15, (field + 0.05) * 2.65 - 0.05);
+    const max = lightField ? Math.max(min, (field + 0.05) / 2.65 - 0.05) : 0.15;
+    if (original < min) wash = tintToLuminance(wash, min);
+    else if (original > max) wash = tintToLuminance(wash, max);
+    const luminance = relativeLuminance(wash);
+    const limit = lightField ? (luminance + 0.05) / 5 - 0.05 : (luminance + 0.05) * 5 - 0.05;
+    const current = relativeLuminance(ink);
+    if (lightField ? current > limit : current < limit) ink = tintToLuminance(ink, limit);
+    return { wash, ink };
+  }
   function paletteFor(prefix, seed) {
     const [background, colors] = traits.prefixes[prefix];
     const hue = (random('palette:v1:' + prefix + ':' + seed)() * 2 - 1) * 12;
@@ -3332,7 +3369,7 @@
       });
       return ['paired arches', 'stacked loops', 'paired forks'][form];
     },
-    Tizzy({ n, integer, turn, base, accent, ink, group, path, anchor }) {
+    Tizzy({ drive, n, integer, turn, base, accent, ink, group, path, anchor }) {
       const form = integer(0, 3);
       // All passes advance toward the tail. A different lateral reach at
       // each turn gives the gesture its scribble without retracing a stroke.
@@ -3354,7 +3391,7 @@
           [ex - (rounded[i + 1] ? 0 : dx * 0.30), ey - rise], end];
       });
       oriented(turn * 151 + n(-11, 11), group, anchor, pin => {
-        const wash = mixHex(accent, base, n(0.24, 0.48));
+        const colors = tizzyColors(mixHex(accent, base, n(0.24, 0.48)), ink, drive?.background);
         const escapes = n(0, 1) < 0.44;
         const washWidth = escapes ? n(0.71, 0.84) : n(0.97, 1.01);
         const drift = [escapes ? (n(0, 1) < 0.5 ? -1 : 1) * n(4.1, 6.0) : n(-2.6, 2.6), n(-2.7, 2.7)];
@@ -3378,9 +3415,9 @@
               a${radius} ${radius} 0 1 0 ${-2 * radius} 0Z`;
           }
         }
-        path(silhouette, wash, 'none');
+        path(silhouette, colors.wash, 'none');
         path('M' + svgPoint(points[0]) + spans.map(span => 'C' + span.slice(1).map(svgPoint).join(' ')).join(''),
-          'none', ink, 5.5);
+          'none', colors.ink, 5.5);
         const widePoint = points.reduce((current, point) => Math.hypot(...point) > Math.hypot(...current) ? point : current);
         pin(...points[0]); pin(...widePoint); pin(...points.at(-1));
       });
@@ -3655,14 +3692,7 @@
       const palette = [mixHex(third, '#ffffff', 0.29), accent, third, base,
         mixHex(accent, base, 0.38), mixHex(base, '#000000', 0.41)];
       if (layers === 5) palette.splice(4, 1);
-      const luminance = color => {
-        const [r, g, b] = color.slice(1).match(/../g).map(channel => {
-          const value = parseInt(channel, 16) / 255;
-          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const darkest = palette.map((color, i) => ({ i, light: luminance(color) }))
+      const darkest = palette.map((color, i) => ({ i, light: relativeLuminance(color) }))
         .sort((a, b) => a.light - b.light).slice(0, 2);
       const colors = palette.filter((_, i) => !darkest.some(band => band.i === i))
         .concat(darkest.reverse().map(band => palette[band.i]));
@@ -5011,6 +5041,7 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
             phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI };
         }
         if (family === 'Ripple') drive = { rippleBoundary:boundary, instance };
+        if (family === 'Tizzy') drive = { background: bg };
         // Each specimen independently selects a primary prefix color and hue.
         // Rotate the palette roles together so a specimen's parts remain coherent.
         const specimenColors = paletteFor(prefix, instanceSeed).colors;
