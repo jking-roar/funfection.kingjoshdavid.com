@@ -1742,16 +1742,21 @@
     });
     return q;
   }
-  function inset(p,d){
+  function inset(p,d,outerBoundary=null){
     p=clean(p);
     if(p.length<3)return null;
+    const edgeInset=(a,b)=>outerBoundary && !segments(outerBoundary).some(([u,v])=>distance(a,u,v)<1e-6&&distance(b,u,v)<1e-6) ? d/2 : d;
     const q=p.map((v,i)=>{
       const a=sub(v,p[(i+p.length-1)%p.length]),b=sub(p[(i+1)%p.length],v);
       const u=mul(a,1/len(a)),w=mul(b,1/len(b));
       const nu=[-u[1],u[0]],nw=[-w[1],w[0]],den=1+dot(nu,nw);
-      return den<.08?[NaN,NaN]:add(v,mul(add(nu,nw),d/den));
+      const da=edgeInset(p[(i+p.length-1)%p.length],v),db=edgeInset(v,p[(i+1)%p.length]);
+      if(den<.08)return [NaN,NaN];
+      const mean=mul(add(nu,nw),(da+db)/(2*den));
+      const diff=Math.abs(da-db)<1e-9?[0,0]:mul(sub(nu,nw),(da-db)/(2*(1-dot(nu,nw))));
+      return add(v,add(mean,diff));
     });
-    if(!simple(q)||area(q)<28||q.some(v=>!inside(p,v))||separation(p,q)<d*.97)return null;
+    if(!simple(q)||area(q)<28||q.some(v=>!inside(p,v))||separation(p,q)<d*(outerBoundary ? .5 : 1)*.97)return null;
     return q;
   }
   function split(p, jagged){
@@ -1800,12 +1805,12 @@
       if(!success)break;
     }
     if(cells.length!==count)continue;
-    pockets=cells.map(p=>inset(p,gap));
+    pockets=cells.map(p=>inset(p,gap,outer));
     if(pockets.some(p=>!p)||pockets.some(p=>p.some(v=>!inside(outer,v))||separation(p,outer)<gap*.97))continue;
-    if(pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<2*gap*.96||inside(p,q[0])||inside(q,p[0])))))continue;
+    if(pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<gap*.96||inside(p,q[0])||inside(q,p[0])))))continue;
     break;
   }
-  if(!pockets||pockets.length!==count||pockets.some(p=>!p)||pockets.some(p=>separation(p,outer)<gap*.97)||pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<2*gap*.96||inside(p,q[0])||inside(q,p[0])))))throw Error('Cinder partition failed');
+  if(!pockets||pockets.length!==count||pockets.some(p=>!p)||pockets.some(p=>separation(p,outer)<gap*.97)||pockets.some((p,i)=>pockets.some((q,j)=>j>i&&(separation(p,q)<gap*.96||inside(p,q[0])||inside(q,p[0])))))throw Error('Cinder partition failed');
   const pose=turn*180, project=p=>rotatePoint(pose,...p);
   const polygon=p=>'M'+p.map(v=>project(v).map(fmt).join(' ')).join('L')+'Z';
   path(polygon(outer),light,ink,2.3);
