@@ -764,43 +764,46 @@
     },
     Jowl({ n, integer, turn, base, light, anchor, group, path }) {
       const form = integer(0, 2);
-      const half = n(17, 21) * (form === 2 ? 0.83 : 1);
-      const rise = [n(18, 25), n(39, 50), n(11, 16)][form];
+      const half = n(16, 20) * (form === 2 ? 0.83 : 1);
+      const rise = [n(17, 24), n(39, 48), n(12, 19)][form];
       const broader = n(0, 1) < 0.5 ? -1 : 1;
       const stems = [-1, 1].map(side => {
-        const junction = n(8, 20);
-        const top = n(-32, -22) + (form === 2 ? 8 : 0);
-        const width = n(14, 21) * (side === broader ? 1.04 : 0.76);
+        const x = side * (half + n(-2, 2)), floor = n(14, 24);
+        const top = n(-30, -22) + (form === 2 ? 7 : 0);
+        const lobeY = Math.max(top + 13, floor - n(12, 24));
+        const rake = n(0.5, 3.5);
         return {
-          side, top, width, junction,
-          x: side * (half + n(-2, 2)),
-          bottom: Math.min(36, junction + n(9, 15)),
-          rake: side * n(0.8, 3.6),
+          side, x, top, lobeY, floor, rake,
+          spread: n(18, 23) * (side === broader ? 1 : 0.77),
+          lip: n(3.8, 7),
+          droop: n(8, 15),
         };
       });
-      const archY = (stems[0].junction + stems[1].junction) / 2 - rise;
-      const apex = [n(-4, 4), archY];
-      const weight = n(2.2, 3.4);
-      oriented(turn * 17, group, anchor, pin => {
-        for (const { side, top, width, junction, x, bottom, rake } of stems) {
-          const join = [x, junction];
-          const toe = [x + side * n(8, 11), junction + n(6, 11)];
-          const start = [x + rake + side * n(6, 9), top + n(-4, 1)];
-          const spread = x + side * width;
-          path(`M${svgPoint([x + rake, top])}C${svgPoint([x + rake + side * 1, top + 13])} `
-            + `${svgPoint([x + side * 0.5, junction - 9])} ${svgPoint(join)}`
-            + `Q${svgPoint([x - side * 0.5, junction + 9])} ${svgPoint([x + side * 3, bottom])}`,
+      const [left, right] = stems;
+      const apex = [n(-4, 4), (left.floor + right.floor) / 2 - rise];
+      const weight = n(2.3, 3.2);
+      oriented(turn * 16, group, anchor, pin => {
+        for (const { side, x, top, lobeY, floor, rake, spread, lip, droop } of stems) {
+          const foot = [x + side * 2, floor + n(4, 8)];
+          const join = [x + side * 1.5, lobeY];
+          const belly = [x + side * spread * 0.65, lobeY + droop];
+          const opening = [x + side * (rake + lip), top - n(-1, 5)];
+          const edge = x + side * spread;
+          // The descending lobe spurs from the upright stem, above the
+          // separate joint that carries the central arch.
+          path(`M${svgPoint([x + side * rake, top])}C${svgPoint([x + side * (rake + 1), top + 8])} `
+            + `${svgPoint([join[0] + side * 0.65, lobeY - 6])} ${svgPoint(join)}`
+            + `C${svgPoint([join[0] - side * 0.65, lobeY + 6])} ${svgPoint([x, floor - 7])} ${x} ${floor}`
+            + `Q${svgPoint([x, floor + 4])} ${svgPoint(foot)}`, 'none', base, weight);
+          path(`M${svgPoint(opening)}C${svgPoint([edge - side * 2, top + 8])} `
+            + `${svgPoint([edge + side * 5, belly[1]])} ${svgPoint(belly)}`
+            + `C${svgPoint([belly[0] - side * 6, belly[1]])} ${svgPoint([join[0] + side * 5, lobeY + 6])} ${svgPoint(join)}`,
             'none', base, weight);
-          path(`M${svgPoint(start)}C${svgPoint([spread, top + 7])} `
-            + `${svgPoint([spread, toe[1]])} ${svgPoint(toe)}`
-            + `Q${svgPoint([x + side * 7, toe[1]])} ${svgPoint(join)}`,
-            'none', base, weight);
-          pin(...toe);
+          pin(...belly);
         }
-        const [left, right] = stems;
-        path(`M${left.x} ${left.junction}C${left.x + n(4, 8)} ${archY + n(3, 10)} `
-          + `${apex[0] - n(5, 12)} ${apex[1]} ${svgPoint(apex)}`
-          + `C${apex[0] + n(5, 12)} ${apex[1]} ${right.x - n(4, 8)} ${archY + n(3, 10)} ${right.x} ${right.junction}`,
+        path(`M${left.x} ${left.floor}C${left.x + 7} ${apex[1] + 6} `
+          + `${apex[0] - 8} ${apex[1]} ${svgPoint(apex)}`
+          + `C${apex[0] + 8} ${apex[1]} ${right.x - 7} ${apex[1] + 6} ${right.x} ${right.floor}`,
           'none', light, weight);
         pin(...apex);
       });
