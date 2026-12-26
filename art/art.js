@@ -1271,6 +1271,10 @@
       const outer = form===2 ? n(27,31) : n(35,41);
       const stride = form===2 ? n(4.1,4.9) : n(6,8);
       const start = Math.max(half+3.6,outer-(count-1)*stride);
+      const wavePoint = (r,a) => {
+        const b = a*Math.PI/180;
+        return polar(a,r*(1+0.048*Math.cos(3*b+phase)+0.042*Math.sin(2*b-phase)));
+      };
       const wave = (r) => {
         if (form===2) {
           // Trace only the exposed parts of the two equal-distance circles.
@@ -1285,13 +1289,20 @@
         const length = form===0 ? 38 : 64;
         return Array.from({length},(_,i)=>{
           const a = form===0 ? -90+i*180/(length-1) : i*360/length;
-          const b = a*Math.PI/180;
-          const radius = r*(1+0.048*Math.cos(3*b+phase)+0.042*Math.sin(2*b-phase));
-          return map(polar(a,radius));
+          return map(wavePoint(r,a));
         });
       };
-      const rings = Array.from({length:count}, (_,i)=>wave(start+(outer-start)*i/(count-1)));
-      const limit = Math.max(...rings.flat().map(p=>Math.hypot(...p)));
+      const radii = Array.from({length:count}, (_,i)=>start+(outer-start)*i/(count-1));
+      const rings = radii.map(wave);
+      // The strong fronts meet the boundary. Their weaker continuations
+      // curl a short way around the edge, with the same tangent at contact.
+      const diffraction = form===0 ? radii.flatMap((r,i) => [-1,1].map(sign =>
+        Array.from({length:19},(_,j)=>{
+          const t = j/18, sweep = 19+4*i+4*Math.sin(phase+sign);
+          const [x,y] = wavePoint(r,sign*(90+t*sweep));
+          return map([x,y+sign*r*0.105*t*t]);
+        }))) : [];
+      const limit = Math.max(...[...rings,...diffraction].flat().map(p=>Math.hypot(...p)));
       const scale = Math.min(1,46/limit);
       const fit = p=>p.map(v=>v*scale);
       oriented(turn*23,group,anchor,pin=>{
@@ -1299,6 +1310,9 @@
           const ends = rings.flatMap(ring => [ring[0][1],ring.at(-1)[1]]);
           const low = Math.min(...ends) / stretch - 1.7, high = Math.max(...ends) / stretch + 1.7;
           path('M'+svgPoint(fit(map([0,low])))+'L'+svgPoint(fit(map([0,high]))),'none',accent,2.5,0.77);
+        }
+        for (const [i,arc] of diffraction.entries()) {
+          path('M'+arc.map(p=>svgPoint(fit(p))).join('L'),'none',base,2,0.39+i*0.025);
         }
         for (const [i,ring] of rings.entries()) {
           const points = ring.map(fit);
