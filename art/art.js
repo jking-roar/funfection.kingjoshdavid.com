@@ -558,18 +558,48 @@
   return triangular.map(v=>v?'T':'Q').join('');
  },
 
-    Wobble({n,integer,turn,base,light,accent,ink,path,anchor,group}) {
-  const form=integer(0,2), b=n(19,24), t=b*([n(.72,.90),n(.68,.84),n(.56,.76)][form]);
-  const h=b*[n(2.8,3.4),n(1.9,2.3),n(2.3,2.8)][form], y=-h/2, z=h/2, e=t*n(.26,.48), f=b*n(.19,.28), bow=n(-.07,.09)*b;
-  const a=([n(-28,-12),n(-6,6),n(13,28)][form]);
-  group(`rotate(${a})`,()=>{
-   path(`M${-t} ${y} Q${-t-bow} 0 ${-b} ${z} C${-b*.85} ${z+f*1.3} ${b*.85} ${z+f*1.3} ${b} ${z} Q${t+bow} 0 ${t} ${y} Z`,light,ink,2.6);
-   path(`M${-t} ${y} C${-t*.87} ${y-e*1.3} ${t*.77} ${y-e*1.1} ${t} ${y} C${t*.84} ${y+e*1.08} ${-t*.85} ${y+e*1.35} ${-t} ${y}Z`,accent,ink,2.6);
-   for(const side of (form===0?[1]:[-1,1])) { const count=integer(2,3); for(let i=0;i<count;i++){const q=side*(b+5+i*4),v=(side>0?-1:1)*h*.17-i*5, len=n(8,19);path(`M${q} ${v-len/2} Q${q+side*n(1,3)} ${v} ${q+side*n(-1,1)} ${v+len/2}`,'none',base,2.5);}}
-  });
-  const r=a*Math.PI/180; for(const [x,v] of [[-b*.65,5],[b*.65,8],[0,y]])anchor(x*Math.cos(r)-v*Math.sin(r),x*Math.sin(r)+v*Math.cos(r));
-  return ['narrow leaning','squat flared','tapered leaning'][form];
- },
+    Wobble({ seed, n, integer, base, light, accent, ink, path, anchor, group }) {
+      const form = integer(0, 2), baseWidth = n(19, 24);
+      const rimWidth = baseWidth * [n(0.72, 0.90), n(0.68, 0.84), n(0.56, 0.76)][form];
+      const height = baseWidth * [n(2.8, 3.4), n(1.9, 2.3), n(2.3, 2.8)][form];
+      const top = -height / 2, bottom = height / 2;
+      const lip = rimWidth * n(0.26, 0.48), foot = baseWidth * n(0.19, 0.28);
+      const tilt = [n(-28, -12), n(-6, 6), n(13, 28)][form];
+      const sides = random('wobble:side-profile:' + seed);
+      const inwardSide = sides() < 0.125 ? (sides() < 0.5 ? -1 : 1) : 0;
+      const middle = (baseWidth + rimWidth) / 2;
+      const sideControl = side => side * (middle + baseWidth *
+        (side === inwardSide ? -(0.09 + sides() * 0.12) : 0.22 + sides() * 0.14));
+      const left = sideControl(-1), right = sideControl(1);
+      const drop = foot * 1.3, tangent = drop / bottom;
+      const shell = `M${-rimWidth} ${top} Q${left} 0 ${-baseWidth} ${bottom}`
+        + `C${-baseWidth + (-baseWidth-left)*tangent} ${bottom+drop} `
+        + `${baseWidth + (baseWidth-right)*tangent} ${bottom+drop} ${baseWidth} ${bottom}`
+        + `Q${right} 0 ${rimWidth} ${top}Z`;
+      oriented(tilt, group, anchor, pin => {
+        path(shell, light, ink, 2.6);
+        path(`M${-rimWidth} ${top} C${-rimWidth*0.87} ${top-lip*1.3} `
+          + `${rimWidth*0.77} ${top-lip*1.1} ${rimWidth} ${top} C${rimWidth*0.84} ${top+lip*1.08} `
+          + `${-rimWidth*0.85} ${top+lip*1.35} ${-rimWidth} ${top}Z`, accent, ink, 2.6);
+        for (const side of (form === 0 ? [1] : [-1, 1])) {
+          const count = integer(2, 3), control = side === -1 ? left : right;
+          const point = (y, offset) => {
+            const t = (y - top) / height, u = 1 - t;
+            const x = side * (u*u*rimWidth + t*t*baseWidth + offset) + 2*u*t*control;
+            return svgPoint([x, y]);
+          };
+          for (let i = 0; i < count; i++) {
+            const offset = 5 + i * 4, y = -side * height * 0.17 - i * 5, length = n(8, 19);
+            path('M' + point(y-length/2, offset) + 'Q' + point(y, offset+n(1, 3))
+              + ' ' + point(y+length/2, offset+n(-1, 1)), 'none', base, 2.5);
+          }
+        }
+        pin(-baseWidth*0.65, 5);
+        pin(baseWidth*0.65, 8);
+        pin(0, top);
+      });
+      return ['narrow leaning', 'squat flared', 'tapered leaning'][form];
+    },
 
     Drizzle({ n, integer, turn, base, light, ink, anchor, group, path }) {
       const form = integer(0, 2);
