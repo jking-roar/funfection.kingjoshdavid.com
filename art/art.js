@@ -85,35 +85,6 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
 
-  function tintToLuminance(color, target) {
-    const lightens = target > relativeLuminance(color);
-    const endpoint = lightens ? '#ffffff' : '#000000';
-    let near = 0, far = 1;
-    for (let i = 0; i < 9; i++) {
-      const amount = (near + far) / 2;
-      const luminance = relativeLuminance(mixHex(color, endpoint, amount));
-      if (lightens ? luminance < target : luminance > target) near = amount;
-      else far = amount;
-    }
-    return mixHex(color, endpoint, far);
-  }
-
-  function tizzyColors(wash, ink, background) {
-    const original = relativeLuminance(wash);
-    const field = background ? relativeLuminance(background) : Number(original >= 0.18);
-    const lightField = field >= 0.42;
-    // Reserve space for contrast both inside the wash and on the bare plate
-    // where the scribble sometimes extends beyond the wash.
-    const min = lightField ? 0.21 : Math.min(0.15, (field + 0.05) * 2.65 - 0.05);
-    const max = lightField ? Math.max(min, (field + 0.05) / 2.65 - 0.05) : 0.15;
-    if (original < min) wash = tintToLuminance(wash, min);
-    else if (original > max) wash = tintToLuminance(wash, max);
-    const luminance = relativeLuminance(wash);
-    const limit = lightField ? (luminance + 0.05) / 5 - 0.05 : (luminance + 0.05) * 5 - 0.05;
-    const current = relativeLuminance(ink);
-    if (lightField ? current > limit : current < limit) ink = tintToLuminance(ink, limit);
-    return { wash, ink };
-  }
   function paletteFor(prefix, seed) {
     const [background, colors] = traits.prefixes[prefix];
     const hue = (random('palette:v1:' + prefix + ':' + seed)() * 2 - 1) * 12;
@@ -3669,7 +3640,7 @@
       });
       return ['paired arches', 'stacked loops', 'paired forks'][form];
     },
-    Tizzy({ drive, n, integer, turn, base, accent, ink, group, path, anchor }) {
+    Tizzy({ n, integer, turn, base, accent, ink, group, path, anchor }) {
       const form = integer(0, 3);
       // All passes advance toward the tail. A different lateral reach at
       // each turn gives the gesture its scribble without retracing a stroke.
@@ -3691,7 +3662,7 @@
           [ex - (rounded[i + 1] ? 0 : dx * 0.30), ey - rise], end];
       });
       oriented(turn * 151 + n(-11, 11), group, anchor, pin => {
-        const colors = tizzyColors(mixHex(accent, base, n(0.24, 0.48)), ink, drive?.background);
+        const colors = { wash: mixHex(accent, base, n(0.24, 0.48)), ink };
         const escapes = n(0, 1) < 0.44;
         const washWidth = escapes ? n(0.71, 0.84) : n(0.97, 1.01);
         const drift = [escapes ? (n(0, 1) < 0.5 ? -1 : 1) * n(4.1, 6.0) : n(-2.6, 2.6), n(-2.7, 2.7)];
@@ -5414,7 +5385,6 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
             phase:Math.atan2(y*mirror.y,x*mirror.x)*180/Math.PI };
         }
         if (family === 'Ripple') drive = { rippleBoundary:boundary, instance };
-        if (family === 'Tizzy') drive = { background: bg };
         if (family === 'Cinder') drive = { instanceScale: fmt(instance.scale), viewportWidth: options.viewportWidth ?? (thumbnail ? 96 : 320) };
         // Each specimen independently selects a primary prefix color and hue.
         // Rotate the palette roles together so a specimen's parts remain coherent.
