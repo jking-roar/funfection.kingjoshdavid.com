@@ -3026,6 +3026,22 @@
           else {
             const y=waist*0.6+4;
             line([b,[span,y],[0,y]],'b');
+            // The G crossbar ends inside the bowl. Keep its optional hook
+            // on the crossbar side of the inset throughout its full height.
+            const terminalG=candidates.at(-1);
+            const boundaryAt=v=>{
+              for (let i=1;i<inset.length;i++) {
+                const [x0,y0]=inset[i-1].map(Number), [x1,y1]=inset[i].map(Number);
+                if (v>=Math.min(y0,y1) && v<=Math.max(y0,y1))
+                  return x0+(x1-x0)*(v-y0)/(y1-y0);
+              }
+              return Infinity;
+            };
+            const drop=10;
+            const boundary=Math.max(...Array.from({length:15},(_,i)=>boundaryAt(y-2+i)));
+            const reach=Math.min(12,-boundary-5);
+            if (reach>=5) terminalG.gHook={reach,drop};
+            else candidates.pop();
             const target=span-gapAt(b[1]);
             let t=1;
             while (t>0.65 && cubic(a,ctrl,bottom,b,t)[0]>target) t-=0.001;
@@ -3281,7 +3297,12 @@
       oriented(turn*(letter==='A'?72:31),group,anchor,pin=>{
         group(`matrix(${width} 0 ${slant} ${height} 0 0)`,()=>{
           path(glyph,'none',base,4);
-          const flourish=({x,y,angle,curved},original)=>{
+          const flourish=({x,y,angle,curved,gHook},original)=>{
+            if (gHook) {
+              const {reach,drop}=gHook;
+              path(`M${x} ${y}C${x-reach} ${y} ${x-reach} ${y+drop} ${x} ${y+drop} Q${x+3} ${y+drop} ${x+5} ${y+drop-3}`,'none',base,4);
+              return;
+            }
             const [dx,dy]=polar(angle,1);
             const side=Math.sign(dx*y-dy*x)||1;
             group(`translate(${x} ${y}) rotate(${angle}) scale(1 ${side})`,()=>{
