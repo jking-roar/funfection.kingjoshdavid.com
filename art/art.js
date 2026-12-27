@@ -2116,7 +2116,7 @@
       }
       return [count, spiky, holes].join('-');
     },
-    Icicle({ n, integer, turn, light, ink, path, anchor }) {
+    Icicle({ seed, n, integer, turn, light, ink, path, anchor }) {
       // A single irregular cap feeds downward-only, rounded frozen drips.
       // The three sketch forms share a generator rather than stored silhouettes.
       const count=integer(1,4), width=count===1?n(8,14):count===2?n(23,35):n(36,49);
@@ -2130,7 +2130,7 @@
         const t=k/topSteps;
         points.push([-width/2+width*t,top+tilt*(1-2*t)+n(-2.4,2.4)]);
       }
-      const tips=[], striations=[];
+      const tips=[], striations=[], fractureLanes=[];
       let right=width/2;
       for(let k=0;k<count;k++){
         const span=width*weights[k]/sum, left=right-span;
@@ -2145,19 +2145,57 @@
         if(k<count-1) points.push([left+span*.09,valley+3],[left,valley]);
         else points.push([left+span*.04,top+capDepth]);
         tips.push([tipX,tipY]);
-        // Sparse fine longitudinal fracture lines, well inside the body.
-        if(n(0,1)<.86){
-          const x=center+n(-span*.12,span*.12), y=top+n(8,capDepth+8);
-          const endY=top+depth*n(.36,.58);
-          if(endY-y>6) striations.push([[x,y],[x+n(-span*.06,span*.06),(y+endY)/2],[x+n(-span*.08,span*.08),endY]]);
-        }
+        fractureLanes.push({center,span,depth});
         right=left;
+      }
+      // Generate the fractures after the silhouette so their extra random
+      // draws never change the prong geometry. Each line advances downward
+      // with irregular vertical runs, small sideways steps, and occasional
+      // curved elbows, as in the hand-drawn specimen.
+      const fractures=random('icicle-fractures:'+seed);
+      const f=(lo,hi)=>lo+fractures()*(hi-lo);
+      for(const {center,span,depth} of fractureLanes){
+        const slots=span>=13?2:1;
+        for(let slot=0;slot<slots;slot++){
+          if(fractures()<.18) continue;
+          const cx=center+(slots===2?(slot-.5)*span*.38:0)+f(-.06,.06)*span;
+          const y=top+f(8,capDepth+7);
+          const end= Math.min(top+depth*.66,y+f(7,depth*.47));
+          if(end-y<5) continue;
+          const segments=2+Math.floor(fractures()*4);
+          const reach=span*f(.07,.18);
+          const limit=span*(slots===2?.12:.24);
+          const p=[[cx,y]];
+          let x=cx;
+          for(let m=1;m<=segments;m++){
+            const t=m/segments;
+            const yy=y+(end-y)*(m===segments?1:t+f(-.23,.23)/segments);
+            const step=fractures()<.27?f(-.15,.15)*reach:(fractures()<.5?-1:1)*f(.35,1)*reach;
+            x=Math.max(cx-limit,Math.min(cx+limit,x+step));
+            p.push([x,yy]);
+          }
+          const smooth=fractures()<.55;
+          striations.push({p,smooth,weight:f(.55,.95)});
+          // A rare short offshoot near an elbow, rather than a second
+          // full-length parallel stripe.
+          if(segments>=3 && slots===1 && fractures()<.16){
+            const start=p[1], mid=[start[0]+f(-1,1)*reach,start[1]+(end-y)*.12];
+            striations.push({p:[start,mid,[mid[0]+f(-.5,.5)*reach,mid[1]+(end-y)*.10]],smooth:true,weight:f(.45,.7)});
+          }
+        }
       }
       const angle=turn*18, project=p=>rotatePoint(angle,...p);
       path(contour(points.map(project),i=>i<topSteps+1?.22:.32),light,ink,n(2.5,3.8));
-      for(const [a,b,c] of striations){
-        const p=project(a),q=project(b),r=project(c);
-        path(`M${svgPoint(p)} Q${svgPoint(q)} ${svgPoint(r)}`,'none',ink,n(.65,1.15));
+      for(const {p,smooth,weight} of striations){
+        const v=p.map(project);
+        let d='M'+svgPoint(v[0]);
+        for(let m=1;m<v.length;m++){
+          if(smooth && m<v.length-1){
+            const next=v[m+1], q=v[m], mid=q.map((c,axis)=>c+(next[axis]-c)*.32);
+            d+='Q'+svgPoint(q)+' '+svgPoint(mid);
+          } else d+='L'+svgPoint(v[m]);
+        }
+        path(d,'none',ink,weight);
       }
       for(const p of tips)anchor(...project(p));
       anchor(...project(points[0]));
