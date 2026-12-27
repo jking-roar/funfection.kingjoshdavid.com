@@ -3458,8 +3458,7 @@
             path(`M${x-w} ${horizon(x-w)} L${roof} L${x+w} ${horizon(x+w)}`,light,base);
           }
         }
-        route=integer(0,scene===2 ? 2 : 1);
-        if (route===2) return;
+        route=integer(0,1);
         const top=horizon(center)+6, bend=(n(0,1)<0.5?-1:1)*n(8,18), bottom=n(38,49);
         const lane=(t,side)=>{
           const drift=route===0 ? bend*t*t : bend*Math.sin(t*2*Math.PI)*Math.sqrt(t);
@@ -3473,7 +3472,7 @@
         for (const side of [-1,1]) road(side,0,1,30,base);
         if (route===0) for (const t of [0.1,0.36,0.69]) road(0,t,t+0.09+t*0.14,6,accent);
       });
-      return scene+'-'+['road','trail','none'][route];
+      return scene+'-'+['road','trail'][route];
     },
     Aether({ n, integer, turn, base, accent, group, path, anchor }) {
       const form=integer(0,2), count=integer(14,24), aspect=n(0.71,1.09);
