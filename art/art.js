@@ -1221,6 +1221,8 @@
     Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
       // One continuous two-reversal spline. The return gap is geometric,
       // and the arms themselves curve rather than extending as straight lines.
+      const stroke=n(3.6,4.8);
+      const candidate=()=>{
       const depth=n(27,43), width=n(19,34), ratio=n(.15,1);
       const smallDepth=Math.max(7,depth*ratio*n(.8,1.2));
       const smallWidth=Math.max(7,width*ratio*n(.8,1.2));
@@ -1255,26 +1257,7 @@
         return [p,p.map((v,k)=>v+tangents[i][k]*len*tension[i]/3),
           q.map((v,k)=>v-tangents[i+1][k]*len*tension[i+1]/3),q];
       });
-      const crosses=segs=>{
-        const ps=[segs[0][0],...segs.flatMap(c=>Array.from({length:24},(_,i)=>sample(c,(i+1)/24)))];
-        const det=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-        for(let i=0;i<ps.length-1;i++)for(let j=i+2;j<ps.length-1;j++){
-          const a=ps[i],b=ps[i+1],c=ps[j],d=ps[j+1];
-          if(det(a,b,c)*det(a,b,d)<0&&det(c,d,a)*det(c,d,b)<0)return true;
-        }
-        return false;
-      };
-      let segs=build();
-      // Rare overlapping secondary returns: open the gap, retaining the
-      // same two-lobe construction and all other sampled parameters.
-      for(let attempt=0;crosses(segs)&&attempt<8;attempt++){
-        p8[0]+=smallWidth*.25;
-        const u=[p8[0]-p6[0],p8[1]-p6[1]], l=Math.hypot(...u);
-        tangents[7]=u.map(v=>v/l);
-        const v=[p8[0]-p7[0],p8[1]-p7[1]], z=Math.hypot(...v);
-        tangents[8]=v.map(c=>c/z);
-        segs=build();
-      }
+      const segs=build();
       const extension=(p,t,sign)=>{
         const l=n(13,20), bend=n(-.35,.35), u=t.map(v=>v*sign);
         const normal=[-u[1],u[0]];
@@ -1289,16 +1272,61 @@
       const angle=n(-Math.PI,Math.PI),cs=Math.cos(angle),sn=Math.sin(angle);
       const map=p=>{const x=(p[0]-mid[0])*scale,y=(p[1]-mid[1])*scale;return [x*cs-y*sn,x*sn+y*cs];};
       const mapped=segs.map(c=>c.map(map));
+      return {mapped,ends:ends.map(c=>c.map(map)),pins:[p1,p3,p7].map(map)};
+      };
+      // Check the full continuous route, including the dashed portions.
+      // Dense arc-length samples and a stroke-width clearance margin
+      // catch both crossings and touching nonlocal reaches.
+      const clear=({mapped,ends})=>{
+        const route=[ends[0].slice().reverse(),...mapped,ends[1]];
+        const p=[];let length=0;
+        for(const c of route)for(let k=0;k<=48;k++){
+          if(k===0&&p.length)continue;
+          const t=k/48,u=1-t;
+          const v=c[0].map((x,i)=>x*u**3+3*c[1][i]*u*u*t+3*c[2][i]*u*t*t+c[3][i]*t**3);
+          if(p.length)length+=Math.hypot(v[0]-p[p.length-1][0],v[1]-p[p.length-1][1]);
+          p.push([...v,length]);
+        }
+        const det=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+        const dist=(p,a,b)=>{
+          const x=b[0]-a[0],y=b[1]-a[1],d=x*x+y*y;
+          const t=d?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/d)):0;
+          return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y);
+        };
+        for(let i=0;i<p.length-1;i++)for(let j=i+2;j<p.length-1;j++){
+          const a=p[i],b=p[i+1],c=p[j],d=p[j+1];
+          if(det(a,b,c)*det(a,b,d)<0&&det(c,d,a)*det(c,d,b)<0)return false;
+          if(c[2]-b[2]<stroke*2.5)continue;
+          const margin=stroke+0.8;
+          if(Math.max(a[0],b[0])+margin<Math.min(c[0],d[0])||Math.max(c[0],d[0])+margin<Math.min(a[0],b[0])||Math.max(a[1],b[1])+margin<Math.min(c[1],d[1])||Math.max(c[1],d[1])+margin<Math.min(a[1],b[1]))continue;
+          if(Math.min(dist(a,c,d),dist(b,c,d),dist(c,a,b),dist(d,a,b))<margin)return false;
+        }
+        return true;
+      };
+      let shape;
+      for(let attempt=0;attempt<40;attempt++){
+        const next=candidate();
+        if(clear(next)){shape=next;break;}
+      }
+      // Guaranteed open fallback: monotone horizontal progress, two
+      // opposing bends, and outward extensions. Never emit a rejected route.
+      if(!shape){
+        const h=n(12,19),w=n(30,36),r=n(.35,.7);
+        const mapped=[[[-w,0],[-w*.7,-h],[-w*.3,-h], [0,0]],[[0,0],[w*.3,h],[w*.7,h*r],[w,0]]];
+        shape={mapped,ends:[[[-w,0],[-w-3,3],[-w-6,6],[-w-9,8]],[[w,0],[w+3,-3],[w+6,-6],[w+9,-8]]],pins:[[-w*.5,-h*.75],[0,0],[w*.5,h*.6]]};
+      }
+      const {mapped,ends,pins}=shape;
+      const sample=([a,b,c,d],t)=>{const u=1-t;return a.map((v,i)=>v*u**3+3*b[i]*u*u*t+3*c[i]*u*t*t+d[i]*t**3);};
       oriented(turn*23,group,anchor,pin=>{
-        path('M'+svgPoint(mapped[0][0])+mapped.map(c=>'C'+c.slice(1).map(svgPoint).join(' ')).join(''),'none',base,n(3.6,4.8));
+        path('M'+svgPoint(mapped[0][0])+mapped.map(c=>'C'+c.slice(1).map(svgPoint).join(' ')).join(''),'none',base,stroke);
         for(const c of ends){
           for(let j=0;j<2;j++){
             const start=.19+j*.43, stop=start+n(.22,.30);
-            const dash=Array.from({length:9},(_,i)=>svgPoint(map(sample(c,start+(stop-start)*i/8))));
+            const dash=Array.from({length:9},(_,i)=>svgPoint(sample(c,start+(stop-start)*i/8)));
             path('M'+dash.join('L'),'none',j?accent:base,j?2:2.6);
           }
         }
-        for(const p of [p1,p3,p7])pin(...map(p));
+        for(const p of pins)pin(...p);
       });
       return 'two opposing bends';
     },
