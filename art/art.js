@@ -2639,7 +2639,8 @@
       return mode;
     },
     Gyoza({ n, integer, turn, light, group, path, anchor }) {
-      const form=integer(0,2), w=[n(40,52),n(39,50),n(29,39)][form], h=[n(21,34),n(28,41),n(28,39)][form];
+      // Retain the full crescent and round dumpling; omit the thin crescent.
+      const form=integer(1,2), w=form===1?n(39,50):n(29,39), h=form===1?n(28,41):n(28,39);
       const count=integer(5,12), skew=n(-9,9), asymmetry=n(-0.15,0.15);
       oriented(turn*180,group,anchor,pin => {
         const at=(angle,depth=0) => {
@@ -2654,7 +2655,7 @@
           d+='Q'+tip+' '+at(b);
           pin(...at((a+b)/2,6));
         }
-        if (form!==2) d+=`Q0 ${form===0 ? -h*0.68 : h*0.79} ${at(180)}`;
+        if (form===1) d+=`Q0 ${h*0.79} ${at(180)}`;
         path(d+'Z',light);
         const start=integer(217,225);
         path(`M${at(start,-9)}A${w-9} ${h-9} 0 0 1 ${at(540-start,-9)}`);
