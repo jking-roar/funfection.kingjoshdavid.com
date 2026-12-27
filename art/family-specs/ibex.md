@@ -2,10 +2,17 @@
 
 ![Original hand-drawn reference](../drawn/ibex.png)
 
-Status: implemented on the family renderer branch.
+Status: implemented on main.
 
-A long recurved horn, a tight curl, and a short tapered horn each start at one ragged root. The centerline is cubic in the long and short forms and circular in the hooked form. The width profile narrows toward a small rounded cap. Transverse ridges grow closer together toward the tip, and some stop partway across the band. Suffix sites sit on an exposed flank.
+A single ragged-rooted horn is generated from a continuously integrated centerline, rather than a selection of three templates.
+
+- Length: 65–125 units; sweep: 12–295 degrees; curvature bias: 0.65–2.
+- Both handednesses and full rotation; optional curvature reversal (20%).
+- Root half-width: 8–13 units; taper exponent: 0.75–1.5; rounded tip: 1.7–2.6 units.
+- Four to eight root serrations; three to nine length-dependent ridges.
+- Ridge spacing exponent: 0.8–1.8; 43% partial ridges, originating from either flank.
+- Curvature-aware width limiting prevents local offset cusps. Geometry is centered and fitted within a 46-unit radius; three suffix landmarks follow the outer flank.
 
 ## Validation
 
-Compare the three seeded variants at specimen and thumbnail sizes. Validate repeatability, structural counts, path intersections and containment where relevant, suffix landmarks, and plate crop clearance.
+Compare a broad range of seeded variants at specimen and thumbnail sizes. Validate repeatability, structural counts, path intersections and containment where relevant, suffix landmarks, and plate crop clearance.
