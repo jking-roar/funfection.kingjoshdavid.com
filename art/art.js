@@ -1219,14 +1219,20 @@
     },
     Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
       const form = integer(0, 3);
-      const examples = [
-        [[-12,-42], [-7,-22], [-15,-6], [-31,13], [-17,28], [2,19], [20,3], [26,19], [27,42]],
-        [[-37,-32], [-24,-16], [-13,-10], [-19,7], [-9,21], [9,16], [13,1], [28,9], [38,32]],
-        [[-30,-32], [-13,-23], [-16,-6], [-9,11], [10,14], [5,0], [0,-13], [13,-21], [27,-14], [40,1]],
-        [[-26,40], [-21,25], [-8,30], [6,19], [3,5], [-6,-10], [1,-22], [18,-29], [31,-39]],
-      ];
-      const width = n(0.87, 1.04), height = n(0.9, 1.05), shear = n(-0.11, 0.11);
-      const points = examples[form].map(([x,y]) => [x * width + y * shear, y * height]);
+      // Generate an independently spaced, alternating meander rather than deforming a stored sketch.
+      const count = integer(7, 11), phase = n(0, 1) < 0.5 ? -1 : 1;
+      const steps = Array.from({length:count-1},()=>n(0.65,1.35));
+      const total = steps.reduce((a,b)=>a+b,0);
+      const amplitude = n(15, 34), lean = n(-13,13), height = n(67,88);
+      let progress = 0, lateral = 0;
+      const points = Array.from({length:count},(_,i)=>{
+        if(i) progress += steps[i-1]/total;
+        const y = (progress-0.5)*height;
+        const envelope = 0.65+0.35*Math.sin(Math.PI*progress);
+        const wave = Math.sin((progress*n(0.0,0.08)+i/(count-1))*(form===2?3.4:form===0?2.4:form===1?1.65:1.25)*Math.PI+phase*0.8);
+        lateral = wave*amplitude*envelope*n(0.75,1.2)+lateral*0.13;
+        return [lateral+lean*(progress-0.5)+n(-3,3),y];
+      });
       const extent = Math.max(...points.map(p => Math.hypot(...p)));
       const scale = Math.min(1, 47 / extent);
       const vertices = points.map(p => p.map(v => v * scale));
@@ -2614,12 +2620,12 @@
       return mode;
     },
     Gyoza({ n, integer, turn, light, group, path, anchor }) {
-      const form=integer(0,2), w=[49,46,35][form], h=[n(23,32),n(30,39),35][form];
-      const count=integer(5,10), skew=n(-6,6);
+      const form=integer(0,2), w=[n(40,52),n(39,50),n(29,39)][form], h=[n(21,34),n(28,41),n(28,39)][form];
+      const count=integer(5,12), skew=n(-9,9), asymmetry=n(-0.15,0.15);
       oriented(turn*180,group,anchor,pin => {
         const at=(angle,depth=0) => {
           const [x,y]=polar(angle,1);
-          return [(w+depth)*x,(h+depth)*y+skew*x];
+          return [(w+depth)*x,(h+depth)*y*(1+asymmetry*x)+skew*x];
         };
         let d='M'+at(180);
         const steps=form===2 ? count*2 : count;
@@ -2633,7 +2639,10 @@
         path(d+'Z',light);
         const start=integer(217,225);
         path(`M${at(start,-9)}A${w-9} ${h-9} 0 0 1 ${at(540-start,-9)}`);
-        if (form===2) path('M-23 -2 Q0 44 23 2 M-19 0 Q0 -10 19 0');
+        if (form===2) {
+          const left=-w*n(0.53,0.74), right=w*n(0.53,0.74), mid=n(-5,5);
+          path(`M${left} ${n(-5,2)} Q${mid} ${h*n(0.88,1.3)} ${right} ${n(-2,5)} M${left*0.82} 0 Q${mid} ${-h*n(0.18,0.48)} ${right*0.82} 0`);
+        }
       });
       return form;
     },
@@ -2780,7 +2789,12 @@
         const [x,y]=polar(turn*180+i*360/count,r*radius);
         return [x,y*aspect];
       });
-      if (form===1) points.splice(0,5,[radius,0],[-radius*0.9,-radius*aspect],[-radius*0.43,0],[-radius*0.9,radius*aspect]);
+      if (form===1) {
+        const tip=n(0.86,1.15)*radius, back=-radius*n(0.72,1.04);
+        const notch=back+n(0.28,0.64)*radius, upper=radius*aspect*n(0.78,1.1), lower=radius*aspect*n(0.78,1.1);
+        const offset=n(-0.12,0.12)*radius;
+        points.splice(0,5,[tip,offset],[back,-upper],[notch,offset+n(-0.12,0.12)*radius],[back+n(-0.1,0.1)*radius,lower]);
+      }
       const d=contour(points,[0.25,0.25,0.05,0.48][form]);
       for (let i=repeats;i>=0;i--) {
         const [x,y]=polar(angle,(i-repeats/2)*spacing), fade=0.58*i/repeats;
@@ -3650,14 +3664,20 @@
       const form = integer(0, 3);
       // All passes advance toward the tail. A different lateral reach at
       // each turn gives the gesture its scribble without retracing a stroke.
-      const gestures = [
-        [[-29,-19],[-6,-18],[23,-16],[3,-11],[-23,-7],[-6,-3],[16,0],[12,6],[4,11],[14,17]],
-        [[-29,-31],[-22,-29],[9,-28],[29,-25],[23,-21],[-8,-17],[-27,-13],[-7,-9],[13,-5],[-8,-1],[-20,3],[-1,7],[-5,11],[12,15],[5,21],[-3,27],[3,32]],
-        [[-30,-32],[-11,-31],[24,-28],[12,-24],[-13,-20],[18,-16],[5,-12],[-10,-8],[12,-4],[1,0],[-4,4],[18,8],[12,14],[5,20],[13,26],[17,31]],
-        [[-25,-29],[-17,-25],[4,-21],[18,-17],[36,-13],[30,-10],[7,-7],[-12,-4],[-29,-1],[-17,2],[5,5],[-18,8],[-8,12],[0,16],[-13,20],[-10,24],[-16,28],[-11,32]],
-      ][form];
-      const wide = n(0.80, 0.96), tall = n(0.75, 0.94), lean = n(-0.10, 0.10);
-      const points = gestures.map(([x, y]) => [x * wide + y * lean + n(-2.9, 2.9), y * tall + n(-0.23, 0.23)]);
+      const count = integer(form===0?9:13,form===0?14:21);
+      const height = n(form===0?35:53,form===0?48:68), width = n(22,35);
+      const steps = Array.from({length:count-1},()=>n(0.65,1.4));
+      const total = steps.reduce((a,b)=>a+b,0);
+      const direction = n(0,1)<0.5?-1:1, lean = n(-8,8);
+      let progress = 0, side = direction, reach = width*n(0.7,1);
+      const points = Array.from({length:count},(_,i)=>{
+        if(i) progress+=steps[i-1]/total;
+        if(i && n(0,1)<0.76) side=-side;
+        const taper = Math.pow(1-progress,n(0.7,1.3));
+        reach=width*(0.15+0.85*taper)*n(0.42,1);
+        const bias=form===3?Math.sin(progress*Math.PI)*9:0;
+        return [side*reach+bias+lean*(progress-0.5),height*(progress-0.5)];
+      });
       const rounded = points.map((_, i) => form === 2 ? i % 5 >= 3 : n(0, 1) < 0.73);
       const spans = points.slice(1).map((end, i) => {
         const [x, y] = points[i], [ex, ey] = end;
