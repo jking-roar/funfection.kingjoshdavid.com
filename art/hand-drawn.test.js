@@ -61,11 +61,15 @@ test('Fable covers the alphabet and Yonder separates terrain from route', () => 
   const letters = new Set(), routes = new Set();
   for (let i = 0; i < 500; i++) {
     letters.add(specimen('Fable', i).variant);
-    routes.add(specimen('Yonder', i).variant);
+    const yonder = specimen('Yonder', i);
+    routes.add(yonder.variant);
+    const lanes = [...yonder.svg.matchAll(/<path d="([^"]+)"/g)]
+      .filter(m => m[1].split('L').length === 31);
+    assert.equal(lanes.length, 2, 'Yonder foreground lanes: seed '+i);
   }
   assert.equal([...letters].sort().join(''), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
   assert.deepEqual(routes, new Set([
-    '0-road', '0-trail', '1-road', '1-trail', '2-road', '2-trail', '2-none',
+    '0-road', '0-trail', '1-road', '1-trail', '2-road', '2-trail',
   ]));
 });
 

@@ -19,7 +19,7 @@
 
 ## Rendering rules
 
-Establish the horizon and place the distant subject relative to it. Below the horizon, draw perspective strokes that narrow toward a shared area near the horizon and fan out toward the foreground. Leave a small visual gap near the convergence point where the source shows one. In the skyline and lone-disc variations, use two road edges and sparse center dashes. For the mountains-or-trees variation, use the reference's looser fan of foreground strokes. Start with sparse linework and open space so the perspective and distant forms remain readable at icon size. Seed procedural choices deterministically. Treat suffix adornments separately from the landscape.
+Establish the horizon and place the distant subject relative to it. In every specimen, below the horizon, draw two perspective strokes that narrow toward a shared area near the horizon and fan out toward the foreground. Leave a small visual gap near the convergence point where the source shows one. In the skyline and lone-disc variations, use two road edges and sparse center dashes. For the mountains-or-trees variation, use the reference's looser fan of foreground strokes. Start with sparse linework and open space so the perspective and distant forms remain readable at icon size. Seed procedural choices deterministically. Treat suffix adornments separately from the landscape.
 
 ## Acceptance criteria
 
@@ -27,6 +27,6 @@ Each specimen reads as a distant horizon with a foreground receding toward it. T
 
 ## Open implementation details
 
-Road or landscape fill, the exact interpretation and count of the foreground strokes in the right sketch, and the variation frequencies remain provisional. Variations do not affect gameplay rarity.
+Road or landscape fill, and the variation frequencies remain provisional. Variations do not affect gameplay rarity.
 
 Status: specification only.
