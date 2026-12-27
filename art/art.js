@@ -2175,12 +2175,12 @@
             p.push([x,yy]);
           }
           const smooth=fractures()<.55;
-          striations.push({p,smooth,weight:f(.55,.95)});
+          striations.push({p,smooth,weight:f(.4,.75)});
           // A rare short offshoot near an elbow, rather than a second
           // full-length parallel stripe.
           if(segments>=3 && slots===1 && fractures()<.16){
             const start=p[1], mid=[start[0]+f(-1,1)*reach,start[1]+(end-y)*.12];
-            striations.push({p:[start,mid,[mid[0]+f(-.5,.5)*reach,mid[1]+(end-y)*.10]],smooth:true,weight:f(.45,.7)});
+            striations.push({p:[start,mid,[mid[0]+f(-.5,.5)*reach,mid[1]+(end-y)*.10]],smooth:true,weight:f(.24,.5)});
           }
         }
       }
