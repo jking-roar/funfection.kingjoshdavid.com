@@ -8,6 +8,44 @@ const fields = Object.fromEntries(
 let svgText = '',
   recipe,
   enlarged = false;
+const sketchFiles = new Set(["aether.png","axon.png","bloom.png","bramble.png","byway.png","cinder.png","cwm.png","djin.png","drizzle.png","echo.png","eddy.png","ember.png","fable.png","fjord.png","glimmer.png","glitch.png","gyoza.png","hollow.png","hyrax.png","ibex.png","icicle.png","jowl.png","jumble.png","kindle.png","krait.png","lattice.png","lyric.png","mirth.png","murmur.png","myrrh.png","nexus.png","nimbus.png","oracle.png","oxbow.png","pollen.png","pulse.png","pylon.png","quark.png","quiver.png","rhyme.png","ripple.png","skald.png","spark.png","sprocket.png","tangle.png","tizzy.png","umber.png","uvula.png","velour.png","voxel.png","wobble.png","wrack.png","xebec.png","xyloid.png","yolk.png","yonder.png","zephyr.png","zymic.png"]);
+const sketchLink = document.getElementById('sketch-link');
+const sketchDialog = document.getElementById('sketch-dialog');
+let sketchImage = document.getElementById('sketch-image');
+const sketchStatus = document.getElementById('sketch-status');
+function resetSketch() {
+  // A fresh image element cannot display a previous request's bitmap.
+  const fresh = document.createElement('img');
+  fresh.id = 'sketch-image';
+  fresh.alt = '';
+  fresh.style.display = 'none';
+  sketchImage.replaceWith(fresh);
+  sketchImage = fresh;
+  sketchStatus.textContent = '';
+}
+sketchLink.addEventListener('click', (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  resetSketch();
+  const image = sketchImage;
+  sketchStatus.textContent = 'Loading sketch…';
+  image.alt = recipe.family + ' original hand-drawn sketch';
+  image.onload = () => {
+    if (image !== sketchImage) return;
+    image.style.display = '';
+    sketchStatus.textContent = '';
+  };
+  image.onerror = () => {
+    if (image !== sketchImage) return;
+    sketchStatus.textContent = 'Could not load sketch. Close and try again.';
+  };
+  image.src = sketchLink.href;
+  document.getElementById('sketch-title').textContent = recipe.family + ' — original sketch';
+  sketchDialog.showModal();
+});
+sketchDialog.addEventListener('click', (event) => {
+  if (event.target === sketchDialog) sketchDialog.close();
+});
 const HISTORY_LIMIT = 60;
 const SEED_DELAY_MS = 2000;
 const specimens = [];
@@ -81,7 +119,7 @@ function showHistory() {
     button.type = 'button';
     button.className = 'history-item';
     const label =
-      [specimen.prefix, specimen.family, specimen.suffix].join(' ') + ' · seed ' + specimen.seed;
+      [specimen.prefix, specimen.suffix, specimen.family].join(' ') + ' · seed ' + specimen.seed;
     button.title = label;
     button.setAttribute('aria-label', 'Restore ' + label);
     button.setAttribute('aria-pressed', String(JSON.stringify(specimen) === active));
@@ -100,6 +138,10 @@ function showHistory() {
 function draw() {
   clearTimeout(seedTimer);
   seedTimer = undefined;
+  if (recipe?.family !== fields.family.value) {
+    if (sketchDialog.open) sketchDialog.close();
+    resetSketch();
+  }
   recipe = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
   svgText = FunfectionArt.render(recipe, catalog);
   if (!specimens.some((item) => JSON.stringify(item) === JSON.stringify(recipe))) {
@@ -110,14 +152,18 @@ function draw() {
   }
   showHistory();
   document.getElementById('art').innerHTML = FunfectionPlate.compose(recipe, svgText);
-  const name = [recipe.prefix, recipe.family, recipe.suffix].join(' ');
+  const sketchFile = recipe.family.toLowerCase() + '.png';
+  sketchLink.hidden = !sketchFiles.has(sketchFile);
+  if (!sketchLink.hidden) sketchLink.href = 'drawn/' + sketchFile;
+  else sketchLink.removeAttribute('href');
+  const name = [recipe.prefix, recipe.suffix, recipe.family].join(' ');
   document.getElementById('art').setAttribute('aria-label', name + ' abstract artwork');
   document.getElementById('name').textContent = name;
   document.getElementById('edition').textContent = 'SEED ' + recipe.seed;
   document.getElementById('traits-info').textContent = [
     FunfectionTraits.prefixes[recipe.prefix][3],
-    FunfectionTraits.families[recipe.family][4],
     FunfectionTraits.suffixes[recipe.suffix][3],
+    FunfectionTraits.families[recipe.family][4],
   ].join(' · ');
   document.getElementById('status').textContent = '';
   const url = new URL(location.href);
@@ -126,7 +172,7 @@ function draw() {
 }
 // File naming and download helpers.
 const filename = () =>
-  [recipe.prefix, recipe.family, recipe.suffix, recipe.seed].join('-').replace(/[^a-z0-9-]/gi, '_');
+  [recipe.prefix, recipe.suffix, recipe.family, recipe.seed].join('-').replace(/[^a-z0-9-]/gi, '_');
 function download(blob, extension, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement('a');

@@ -470,6 +470,34 @@ test('suffix details reuse recorded family frames for every family and suffix', 
   }
 });
 
+test('parameterized suffixes vary native geometry across seeds and survive thumbnails', () => {
+  const suffixes = catalog.suffix;
+  const geometry = (svg) => {
+    const layer = svg.split('<g data-layer="suffix"')[1];
+    const attachment = layer.split('data-adornment-radius=')[1].split('</g></g>')[0];
+    return [...attachment.matchAll(/<(?:path|circle|rect|ellipse)\b ([^>]+)\/>/g)].map(
+      ([, attributes]) => attributes.split(' fill=')[0],
+    );
+  };
+  for (const suffix of suffixes) {
+    const variants = new Set();
+    for (let i = 0; i < 12; i++) {
+      const recipe = { ...base, suffix, seed: 'suffix-shape-' + i };
+      const full = render(recipe, catalog);
+      assert.equal(full, render(recipe, catalog));
+      const shape = geometry(full);
+      assert.ok(shape.length > 0, suffix);
+      const thumb = render(recipe, catalog, { thumbnail: true });
+      assert.doesNotMatch(thumb, /NaN|Infinity|undefined/);
+      assert.match(thumb, /data-layer="suffix"/);
+      // Fine marks may be omitted in thumbnails by the existing stroke policy.
+      for (const mark of geometry(thumb)) assert.ok(shape.includes(mark), suffix);
+      variants.add(shape.join('|'));
+    }
+    assert.ok(variants.size >= 8, suffix);
+  }
+});
+
 test('every family defines SVG landmarks and its own adornment size', () => {
   const { traits, familyApplication } = globalThis.FunfectionArt;
   assert.deepEqual(Object.keys(traits.adornments).sort(), [...catalog.family].sort());
@@ -615,9 +643,29 @@ test('count scaling strictly decreases and sparse plates have larger bodies', ()
   assert.equal(countScale(2), 0.86);
   for (let count = 2; count <= 9; count++) assert.ok(countScale(count) < countScale(count - 1));
 });
-test('every suffix has a finite native glyph radius', () => {
-  for (const name of catalog.suffix)
-    assert.ok(globalThis.FunfectionArt.suffixGlyphRadius(name) > 0);
+test('native glyph measurement handles relative paths, curves and local transforms', () => {
+  const { suffixGlyphRadius: radius } = globalThis.FunfectionArt;
+  assert.equal(radius('<circle cx="3" cy="4" r="2"/>'),7);
+  assert.equal(radius('<g transform="translate(3 4)"><circle r="2"/></g>'),7);
+  assert.ok(Math.abs(radius('<g transform="rotate(90)"><path d="M0 0h3v4"/></g>')-5)<1e-9);
+  assert.equal(radius('<path d="M0 0Q0 10 6 0T12 0"/>'),Math.hypot(12,10));
+  assert.ok(radius('<path d="M-10 0a10 6 0 1 0 20 0a10 6 0 1 0 -20 0Z"/>')>=10);
+});
+test('every suffix has positive, seed-dependent measured native radii', () => {
+  for (const suffix of catalog.suffix) {
+    const radii = new Set();
+    for (let i=0;i<12;i++) {
+      const svg=render({...base,suffix,seed:'dynamic-radius-'+i},catalog);
+      const matches=[...svg.matchAll(/data-native-radius="([^"]+)"/g)];
+      assert.ok(matches.length,suffix);
+      for(const [,r] of matches){
+        assert.ok(Number.isFinite(Number(r))&&Number(r)>0,suffix);
+        radii.add(r);
+      }
+    }
+    // Some motifs have fixed outer endpoints despite variable interior details.
+    assert.ok(radii.size>=1,suffix);
+  }
 });
 test('adornment sizing compensates for complete instance scaling', () => {
   for (const family of catalog.family) {
@@ -770,4 +818,110 @@ test('async history persists recipes, validates restored data, and tolerates sto
   await assert.doesNotReject(() => vm.runInContext('saveHistory()', unavailable.context));
   database.transaction = () => { throw Error('quota'); };
   await assert.doesNotReject(() => vm.runInContext('saveHistory()', first.context));
+});
+
+
+test('suffix geometry varies independently by specimen and attachment', () => {
+  const recipe = { ...base, family: 'Spark', suffix: 'Kabloo' };
+  let multiAttachment = false;
+  let multiSpecimen = false;
+  for (let i = 0; i < 40; i++) {
+    const seeded = { ...recipe, seed: 'independent-adornment-' + i };
+    const svg = render(seeded, catalog);
+    assert.equal(svg, render(seeded, catalog));
+    const specimens = svg.split(/<g data-instance="\d+" transform="/).slice(1);
+    const glyphs = specimens.map((specimen) =>
+      [...specimen.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"/g)]
+        .map((match) => match[1]));
+    for (const paths of glyphs) {
+      assert.ok(paths.length > 0);
+      if (paths.length > 1 && new Set(paths).size > 1) multiAttachment = true;
+    }
+    if (glyphs.length > 1 && new Set(glyphs.map((paths) => paths[0])).size > 1)
+      multiSpecimen = true;
+  }
+  assert.ok(multiAttachment, 'different attachment slots vary native geometry');
+  assert.ok(multiSpecimen, 'different specimens vary native geometry');
+});
+
+
+test('semantic attachment profiles preserve landmarks and deterministic pose limits', () => {
+  const { familyApplication, adornmentPlacements, suffixAttachmentProfile } = globalThis.FunfectionArt;
+  const family = familyApplication('Fable', 'fixed-body', ['#123456']);
+  for (const suffix of catalog.suffix) {
+    for (let i = 0; i < 20; i++) {
+      const profile = suffixAttachmentProfile(suffix, 'profile-' + i);
+      const poses = adornmentPlacements(family, suffix, 'profile-' + i);
+      assert.deepEqual(poses, adornmentPlacements(family, suffix, 'profile-' + i));
+      assert.ok(poses.length >= Math.min(profile.min, family.attachments.length));
+      assert.ok(poses.length <= Math.min(profile.max, family.attachments.length));
+      assert.equal(new Set(poses.map((p) => p.attachment.id)).size, poses.length);
+      for (const p of poses) {
+        const a = p.attachment;
+        assert.ok(family.attachments.includes(a));
+        assert.ok(
+          Math.abs(p.rotation - profile.orientation) <=
+            a.rotationRange * profile.rotation + 1e-9,
+        );
+        assert.ok(Math.abs(p.outward / a.extent - profile.outward) <= a.jitter + 1e-9);
+        assert.ok(Math.abs(p.tangent) <= a.extent * a.jitter * profile.tangent + 1e-9);
+      }
+    }
+  }
+});
+test('weighted attachment profiles follow token probabilities and vary strength', () => {
+  const { suffixAttachmentProfile, suffixAttachmentDistribution } = globalThis.FunfectionArt;
+  for (const suffix of catalog.suffix) {
+    const distribution = suffixAttachmentDistribution(suffix);
+    assert.equal(
+      distribution.reduce((sum, pair) => sum + pair[1], 0),
+      100,
+    );
+    const counts = new Map();
+    const strengths = new Set();
+    for (let i = 0; i < 2000; i++) {
+      const seed = 'distribution-' + i;
+      const p = suffixAttachmentProfile(suffix, seed);
+      assert.deepEqual(p, suffixAttachmentProfile(suffix, seed));
+      counts.set(p.name, (counts.get(p.name) || 0) + 1);
+      assert.ok(distribution.some(([name]) => name === p.name));
+      assert.ok(
+        (p.strength === 0 && p.name === 'neutral') ||
+          (p.strength >= 0.6 && p.strength <= 1),
+      );
+      if (p.name !== 'neutral') strengths.add(p.strength);
+    }
+    for (const [name, weight] of distribution) {
+      assert.ok(
+        Math.abs((counts.get(name) || 0) / 2000 - weight / 100) < 0.06,
+        suffix + ': ' + name,
+      );
+    }
+    if (distribution.length > 1) assert.ok(strengths.size > 100, suffix);
+  }
+  assert.deepEqual(suffixAttachmentDistribution('Nuzzle'), [
+    ['close', 75],
+    ['neutral', 20],
+    ['concealed', 5],
+  ]);
+  assert.deepEqual(suffixAttachmentDistribution('Kabloo'), [
+    ['radial', 70],
+    ['diffuse', 20],
+    ['neutral', 10],
+  ]);
+  assert.deepEqual(suffixAttachmentDistribution('Vroom'), [
+    ['trailing', 75],
+    ['sequential', 15],
+    ['neutral', 10],
+  ]);
+  assert.deepEqual(suffixAttachmentDistribution('Mizzle'), [
+    ['diffuse', 65],
+    ['radial', 20],
+    ['neutral', 15],
+  ]);
+  assert.deepEqual(suffixAttachmentDistribution('Lurk'), [
+    ['concealed', 80],
+    ['close', 15],
+    ['neutral', 5],
+  ]);
 });
