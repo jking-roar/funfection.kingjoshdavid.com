@@ -1224,12 +1224,12 @@
       const stroke=n(3.6,4.8);
       const candidate=()=>{
       const depth=n(27,43), width=n(19,34), ratio=n(.15,1);
-      const smallDepth=Math.max(7,depth*ratio*n(.8,1.2));
-      const smallWidth=Math.max(7,width*ratio*n(.8,1.2));
+      const smallDepth=Math.max(7,depth*ratio*n(.9,1.1));
+      const smallWidth=Math.max(7,width*ratio*n(.9,1.1));
       const gap=width*n(.20,.85), smallGap=smallWidth*n(.20,.85);
-      const skew=n(-.17,.17)*width, shoulder=n(.15,.62);
+      const skew=n(-.10,.10)*width, shoulder=n(.18,.42);
       const x0=-width*.45, neck=x0+gap;
-      const joinY=n(-.20,.25)*depth;
+      const joinY=n(-.12,.18)*depth;
       const q=neck+smallWidth*.48;
       const endX=neck+smallGap, endY=joinY+n(.12,.46)*smallDepth;
       const p0=[x0-width*shoulder,-depth*n(.60,.95)];
@@ -1242,7 +1242,7 @@
       const p7=[q+smallWidth*.42,joinY-smallDepth*.90];
       const p8=[endX+smallWidth*.58,endY];
       const points=[p0,p1,p2,p3,p4,p5,p6,p7,p8];
-      const tension=points.map(()=>n(.66,1.1));
+      const tension=points.map(()=>n(.82,.98));
       const tangents=points.map((p,i)=>{
         const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
         const u=[next[0]-prev[0],next[1]-prev[1]],l=Math.hypot(...u);
@@ -1259,7 +1259,7 @@
       });
       const segs=build();
       const extension=(p,t,sign)=>{
-        const l=n(13,20), bend=n(-.35,.35), u=t.map(v=>v*sign);
+        const l=n(13,20), bend=n(-.18,.18), u=t.map(v=>v*sign);
         const normal=[-u[1],u[0]];
         return [p,p.map((v,k)=>v+u[k]*l/3),
           p.map((v,k)=>v+u[k]*l*.67+normal[k]*l*bend*.35),
