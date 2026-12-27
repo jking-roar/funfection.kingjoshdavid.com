@@ -1219,41 +1219,50 @@
       return ['nested lean', 'opposing tips', 'staggered pair'][form];
     },
     Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
-      // The sketch is an open alternating river stroke, not a lollipop
-      // loop on a straight baseline. Each rounded turn has independent
-      // radius, sweep and approach length; heading can reverse locally.
-      const bendCount=integer(2,4), handed=n(0,1)<.5?-1:1;
-      const major=integer(0,bendCount-1), radius=n(14,23);
-      let heading=n(-.32,.32), x=0,y=0;
+      // Exactly two opposing bends. Randomize curvature and how far
+      // each arm returns toward its incoming trajectory, not bend count.
+      const handed=n(0,1)<.5?-1:1;
+      const reverse=n(0,1)<.5;
+      const broad=n(17,27), tight=broad*n(.40,.85);
+      const bends=[
+        {radius:broad, sweep:n(165,210), returnDistance:n(9,30),
+          concentration:n(.55,1.85), bias:n(-.38,.38)},
+        {radius:tight, sweep:n(150,205), returnDistance:n(5,24),
+          concentration:n(.55,1.85), bias:n(-.38,.38)}
+      ];
+      let heading=0,x=0,y=0;
       const points=[[x,y]];
-      const advance=(distance)=>{
-        x+=Math.cos(heading)*distance;
-        y+=Math.sin(heading)*distance;
+      const advance=(distance,angle=0)=>{
+        const mid=heading+angle/2;
+        x+=Math.cos(mid)*distance;y+=Math.sin(mid)*distance;
+        heading+=angle;
         points.push([x,y]);
       };
-      // Leave a separate continuous lead-in for the dashed extension.
-      advance(n(12,18));
-      advance(n(6,14));
-      for(let k=0;k<bendCount;k++){
-        const sign=handed*(k%2?-1:1);
-        const sweep=(k===major?n(165,205):n(92,165))*Math.PI/180;
-        const r=radius*(k===major?n(.95,1.3):n(.48,.9));
-        const pieces=Math.ceil(sweep/(Math.PI/6));
-        const step=sign*sweep/pieces;
-        // Integrate circular arcs with slight continuous radius variation.
-        const phase=n(0,Math.PI*2), wobble=n(.04,.15);
-        for(let m=0;m<pieces;m++){
-          const localR=r*(1+wobble*Math.sin(phase+m/pieces*Math.PI));
-          const ds=localR*Math.abs(step);
-          const mid=heading+step/2;
-          x+=Math.cos(mid)*ds;y+=Math.sin(mid)*ds;
-          heading+=step;
-          points.push([x,y]);
-        }
-        if(k<bendCount-1)advance(n(1,9));
-      }
-      advance(n(5,12));
-      advance(n(12,18));
+      // Dashed lead-in and a short curved entrance shoulder.
+      advance(n(14,20));
+      const approach=n(6,15), shoulder=handed*n(-38,-12)*Math.PI/180;
+      for(let k=0;k<4;k++)advance(approach/4,shoulder/4);
+      bends.forEach((bend,k)=>{
+        const sign=handed*(k===0?1:-1);
+        const sweep=bend.sweep*Math.PI/180;
+        // Integrate a smooth, asymmetric curvature profile. Turning is
+        // concentrated around the nose; the approaching and returning
+        // arms flatten naturally instead of following a circular arc.
+        const steps=32;
+        const weights=Array.from({length:steps},(_,m)=>{
+          const t=(m+.5)/steps;
+          return Math.pow(Math.sin(Math.PI*t),bend.concentration)*(1+bend.bias*(2*t-1));
+        });
+        const sum=weights.reduce((a,b)=>a+b,0);
+        const length=bend.radius*sweep;
+        for(const w of weights)advance(length/steps,sign*sweep*w/sum);
+        // The return distance controls the length of the near-parallel
+        // reach independently of the radius and angular sweep.
+        const pieces=Math.max(3,Math.ceil(bend.returnDistance/2.5));
+        for(let m=0;m<pieces;m++)advance(bend.returnDistance/pieces);
+      });
+      advance(n(13,20));
+      if(reverse)points.reverse();
       const mid=[0,1].map(axis=>(Math.min(...points.map(p=>p[axis]))+Math.max(...points.map(p=>p[axis])))/2);
       const angle=n(-Math.PI,Math.PI), c=Math.cos(angle), sn=Math.sin(angle);
       for(const p of points){
@@ -1294,7 +1303,7 @@
         }
         for (const i of [2, Math.floor(last / 2) + 1, last - 1]) pin(...at(i));
       });
-      return bendCount+' alternating bends';
+      return 'two opposing bends';
     },
     Pollen({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
       const form = integer(0, 3);
