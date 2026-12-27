@@ -220,6 +220,7 @@
     const rng = random(JSON.stringify(['mirror:v1', String(seed), category, name, index]));
     if (rng() >= mirroringParameters(seed).frequency) return { x: 1, y: 1 };
     const axis = Math.floor(rng() * 3);
+    if (category === 'family' && name === 'Icicle') return { x: axis === 1 ? 1 : -1, y: 1 };
     return { x: axis === 1 ? 1 : -1, y: axis === 0 ? 1 : -1 };
   }
   function mirrorTransform(seed, category, name, index) {
