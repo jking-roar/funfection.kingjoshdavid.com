@@ -1242,22 +1242,39 @@
       const p7=[q+smallWidth*.42,joinY-smallDepth*.90];
       const p8=[endX+smallWidth*.58,endY];
       const points=[p0,p1,p2,p3,p4,p5,p6,p7,p8];
-      const tension=points.map(()=>n(.82,.98));
-      const tangents=points.map((p,i)=>{
-        const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
-        const u=[next[0]-prev[0],next[1]-prev[1]],l=Math.hypot(...u);
-        return u.map(v=>v/l);
+      // Natural parametric cubic spline with chord-length knots.
+      // Shared second derivatives remove curvature jumps at landmarks.
+      // Consume the former tension draws to retain candidate parameters.
+      points.forEach(()=>n(.82,.98));
+      const h=points.slice(1).map((p,i)=>Math.max(1e-6,Math.hypot(p[0]-points[i][0],p[1]-points[i][1])));
+      const count=points.length;
+      const second=[0,1].map(axis=>{
+        const diag=Array(count).fill(1), upper=Array(count).fill(0), rhs=Array(count).fill(0);
+        for(let k=1;k<count-1;k++){
+          const l=h[k-1],r=h[k];
+          diag[k]=2*(l+r);upper[k]=r;
+          rhs[k]=6*((points[k+1][axis]-points[k][axis])/r-(points[k][axis]-points[k-1][axis])/l);
+          const factor=l/diag[k-1];
+          diag[k]-=factor*upper[k-1];rhs[k]-=factor*rhs[k-1];
+        }
+        const m=Array(count).fill(0);
+        for(let k=count-2;k>=1;k--)m[k]=(rhs[k]-upper[k]*m[k+1])/diag[k];
+        return m;
       });
+      const segs=points.slice(0,-1).map((p,k)=>{
+        const q=points[k+1],dt=h[k];
+        const v0=p.map((v,axis)=>(q[axis]-v)/dt-dt*(2*second[axis][k]+second[axis][k+1])/6);
+        const v1=p.map((v,axis)=>(q[axis]-v)/dt+dt*(second[axis][k]+2*second[axis][k+1])/6);
+        return [p,p.map((v,axis)=>v+dt*v0[axis]/3),q.map((v,axis)=>v-dt*v1[axis]/3),q];
+      });
+      const unit=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};
+      const first=segs[0],last=segs[segs.length-1];
+      const startTangent=unit(first[1].map((v,k)=>v-first[0][k]));
+      const endTangent=unit(last[3].map((v,k)=>v-last[2][k]));
       const sample=([a,b,c,d],t)=>{
         const u=1-t;
         return a.map((v,i)=>v*u**3+3*b[i]*u*u*t+3*c[i]*u*t*t+d[i]*t**3);
       };
-      const build=()=>points.slice(0,-1).map((p,i)=>{
-        const q=points[i+1],len=Math.hypot(q[0]-p[0],q[1]-p[1]);
-        return [p,p.map((v,k)=>v+tangents[i][k]*len*tension[i]/3),
-          q.map((v,k)=>v-tangents[i+1][k]*len*tension[i+1]/3),q];
-      });
-      const segs=build();
       const extension=(p,t,sign)=>{
         const l=n(13,20), bend=n(-.18,.18), u=t.map(v=>v*sign);
         const normal=[-u[1],u[0]];
@@ -1265,7 +1282,7 @@
           p.map((v,k)=>v+u[k]*l*.67+normal[k]*l*bend*.35),
           p.map((v,k)=>v+u[k]*l+normal[k]*l*bend)];
       };
-      const ends=[extension(p0,tangents[0],-1),extension(p8,tangents[8],1)];
+      const ends=[extension(p0,startTangent,-1),extension(p8,endTangent,1)];
       const all=[...segs,...ends].flatMap(c=>Array.from({length:21},(_,i)=>sample(c,i/20)));
       const mid=[0,1].map(k=>(Math.min(...all.map(p=>p[k]))+Math.max(...all.map(p=>p[k])))/2);
       const scale=46/Math.max(...all.map(p=>Math.hypot(p[0]-mid[0],p[1]-mid[1])));
