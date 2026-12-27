@@ -1219,20 +1219,39 @@
     },
     Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
       const form = integer(0, 3);
-      // Generate an independently spaced, alternating meander rather than deforming a stored sketch.
-      const count = integer(7, 11), phase = n(0, 1) < 0.5 ? -1 : 1;
-      const steps = Array.from({length:count-1},()=>n(0.65,1.35));
-      const total = steps.reduce((a,b)=>a+b,0);
-      const amplitude = n(15, 34), lean = n(-13,13), height = n(67,88);
-      let progress = 0, lateral = 0;
-      const points = Array.from({length:count},(_,i)=>{
-        if(i) progress += steps[i-1]/total;
-        const y = (progress-0.5)*height;
-        const envelope = 0.65+0.35*Math.sin(Math.PI*progress);
-        const wave = Math.sin((progress*n(0.0,0.08)+i/(count-1))*(form===2?3.4:form===0?2.4:form===1?1.65:1.25)*Math.PI+phase*0.8);
-        lateral = wave*amplitude*envelope*n(0.75,1.2)+lateral*0.13;
-        return [lateral+lean*(progress-0.5)+n(-3,3),y];
+      // A river advances along its valley but each oxbow reverses course,
+      // returning through a narrow neck beside its incoming reach.
+      const loops = form === 1 ? 2 : 1;
+      const side = n(0,1)<0.5 ? -1 : 1;
+      const points = [];
+      const spacing = loops === 2 ? n(38,46) : 0;
+      const centers = loops === 2 ? [-spacing/2,spacing/2] : [n(-4,4)];
+      const first = centers[0], end = centers[centers.length-1];
+      const reach = loops===2 ? n(15,19) : n(24,34);
+      const neck = loops===2 ? n(5.5,7) : n(6,9);
+      points.push([first-reach-17,n(-4,4)],[first-reach-6,n(-3,3)]);
+      centers.forEach((cx,k)=>{
+        const sign=side*(k%2?-1:1);
+        const depth=loops===2?n(22,34):n(36,51);
+        const left=reach*n(.82,1.05),right=reach*n(.82,1.05);
+        const gap=neck*n(.9,1.1), lean=n(-4,4);
+        // The two neck points are deliberately closer than the outer lobes.
+        // The x direction reverses on both sides of the rounded loop.
+        points.push([cx-gap,sign*n(0,3)],
+          [cx-left,sign*depth*n(.35,.5)],
+          [cx-left*.82+lean,sign*depth*n(.78,.91)],
+          [cx+lean,sign*depth],
+          [cx+right*.83+lean,sign*depth*n(.77,.94)],
+          [cx+right,sign*depth*n(.34,.5)],
+          [cx+gap,sign*n(0,3)]);
       });
+      points.push([end+reach+6,n(-3,3)],[end+reach+17,n(-4,4)]);
+      const mid=[0,1].map(axis=>(Math.min(...points.map(p=>p[axis]))+Math.max(...points.map(p=>p[axis])))/2);
+      const angle=n(-.8,.8), c=Math.cos(angle), sn=Math.sin(angle);
+      for(const p of points){
+        const x=p[0]-mid[0],y=p[1]-mid[1];
+        p[0]=x*c-y*sn; p[1]=x*sn+y*c;
+      }
       const extent = Math.max(...points.map(p => Math.hypot(...p)));
       const scale = Math.min(1, 47 / extent);
       const vertices = points.map(p => p.map(v => v * scale));
