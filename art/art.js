@@ -932,61 +932,70 @@
       return ['squat head','tall head','elongated profile'][form];
     },
     Ibex({ n, integer, turn, light, base, ink, anchor, group, path }) {
-      const form = integer(0, 2);
-      const rootWidth = n(10.5, 13.5), lean = turn * 22;
-      const long = [[-32, n(13, 18)], [-18, n(-27, -19)], [16, n(8, 15)], [n(31, 36), n(-30, -22)]];
-      const short = [[-18, n(18, 23)], [-13, n(1, 8)], [n(3, 12), n(-14, -8)], [n(15, 21), n(-32, -26)]];
-      const curlStart = n(112, 133), curlEnd = n(-169, -145);
-      const radius = n(26, 30), stretch = n(0.88, 1.04);
-      const center = t => {
-        if (form === 1) {
-          const [x, y] = polar(curlStart + (curlEnd - curlStart) * t, radius * (1 - 0.17 * t));
-          return [x - 2, y * stretch - 1];
-        }
-        const [a, b, c, d] = form === 0 ? long : short;
-        const u = 1 - t;
-        return a.map((v, i) => u ** 3 * v + 3 * u ** 2 * t * b[i] + 3 * u * t ** 2 * c[i] + t ** 3 * d[i]);
-      };
-      const power = n(0.94, 1.24);
-      const cap = 2.1 + (power - 0.94) * 2.4;
+      // Integrate a continuously varying heading along an arc-length sampled spine.
+      const length = n(65, 125), sweep = n(12, 295), bias = n(0.65, 2);
+      const handed = integer(0, 1) ? 1 : -1;
+      const reversal = n(0, 1) < 0.2 ? n(0, 0.95) : 0;
+      const rootWidth = n(8, 13), taper = n(0.75, 1.5);
+      const swell = n(0, 0.35), cap = n(1.7, 2.6);
+      const steps = 120;
+      const heading = t => handed * sweep * Math.PI / 180 *
+        (t ** bias - reversal * Math.sin(Math.PI * t) / Math.PI);
+      const spine = [[0, 0]];
+      for (let i = 1; i <= steps; i++) {
+        const h = heading((i - 0.5) / steps), p = spine[i - 1];
+        spine.push([p[0] + Math.cos(h) * length / steps,
+          p[1] + Math.sin(h) * length / steps]);
+      }
       const station = t => {
-        const p = center(t), a = center(Math.max(0, t - 0.001)), b = center(Math.min(1, t + 0.001));
-        const dx = b[0] - a[0], dy = b[1] - a[1], distance = Math.hypot(dx, dy);
-        const tangent = [dx / distance, dy / distance], normal = [-tangent[1], tangent[0]];
-        const width = rootWidth * (1 - t) ** power * (1 + 0.33 * Math.sin(Math.PI * t)) + cap * t ** 3;
+        const f = t * steps, i = Math.min(steps - 1, Math.floor(f)), u = f - i;
+        const p = spine[i].map((v, j) => v + (spine[i + 1][j] - v) * u);
+        const h = heading(t);
+        const tangent = [Math.cos(h), Math.sin(h)], normal = [-tangent[1], tangent[0]];
+        // Limit thickness in sharply bent sections to prevent local offset cusps.
+        const lo = Math.max(0, t - 0.005), hi = Math.min(1, t + 0.005);
+        const curvature = Math.abs(heading(hi) - heading(lo)) / ((hi - lo) * length);
+        const width = Math.min(rootWidth * (1 - t) ** taper *
+          (1 + swell * Math.sin(Math.PI * t)) + cap * t ** 3,
+          0.82 / Math.max(curvature, 0.00001));
         return { p, tangent, normal, width };
       };
       const at = (t, across, along = 0) => {
         const { p, tangent, normal, width } = station(t);
-        return p.map((v, i) => v + tangent[i] * along + normal[i] * across * width);
+        return p.map((v, i) => v + normal[i] * width * across + tangent[i] * along);
       };
-      const toothCount = integer(4, 7);
-      const teeth = Array.from({ length: toothCount }, (_, i) => {
-        const t = (i + n(0.58, 1.16)) / (toothCount + 1);
-        return at(0, 1 - 2 * t, i % 2 ? n(-2.4, 0.3) : n(-7, -3));
-      });
-      const samples = Array.from({ length: 41 }, (_, i) => i / 40);
+      const samples = Array.from({ length: steps + 1 }, (_, i) => i / steps);
       const near = samples.map(t => at(t, -1));
       const far = samples.slice().reverse().map(t => at(t, 1));
-      oriented(lean, group, anchor, pin => {
-        // Bridge the taper with a rounded cap instead of collapsing its
-        // two flanks to the same point.
-        const capCurve = [at(1, -1, cap * 1.32), at(1, 1, cap * 1.32), far[0]];
-        path('M' + near.map(svgPoint).join('L') + 'C' + capCurve.map(svgPoint).join(' ')
-          + 'L' + [...far.slice(1), ...teeth].map(svgPoint).join('L') + 'Z', light, ink, 3);
-        const count = form === 2 ? integer(2, 3) : integer(4, 6);
-        for (let i = 0; i < count; i++) {
-          // Compress band spacing toward the tip and curve each band across the horn.
-          const t = 0.13 + 0.7 * (1 - (1 - (i + n(0.25, 0.62)) / count) ** 1.35);
-          const partial = n(0, 1) < 0.43;
-          const a = at(t, -0.87), b = at(t, n(-0.16, 0.18), -station(t).width * n(0.22, 0.43));
-          const c = at(t, partial ? n(0.3, 0.6) : 0.89);
-          path(`M${svgPoint(a)}Q${svgPoint(b)} ${svgPoint(c)}`, 'none', mixHex(base, ink, 0.7), 2);
+      const count = integer(4, 8);
+      const teeth = Array.from({ length: count }, (_, i) =>
+        at(0, 1 - 2 * (i + n(0.35, 0.85)) / count, -n(1, 6) * (i % 2 ? 0.2 : 1)));
+      const tipWidth = station(1).width;
+      const capCurve = [at(1, -1, tipWidth * 1.32), at(1, 1, tipWidth * 1.32), far[0]];
+      const outline = [...near, ...capCurve, ...far, ...teeth];
+      const middle = [0, 1].map(j => (Math.min(...outline.map(p => p[j])) +
+        Math.max(...outline.map(p => p[j]))) / 2);
+      // Preserve the previous family footprint even for exceptionally long horns.
+      const extent = Math.max(...outline.map(p => Math.hypot(p[0] - middle[0], p[1] - middle[1])));
+      const scale = Math.min(1, 46 / extent);
+      const local = p => p.map((v, j) => (v - middle[j]) * scale);
+      const point = p => svgPoint(local(p));
+      oriented(n(-180, 180), group, anchor, pin => {
+        path('M' + near.map(point).join('L') + 'C' + capCurve.map(point).join(' ')
+          + 'L' + [...far.slice(1), ...teeth].map(point).join('L') + 'Z', light, ink, 3);
+        const ridges = Math.max(3, Math.min(9, Math.floor(length / 15 + n(-1, 2))));
+        const spacing = n(0.8, 1.8);
+        for (let i = 0; i < ridges; i++) {
+          const t = 0.10 + 0.78 * (1 - (1 - (i + 0.4) / ridges) ** spacing);
+          const side = integer(0, 1) ? 1 : -1;
+          const end = -side * (n(0, 1) < 0.43 ? n(0.15, 0.65) : 0.88);
+          const a = at(t, side * 0.88), c = at(t, end);
+          const b = at(t, (side * 0.88 + end) / 2, -station(t).width * n(0.2, 0.65));
+          path(`M${point(a)}Q${point(b)} ${point(c)}`, 'none', mixHex(base, ink, 0.7), 2);
         }
-        const outer = form === 1 ? 1 : -1;
-        for (const t of [0.12, 0.44, 0.68]) pin(...at(t, outer));
+        for (const t of [0.12, 0.44, 0.68]) pin(...local(at(t, -handed)));
       });
-      return ['long recurved', 'tight hook', 'short point'][form];
+      return 'procedural horn';
     },
     Jowl({ n, integer, turn, base, light, anchor, group, path }) {
       const form = integer(0, 2);
