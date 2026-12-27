@@ -1219,92 +1219,90 @@
       return ['nested lean', 'opposing tips', 'staggered pair'][form];
     },
     Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
-      // Exactly two opposing bends. Randomize curvature and how far
-      // each arm returns toward its incoming trajectory, not bend count.
-      const handed=n(0,1)<.5?-1:1;
-      const reverse=n(0,1)<.5;
-      const broad=n(17,27), tight=broad*n(.40,.85);
-      const bends=[
-        {radius:broad, sweep:n(165,210), returnDistance:n(9,30),
-          concentration:n(.55,1.85), bias:n(-.38,.38)},
-        {radius:tight, sweep:n(150,205), returnDistance:n(5,24),
-          concentration:n(.55,1.85), bias:n(-.38,.38)}
-      ];
-      let heading=0,x=0,y=0;
-      const points=[[x,y]];
-      const advance=(distance,angle=0)=>{
-        const mid=heading+angle/2;
-        x+=Math.cos(mid)*distance;y+=Math.sin(mid)*distance;
-        heading+=angle;
-        points.push([x,y]);
-      };
-      // Dashed lead-in and a short curved entrance shoulder.
-      advance(n(14,20));
-      const approach=n(6,15), shoulder=handed*n(-38,-12)*Math.PI/180;
-      for(let k=0;k<4;k++)advance(approach/4,shoulder/4);
-      bends.forEach((bend,k)=>{
-        const sign=handed*(k===0?1:-1);
-        const sweep=bend.sweep*Math.PI/180;
-        // Integrate a smooth, asymmetric curvature profile. Turning is
-        // concentrated around the nose; the approaching and returning
-        // arms flatten naturally instead of following a circular arc.
-        const steps=32;
-        const weights=Array.from({length:steps},(_,m)=>{
-          const t=(m+.5)/steps;
-          return Math.pow(Math.sin(Math.PI*t),bend.concentration)*(1+bend.bias*(2*t-1));
-        });
-        const sum=weights.reduce((a,b)=>a+b,0);
-        const length=bend.radius*sweep;
-        for(const w of weights)advance(length/steps,sign*sweep*w/sum);
-        // The return distance controls the length of the near-parallel
-        // reach independently of the radius and angular sweep.
-        const pieces=Math.max(3,Math.ceil(bend.returnDistance/2.5));
-        for(let m=0;m<pieces;m++)advance(bend.returnDistance/pieces);
+      // One continuous two-reversal spline. The return gap is geometric,
+      // and the arms themselves curve rather than extending as straight lines.
+      const depth=n(27,43), width=n(19,34), ratio=n(.15,1);
+      const smallDepth=Math.max(7,depth*ratio*n(.8,1.2));
+      const smallWidth=Math.max(7,width*ratio*n(.8,1.2));
+      const gap=width*n(.20,.85), smallGap=smallWidth*n(.20,.85);
+      const skew=n(-.17,.17)*width, shoulder=n(.15,.62);
+      const x0=-width*.45, neck=x0+gap;
+      const joinY=n(-.20,.25)*depth;
+      const q=neck+smallWidth*.48;
+      const endX=neck+smallGap, endY=joinY+n(.12,.46)*smallDepth;
+      const p0=[x0-width*shoulder,-depth*n(.60,.95)];
+      const p1=[x0+skew,-depth*.12];
+      const p2=[x0-width*.24,depth*.55];
+      const p3=[x0+width*.48,depth];
+      const p4=[x0+width*1.02,depth*.55];
+      const p5=[neck,joinY+depth*.12];
+      const p6=[q-smallWidth*.25,joinY-smallDepth*.85];
+      const p7=[q+smallWidth*.42,joinY-smallDepth*.90];
+      const p8=[endX+smallWidth*.58,endY];
+      const points=[p0,p1,p2,p3,p4,p5,p6,p7,p8];
+      const tension=points.map(()=>n(.66,1.1));
+      const tangents=points.map((p,i)=>{
+        const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
+        const u=[next[0]-prev[0],next[1]-prev[1]],l=Math.hypot(...u);
+        return u.map(v=>v/l);
       });
-      advance(n(13,20));
-      if(reverse)points.reverse();
-      const mid=[0,1].map(axis=>(Math.min(...points.map(p=>p[axis]))+Math.max(...points.map(p=>p[axis])))/2);
-      const angle=n(-Math.PI,Math.PI), c=Math.cos(angle), sn=Math.sin(angle);
-      for(const p of points){
-        const x=p[0]-mid[0],y=p[1]-mid[1];
-        p[0]=x*c-y*sn; p[1]=x*sn+y*c;
+      const sample=([a,b,c,d],t)=>{
+        const u=1-t;
+        return a.map((v,i)=>v*u**3+3*b[i]*u*u*t+3*c[i]*u*t*t+d[i]*t**3);
+      };
+      const build=()=>points.slice(0,-1).map((p,i)=>{
+        const q=points[i+1],len=Math.hypot(q[0]-p[0],q[1]-p[1]);
+        return [p,p.map((v,k)=>v+tangents[i][k]*len*tension[i]/3),
+          q.map((v,k)=>v-tangents[i+1][k]*len*tension[i+1]/3),q];
+      });
+      const crosses=segs=>{
+        const ps=[segs[0][0],...segs.flatMap(c=>Array.from({length:24},(_,i)=>sample(c,(i+1)/24)))];
+        const det=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+        for(let i=0;i<ps.length-1;i++)for(let j=i+2;j<ps.length-1;j++){
+          const a=ps[i],b=ps[i+1],c=ps[j],d=ps[j+1];
+          if(det(a,b,c)*det(a,b,d)<0&&det(c,d,a)*det(c,d,b)<0)return true;
+        }
+        return false;
+      };
+      let segs=build();
+      // Rare overlapping secondary returns: open the gap, retaining the
+      // same two-lobe construction and all other sampled parameters.
+      for(let attempt=0;crosses(segs)&&attempt<8;attempt++){
+        p8[0]+=smallWidth*.25;
+        const u=[p8[0]-p6[0],p8[1]-p6[1]], l=Math.hypot(...u);
+        tangents[7]=u.map(v=>v/l);
+        const v=[p8[0]-p7[0],p8[1]-p7[1]], z=Math.hypot(...v);
+        tangents[8]=v.map(c=>c/z);
+        segs=build();
       }
-      const extent = Math.max(...points.map(p => Math.hypot(...p)));
-      const scale = Math.min(1, 47 / extent);
-      const vertices = points.map(p => p.map(v => v * scale));
-      const at = i => vertices[Math.max(0, Math.min(i, vertices.length - 1))];
-      const segment = i => {
-        const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
-        return [b, b.map((v,k) => v + (c[k] - a[k]) / 6),
-          c.map((v,k) => v - (d[k] - b[k]) / 6), c];
+      const extension=(p,t,sign)=>{
+        const l=n(13,20), bend=n(-.35,.35), u=t.map(v=>v*sign);
+        const normal=[-u[1],u[0]];
+        return [p,p.map((v,k)=>v+u[k]*l/3),
+          p.map((v,k)=>v+u[k]*l*.67+normal[k]*l*bend*.35),
+          p.map((v,k)=>v+u[k]*l+normal[k]*l*bend)];
       };
-      const sample = ([a,b,c,d], t) => {
-        const u = 1 - t;
-        return a.map((v,i) => v*u**3 + 3*b[i]*u*u*t + 3*c[i]*u*t*t + d[i]*t**3);
-      };
-      const last = vertices.length - 2;
-      const main = vertices.slice(1,-2).map((_,i) =>
-        'C' + segment(i + 1).slice(1).map(svgPoint).join(' ')).join('');
-      oriented(turn * 23, group, anchor, pin => {
-        path('M' + svgPoint(at(1)) + main, 'none', base, n(4, 5.2));
-        for (const end of [0,last]) {
-          // Slice the same curve that supplies the main stroke's endpoint tangent.
-          const continuation = segment(end);
-          const length = Math.hypot(...continuation[3].map((v,i) => v - continuation[0][i]));
-          const count = length < 19 ? 2 : integer(2, 3);
-          for (let i = 0; i < count; i++) {
-            const start = (i + 0.43) / count, stop = (i + n(0.79, 0.92)) / count;
-            const dash = Array.from({length: 9}, (_, j) => {
-              const t = start + (stop - start) * j / 8;
-              return svgPoint(sample(continuation, end === 0 ? 1 - t : t));
-            });
-            path('M' + dash.join('L'), 'none', i ? accent : base, i ? 2 : 2.6);
+      const ends=[extension(p0,tangents[0],-1),extension(p8,tangents[8],1)];
+      const all=[...segs,...ends].flatMap(c=>Array.from({length:21},(_,i)=>sample(c,i/20)));
+      const mid=[0,1].map(k=>(Math.min(...all.map(p=>p[k]))+Math.max(...all.map(p=>p[k])))/2);
+      const scale=46/Math.max(...all.map(p=>Math.hypot(p[0]-mid[0],p[1]-mid[1])));
+      const angle=n(-Math.PI,Math.PI),cs=Math.cos(angle),sn=Math.sin(angle);
+      const map=p=>{const x=(p[0]-mid[0])*scale,y=(p[1]-mid[1])*scale;return [x*cs-y*sn,x*sn+y*cs];};
+      const mapped=segs.map(c=>c.map(map));
+      oriented(turn*23,group,anchor,pin=>{
+        path('M'+svgPoint(mapped[0][0])+mapped.map(c=>'C'+c.slice(1).map(svgPoint).join(' ')).join(''),'none',base,n(3.6,4.8));
+        for(const c of ends){
+          for(let j=0;j<2;j++){
+            const start=.19+j*.43, stop=start+n(.22,.30);
+            const dash=Array.from({length:9},(_,i)=>svgPoint(map(sample(c,start+(stop-start)*i/8))));
+            path('M'+dash.join('L'),'none',j?accent:base,j?2:2.6);
           }
         }
-        for (const i of [2, Math.floor(last / 2) + 1, last - 1]) pin(...at(i));
+        for(const p of [p1,p3,p7])pin(...map(p));
       });
       return 'two opposing bends';
     },
+
     Pollen({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
       const form = integer(0, 3);
       const hub = [n(5.5, 7.4), n(13, 16), n(10.5, 13.5), n(9.5, 12.5)][form];
