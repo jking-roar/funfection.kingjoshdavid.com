@@ -1219,36 +1219,43 @@
       return ['nested lean', 'opposing tips', 'staggered pair'][form];
     },
     Oxbow({ n, integer, turn, base, accent, anchor, group, path }) {
-      const form = integer(0, 3);
-      // A river advances along its valley but each oxbow reverses course,
-      // returning through a narrow neck beside its incoming reach.
-      const loops = form === 1 ? 2 : 1;
-      const side = n(0,1)<0.5 ? -1 : 1;
-      const points = [];
-      const spacing = loops === 2 ? n(38,46) : 0;
-      const centers = loops === 2 ? [-spacing/2,spacing/2] : [n(-4,4)];
-      const first = centers[0], end = centers[centers.length-1];
-      const reach = loops===2 ? n(15,19) : n(24,34);
-      const neck = loops===2 ? n(5.5,7) : n(6,9);
-      points.push([first-reach-17,n(-4,4)],[first-reach-6,n(-3,3)]);
-      centers.forEach((cx,k)=>{
-        const sign=side*(k%2?-1:1);
-        const depth=loops===2?n(22,34):n(36,51);
-        const left=reach*n(.82,1.05),right=reach*n(.82,1.05);
-        const gap=neck*n(.9,1.1), lean=n(-4,4);
-        // The two neck points are deliberately closer than the outer lobes.
-        // The x direction reverses on both sides of the rounded loop.
-        points.push([cx-gap,sign*n(0,3)],
-          [cx-left,sign*depth*n(.35,.5)],
-          [cx-left*.82+lean,sign*depth*n(.78,.91)],
-          [cx+lean,sign*depth],
-          [cx+right*.83+lean,sign*depth*n(.77,.94)],
-          [cx+right,sign*depth*n(.34,.5)],
-          [cx+gap,sign*n(0,3)]);
-      });
-      points.push([end+reach+6,n(-3,3)],[end+reach+17,n(-4,4)]);
+      // The sketch is an open alternating river stroke, not a lollipop
+      // loop on a straight baseline. Each rounded turn has independent
+      // radius, sweep and approach length; heading can reverse locally.
+      const bendCount=integer(2,4), handed=n(0,1)<.5?-1:1;
+      const major=integer(0,bendCount-1), radius=n(14,23);
+      let heading=n(-.32,.32), x=0,y=0;
+      const points=[[x,y]];
+      const advance=(distance)=>{
+        x+=Math.cos(heading)*distance;
+        y+=Math.sin(heading)*distance;
+        points.push([x,y]);
+      };
+      // Leave a separate continuous lead-in for the dashed extension.
+      advance(n(12,18));
+      advance(n(6,14));
+      for(let k=0;k<bendCount;k++){
+        const sign=handed*(k%2?-1:1);
+        const sweep=(k===major?n(165,205):n(92,165))*Math.PI/180;
+        const r=radius*(k===major?n(.95,1.3):n(.48,.9));
+        const pieces=Math.ceil(sweep/(Math.PI/6));
+        const step=sign*sweep/pieces;
+        // Integrate circular arcs with slight continuous radius variation.
+        const phase=n(0,Math.PI*2), wobble=n(.04,.15);
+        for(let m=0;m<pieces;m++){
+          const localR=r*(1+wobble*Math.sin(phase+m/pieces*Math.PI));
+          const ds=localR*Math.abs(step);
+          const mid=heading+step/2;
+          x+=Math.cos(mid)*ds;y+=Math.sin(mid)*ds;
+          heading+=step;
+          points.push([x,y]);
+        }
+        if(k<bendCount-1)advance(n(1,9));
+      }
+      advance(n(5,12));
+      advance(n(12,18));
       const mid=[0,1].map(axis=>(Math.min(...points.map(p=>p[axis]))+Math.max(...points.map(p=>p[axis])))/2);
-      const angle=n(-.8,.8), c=Math.cos(angle), sn=Math.sin(angle);
+      const angle=n(-Math.PI,Math.PI), c=Math.cos(angle), sn=Math.sin(angle);
       for(const p of points){
         const x=p[0]-mid[0],y=p[1]-mid[1];
         p[0]=x*c-y*sn; p[1]=x*sn+y*c;
@@ -1287,7 +1294,7 @@
         }
         for (const i of [2, Math.floor(last / 2) + 1, last - 1]) pin(...at(i));
       });
-      return ['deep meander', 'low double bend', 'rounded oxbow', 'slender reverse'][form];
+      return bendCount+' alternating bends';
     },
     Pollen({ n, integer, turn, light, base, accent, ink, anchor, group, path, circle }) {
       const form = integer(0, 3);
