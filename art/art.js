@@ -5051,12 +5051,22 @@
             if(dots.some(p=>Math.hypot(x-p.x,y-p.y)<=r+p.r+1))continue;
             dots.push({x,y,r});circle(x,y,r,'currentColor','none');
           }
+          const outermost=Math.max(0,...dots.map(p=>p.x+p.r));
+          const longCount=integer(1,3);
           for(let k=0;k<strokes;k++){
-            const x=between(-39,scattered?20:-3),y=between(-spread,spread),len=between(7,28);
-            const a=drift+y*between(.005,.025)+between(-.4,.4);
-            const dx=len*Math.cos(a),dy=len*Math.sin(a);
-            if(dots.some(p=>{const t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(len*len)));return Math.hypot(p.x-x-t*dx,p.y-y-t*dy)<p.r+3;}))continue;
-            path(`M${x} ${y}Q${x+dx*.5} ${y+dy*.5+between(-3,3)} ${x+dx} ${y+dy}`,'none','currentColor',between(1.5,3));
+            for(let attempt=0;attempt<30;attempt++){
+              const x=between(-39,scattered?20:-3),y=between(-spread,spread);
+              const a=drift+y*between(.005,.025)+between(-.4,.4);
+              const dx=k<longCount?outermost+between(2,12)-x:between(8,30)*Math.cos(a);
+              const dy=dx*Math.tan(a), cx=x+dx*.5,cy=y+dy*.5+between(-3,3);
+              // Sample the actual quadratic rather than its chord so dots remain detached.
+              if(dots.some(p=>Array.from({length:25},(_,j)=>j/24).some(t=>{
+                const u=1-t,px=u*u*x+2*u*t*cx+t*t*(x+dx),py=u*u*y+2*u*t*cy+t*t*(y+dy);
+                return Math.hypot(p.x-px,p.y-py)<p.r+3;
+              })))continue;
+              path(`M${x} ${y}Q${cx} ${cy} ${x+dx} ${y+dy}`,'none','currentColor',between(1.5,3));
+              break;
+            }
           }
           break;
         }
@@ -5072,14 +5082,23 @@
             return [x+slope*(t-.5)*length,start+j*step];
           });
           const ease=mode===2?between(.12,.28):between(.30,.45);
+          // Each knot and handle gets an ordered set of independently varied gaps.
+          // Shared monotone y coordinates plus ordered x controls guarantee no crossings.
+          const offsets=()=>{
+            const a=[0];
+            for(let k=1;k<count;k++)a.push(a[k-1]+gap*between(.72,1.38));
+            const mid=(a[0]+a[count-1])/2;
+            return a.map(x=>x-mid);
+          };
+          const knots=points.map(offsets), handles=Array.from({length:segments},()=>[offsets(),offsets()]);
           for(let k=0;k<count;k++){
-            const offset=(k-(count-1)/2)*gap;
             let first=integer(0,Math.min(2,segments-2)),last=integer(Math.max(first+1,segments-2),segments);
             if(k>1&&shapeRng()<.28){first=integer(0,segments-1);last=first+1;}
-            let d=`M${points[first][0]+offset} ${points[first][1]}`;
+            let d=`M${points[first][0]+knots[first][k]} ${points[first][1]}`;
             for(let j=first+1;j<=last;j++){
               const [x0,y0]=points[j-1],[x1,y1]=points[j];
-              d+=`C${x0+offset} ${y0+step*ease} ${x1+offset} ${y1-step*ease} ${x1+offset} ${y1}`;
+              const [h0,h1]=handles[j-1];
+              d+=`C${x0+h0[k]} ${y0+step*ease} ${x1+h1[k]} ${y1-step*ease} ${x1+knots[j][k]} ${y1}`;
             }
             path(d,'none','currentColor',between(2.8,4.5));
           }
@@ -5092,10 +5111,11 @@
             glyphBits.push(`<g transform="translate(${between(-4,4)} ${y}) rotate(${90+between(-16,16)}) scale(${scale})">`);
             const gap=between(6,12),w=between(12,22),depth=between(9,25),mouthY=between(3,10),mood=integer(0,3);
             const left=mouthY+between(-5,5),right=mouthY+between(-5,5),bend=between(-5,5);
+            const brows=shapeRng()<.15, browSide=shapeRng()<.5?-1:1, bothBrows=shapeRng()<.3;
             for(const side of [-1,1]){
               const x=side*gap+between(-2,2),ey=-8+between(-3,3);
               circle(x,ey,between(1.8,3.5),'currentColor','none');
-              if(shapeRng()<.62){
+              if(brows&&(bothBrows||side===browSide)){
                 const bw=between(3,7),by=ey-between(7,13);
                 path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(2.5,4));
               }
@@ -5128,7 +5148,10 @@
             const side=k===0?firstSide:-firstSide,ay=startY+side*between(9,17),ax=-span/2+between(-13,3),len=between(10,23);
             path(`M${ax} ${ay+side*between(3,12)}Q${ax+len*between(.2,.65)} ${ay+side*between(-5,5)} ${ax+len} ${ay+between(-3,3)}`,'none','currentColor',between(2.4,3.6));
           }
-          if(shapeRng()<.85)for(let k=0,count=integer(1,3);k<count;k++)circle(x+between(5,8)+k*6,y+between(-3,3)+drift*k*4,between(1.1,2.2),'currentColor','none');
+          // Continue the outer end of the primary contour with detached breath dots.
+          const count=integer(1,3), dotGap=between(5,8), firstGap=between(5,8);
+          const direction=between(-.35,.35)+drift*.5;
+          for(let k=0;k<count;k++)circle(x+firstGap+k*dotGap,y+direction*(firstGap+k*dotGap)+between(-1.8,1.8),between(1.1,2.2),'currentColor','none');
           break;
         }
         case 'bounce': {
