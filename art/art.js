@@ -5123,7 +5123,6 @@
             const cx=bend,cy=mouthY+depth;
             // Two cubics give the broad, nearly upright arms of the drawn U.
             path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(3,4.8));
-            if(mood===1)path(`M${-w} ${left}Q${cx} ${mouthY+depth*.65} ${w} ${right}`,'none','currentColor',3);
             if(mood>=2){
               const side=shapeRng()<.5?-1:1,tx=cx+side*w*.28,tw=between(5,9);
               path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',3);
