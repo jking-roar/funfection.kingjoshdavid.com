@@ -5039,61 +5039,96 @@
       const integer = (min, max) => Math.floor(between(min, max + 1));
       switch (kind) {
         case 'sneeze': {
-          const count=integer(4,9), strokes=integer(3,6);
+          const count=integer(4,10), strokes=integer(4,8), spread=between(17,34);
+          const drift=between(-.45,.45), scattered=shapeRng()<.4;
+          const dots=[];
           for(let k=0;k<count;k++){
-            circle(between(9,36),between(-27,27),between(1.6,4),'currentColor','none');
+            let x,y,r;
+            for(let attempt=0;attempt<20;attempt++){
+              x=between(scattered?-19:0,38);y=between(-spread,spread)+drift*x;r=between(1.8,4);
+              if(dots.every(p=>Math.hypot(x-p.x,y-p.y)>r+p.r+1))break;
+            }
+            if(dots.some(p=>Math.hypot(x-p.x,y-p.y)<=r+p.r+1))continue;
+            dots.push({x,y,r});circle(x,y,r,'currentColor','none');
           }
           for(let k=0;k<strokes;k++){
-            const x=between(-33,-14),y=(k-(strokes-1)/2)*9+between(-2,2), len=between(9,24);
-            path(`M${x} ${y}Q${x+len*.5} ${y+between(-5,5)} ${x+len} ${y+between(-5,5)}`,'none','currentColor',between(1.6,2.8));
+            const x=between(-39,scattered?20:-3),y=between(-spread,spread),len=between(7,28);
+            const a=drift+y*between(.005,.025)+between(-.4,.4);
+            const dx=len*Math.cos(a),dy=len*Math.sin(a);
+            if(dots.some(p=>{const t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(len*len)));return Math.hypot(p.x-x-t*dx,p.y-y-t*dy)<p.r+3;}))continue;
+            path(`M${x} ${y}Q${x+dx*.5} ${y+dy*.5+between(-3,3)} ${x+dx} ${y+dy}`,'none','currentColor',between(1.5,3));
           }
           break;
         }
         case 'wave': {
-          const count=integer(2,4), gap=between(9,14), a=between(4,11), phase=between(0,Math.PI*2), freq=between(.06,.12);
-          const curve=t=>a*Math.sin(t*freq+phase)+a*.3*Math.sin(t*freq*1.7+phase);
+          const count=integer(2,5),gap=between(8,13), segments=integer(3,7);
+          const length=between(54,88),step=length/segments, start=-length/2;
+          const mode=integer(0,2), amplitude=between(7,19), slope=between(-.4,.4);
+          const points=Array.from({length:segments+1},(_,j)=>{
+            const t=j/segments;
+            const x=mode===0?amplitude*Math.sin(t*between(2.2,3.4)):
+              mode===1?amplitude*Math.sin(t*5.5+1)+between(-4,4):
+              amplitude*(Math.floor(j/2)%2?1:-1)*between(.65,1);
+            return [x+slope*(t-.5)*length,start+j*step];
+          });
+          const ease=mode===2?between(.12,.28):between(.30,.45);
           for(let k=0;k<count;k++){
-            const offset=(k-(count-1)/2)*gap, start=between(-39,-19), end=between(19,39), steps=8;
-            let d=`M${offset+curve(start)} ${start}`;
-            for(let j=1;j<=steps;j++){
-              const t=start+(end-start)*j/steps, prev=start+(end-start)*(j-1)/steps, mid=(t+prev)/2;
-              d+=`Q${offset+2*curve(mid)-(curve(prev)+curve(t))/2} ${mid} ${offset+curve(t)} ${t}`;
+            const offset=(k-(count-1)/2)*gap;
+            let first=integer(0,Math.min(2,segments-2)),last=integer(Math.max(first+1,segments-2),segments);
+            if(k>1&&shapeRng()<.28){first=integer(0,segments-1);last=first+1;}
+            let d=`M${points[first][0]+offset} ${points[first][1]}`;
+            for(let j=first+1;j<=last;j++){
+              const [x0,y0]=points[j-1],[x1,y1]=points[j];
+              d+=`C${x0+offset} ${y0+step*ease} ${x1+offset} ${y1-step*ease} ${x1+offset} ${y1}`;
             }
-            path(d,'none','currentColor',between(2.6,4));
+            path(d,'none','currentColor',between(2.8,4.5));
           }
           break;
         }
         case 'giggle': {
-          const faces=shapeRng()<.25?2:1;
+          const faces=shapeRng()<.34?2:1;
           for(let k=0;k<faces;k++){
-            const scale=k===0?(faces===2?.72:1):between(.42,.58), y=faces===1?0:k===0?-19:24;
-            glyphBits.push(`<g transform="translate(0 ${y}) rotate(90) scale(${scale})">`);
-            const gap=between(7,13), eye=between(1.9,3.4), w=between(12,20), depth=between(10,23), mouthY=between(4,9), mood=integer(0,2);
+            const scale=faces===1?1:k===0?between(.68,.84):between(.36,.57), y=faces===1?0:k===0?-20:25;
+            glyphBits.push(`<g transform="translate(${between(-4,4)} ${y}) rotate(${90+between(-16,16)}) scale(${scale})">`);
+            const gap=between(6,12),w=between(12,22),depth=between(9,25),mouthY=between(3,10),mood=integer(0,3);
+            const left=mouthY+between(-5,5),right=mouthY+between(-5,5),bend=between(-5,5);
             for(const side of [-1,1]){
-              circle(side*gap,-9+between(-2,2),eye,'currentColor','none');
-              if(shapeRng()<.65)path(`M${side*gap-5} -20Q${side*gap} ${between(-26,-22)} ${side*gap+5} -20`,'none','currentColor',3);
+              const x=side*gap+between(-2,2),ey=-8+between(-3,3);
+              circle(x,ey,between(1.8,3.5),'currentColor','none');
+              if(shapeRng()<.62){
+                const bw=between(3,7),by=ey-between(7,13);
+                path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(2.5,4));
+              }
             }
-            path(`M${-w} ${mouthY}Q0 ${mouthY+depth*2} ${w} ${mouthY}`,'none','currentColor',3.5);
-            if(mood===1)path(`M${-w} ${mouthY}Q0 ${mouthY+depth*.5} ${w} ${mouthY}`,'none','currentColor',2.5);
-            if(mood===2)path(`M-5 ${mouthY+depth*.85}Q-3 ${mouthY+depth+13} 8 ${mouthY+depth+7}Q13 ${mouthY+depth+3} 7 ${mouthY+depth*.75}`,'none','currentColor',3);
+            const cx=bend,cy=mouthY+depth;
+            // Two cubics give the broad, nearly upright arms of the drawn U.
+            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(3,4.8));
+            if(mood===1)path(`M${-w} ${left}Q${cx} ${mouthY+depth*.65} ${w} ${right}`,'none','currentColor',3);
+            if(mood>=2){
+              const side=shapeRng()<.5?-1:1,tx=cx+side*w*.28,tw=between(5,9);
+              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',3);
+            }
             glyphBits.push('</g>');
           }
           break;
         }
         case 'whisper': {
-          const steps=integer(3,5), span=between(33,49), amp=between(4,9);
-          let d=`M${-span/2} 0`;
+          const steps=integer(3,6),span=between(34,57),amp=between(4,12),drift=between(-.38,.38);
+          const widths=Array.from({length:steps},()=>between(.45,1.6)),total=widths.reduce((a,b)=>a+b,0);
+          let x=-span/2,y=between(-4,4),startY=y,d=`M${x} ${y}`;
           for(let k=0;k<steps;k++){
-            const x=-span/2+span*(k+1)/steps, side=k%2?1:-1;
-            d+=`Q${x-span/(2*steps)} ${side*amp*between(.8,1.6)} ${x} 0`;
+            const dx=span*widths[k]/total,ny=drift*(x+dx)+between(-amp*.4,amp*.4),side=k%2?1:-1;
+            const bend=side*amp*between(.45,1.4),corner=between(.12,.48);
+            d+=`C${x+dx*corner} ${y+bend} ${x+dx*(1-corner)} ${ny+bend} ${x+dx} ${ny}`;
+            x+=dx;y=ny;
           }
-          path(d,'none','currentColor',between(2.4,3.6));
-          const accents=integer(1,2);
+          path(d,'none','currentColor',between(2.5,4));
+          const accents=integer(1,2),firstSide=shapeRng()<.5?-1:1;
           for(let k=0;k<accents;k++){
-            const side=k===0?-1:1,y=side*between(9,16);
-            path(`M${-span/2-8} ${y+side*7}Q${-span/2+2} ${y} ${-span/2+between(7,14)} ${y}`,'none','currentColor',2.5);
+            const side=k===0?firstSide:-firstSide,ay=startY+side*between(9,17),ax=-span/2+between(-13,3),len=between(10,23);
+            path(`M${ax} ${ay+side*between(3,12)}Q${ax+len*between(.2,.65)} ${ay+side*between(-5,5)} ${ax+len} ${ay+between(-3,3)}`,'none','currentColor',between(2.4,3.6));
           }
-          if(shapeRng()<.8)for(let k=0,count=integer(1,3);k<count;k++)circle(span/2+6+k*7,between(-3,3),between(1.2,2.1),'currentColor','none');
+          if(shapeRng()<.85)for(let k=0,count=integer(1,3);k<count;k++)circle(x+between(5,8)+k*6,y+between(-3,3)+drift*k*4,between(1.1,2.2),'currentColor','none');
           break;
         }
         case 'bounce': {
