@@ -126,10 +126,10 @@
   };
   // Suffix: [gesture kind, count, scale, description].
   const suffixes = {
-    Sneezle: ['sneeze', 8, 36, 'A spreading spray of droplets with a small angular launch mark'],
-    Wiggle: ['wave', 10, 35, 'A tapering wave of one to three smooth oscillations'],
-    Giggle: ['giggle', 9, 25, 'Two curved closed eyes above a broad smiling curve'],
-    Whisper: ['whisper', 8, 43, 'Two softly bowed strokes of unequal length and offset'],
+    Sneezle: ['sneeze', 8, 36, 'Scattered droplets with irregular outward motion strokes'],
+    Wiggle: ['wave', 10, 35, 'Loosely parallel nonintersecting undulating strokes'],
+    Giggle: ['giggle', 9, 25, 'Playful dotted faces with variable mouths and eyebrows'],
+    Whisper: ['whisper', 8, 43, 'Delicate whispering profiles and sparse breath marks'],
     Bouncer: ['bounce', 7, 40, 'Two to four diminishing bounce arcs with a ball along the trajectory and a baseline'],
     Fizzle: ['fizzle', 14, 24, 'A wavering trail of five to nine progressively shrinking and fading dots'],
     Bumble: ['bumble', 7, 36, 'A looping flight trail ending in a small round dot'],
