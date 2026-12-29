@@ -204,11 +204,13 @@
       attachment,
       profile: profile.name,
       strength: profile.strength,
-      rotation: profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
+      rotation: ['Sneezle','Wiggle','Giggle','Whisper'].includes(suffix)
+        ? (rng() * 2 - 1) * Math.min(12, attachment.rotationRange)
+        : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
       scale: 0.92 + rng() * 0.16,
-      mirror: profile.mirror,
+      mirror: ['Sneezle','Wiggle','Giggle','Whisper'].includes(suffix) ? 'outward' : profile.mirror,
     }));
   }
   // Mirroring uses a separate stream: it cannot perturb placement, scale, or crop.
@@ -5037,59 +5039,118 @@
       const integer = (min, max) => Math.floor(between(min, max + 1));
       switch (kind) {
         case 'sneeze': {
-          const spread = between(0.24, 0.83);
-          const reach = between(34, 49);
-          const falloff = between(-1.7, 1.7);
-          const droplets = integer(7, 12);
-          const count = crowded ? Math.min(droplets, 6) : droplets;
-          for (let k = 0; k < count; k++) {
-            const progress = (k + 1) / count;
-            const angle = n(-spread, spread);
-            const distance = 7 + (reach - 7) * progress + n(-2, 2);
-            const radius = 2.7 - spread + falloff * (progress - 0.5);
-            circle(
-              Math.cos(angle) * distance,
-              Math.sin(angle) * distance,
-              radius,
-              'currentColor',
-              'none',
-            );
+          const count=integer(4,10), strokes=integer(4,8), spread=between(17,34);
+          const drift=between(-.45,.45), scattered=shapeRng()<.4;
+          const dots=[];
+          for(let k=0;k<count;k++){
+            let x,y,r;
+            for(let attempt=0;attempt<20;attempt++){
+              x=between(scattered?-19:0,38);y=between(-spread,spread)+drift*x;r=between(1.8,4);
+              if(dots.every(p=>Math.hypot(x-p.x,y-p.y)>r+p.r+1))break;
+            }
+            if(dots.some(p=>Math.hypot(x-p.x,y-p.y)<=r+p.r+1))continue;
+            dots.push({x,y,r});circle(x,y,r,'currentColor','none');
           }
-          path('M-8 -6L0 0 -8 6');
+          const outermost=Math.max(0,...dots.map(p=>p.x+p.r));
+          const longCount=integer(1,3);
+          for(let k=0;k<strokes;k++){
+            for(let attempt=0;attempt<30;attempt++){
+              const x=between(-39,scattered?20:-3),y=between(-spread,spread);
+              const a=drift+y*between(.005,.025)+between(-.4,.4);
+              const dx=k<longCount?outermost+between(2,12)-x:between(8,30)*Math.cos(a);
+              const dy=dx*Math.tan(a), cx=x+dx*.5,cy=y+dy*.5+between(-3,3);
+              // Sample the actual quadratic rather than its chord so dots remain detached.
+              if(dots.some(p=>Array.from({length:25},(_,j)=>j/24).some(t=>{
+                const u=1-t,px=u*u*x+2*u*t*cx+t*t*(x+dx),py=u*u*y+2*u*t*cy+t*t*(y+dy);
+                return Math.hypot(p.x-px,p.y-py)<p.r+3;
+              })))continue;
+              path(`M${x} ${y}Q${cx} ${cy} ${x+dx} ${y+dy}`,'none','currentColor',between(1.5,3));
+              break;
+            }
+          }
           break;
         }
         case 'wave': {
-          const waves = Math.floor(between(1, 4));
-          const height = between(11, 26) + n(-1.5, 1.5);
-          const taper = between(0.2, 0.88);
-          const halfWaves = waves * 2;
-          const step = 84 / halfWaves;
-          let d = 'M-42 0';
-          for (let k = 0; k < halfWaves; k++) {
-            const amplitude = height * (1 - (taper * k) / (halfWaves - 1));
-            const direction = k % 2 === 0 ? -1 : 1;
-            d += `q${fmt(step / 2)} ${fmt(direction * amplitude * 2)} ${fmt(step)} 0`;
+          const count=integer(2,5),gap=between(8,13), segments=integer(3,7);
+          const length=between(54,88),step=length/segments, start=-length/2;
+          const mode=integer(0,2), amplitude=between(7,19), slope=between(-.4,.4);
+          const points=Array.from({length:segments+1},(_,j)=>{
+            const t=j/segments;
+            const x=mode===0?amplitude*Math.sin(t*between(2.2,3.4)):
+              mode===1?amplitude*Math.sin(t*5.5+1)+between(-4,4):
+              amplitude*(Math.floor(j/2)%2?1:-1)*between(.65,1);
+            return [x+slope*(t-.5)*length,start+j*step];
+          });
+          const ease=mode===2?between(.12,.28):between(.30,.45);
+          // Each knot and handle gets an ordered set of independently varied gaps.
+          // Shared monotone y coordinates plus ordered x controls guarantee no crossings.
+          const offsets=()=>{
+            const a=[0];
+            for(let k=1;k<count;k++)a.push(a[k-1]+gap*between(.72,1.38));
+            const mid=(a[0]+a[count-1])/2;
+            return a.map(x=>x-mid);
+          };
+          const knots=points.map(offsets), handles=Array.from({length:segments},()=>[offsets(),offsets()]);
+          for(let k=0;k<count;k++){
+            let first=integer(0,Math.min(2,segments-2)),last=integer(Math.max(first+1,segments-2),segments);
+            if(k>1&&shapeRng()<.28){first=integer(0,segments-1);last=first+1;}
+            let d=`M${points[first][0]+knots[first][k]} ${points[first][1]}`;
+            for(let j=first+1;j<=last;j++){
+              const [x0,y0]=points[j-1],[x1,y1]=points[j];
+              const [h0,h1]=handles[j-1];
+              d+=`C${x0+h0[k]} ${y0+step*ease} ${x1+h1[k]} ${y1-step*ease} ${x1+knots[j][k]} ${y1}`;
+            }
+            path(d,'none','currentColor',between(2.8,4.5));
           }
-          path(d);
           break;
         }
         case 'giggle': {
-          const w=between(13,20), gap=between(4,9), eye=between(6,15), smile=between(12,20), depth=between(16,30);
-path(`M${-gap-w} -6q${w/2} ${eye} ${w} 0M${gap} -6q${w/2} ${eye*between(.8,1.2)} ${w} 0M${-smile} 8q${smile} ${depth} ${2*smile} 0`,'none','currentColor',3);
+          const faces=shapeRng()<.34?2:1;
+          for(let k=0;k<faces;k++){
+            const scale=faces===1?1:k===0?between(.68,.84):between(.36,.57), y=faces===1?0:k===0?-20:25;
+            glyphBits.push(`<g transform="translate(${between(-4,4)} ${y}) rotate(${90+between(-16,16)}) scale(${scale})">`);
+            const gap=between(6,12),w=between(12,22),depth=between(9,25),mouthY=between(3,10),mood=integer(0,3);
+            const left=mouthY+between(-5,5),right=mouthY+between(-5,5),bend=between(-5,5);
+            const brows=shapeRng()<.15, browSide=shapeRng()<.5?-1:1, bothBrows=shapeRng()<.3;
+            for(const side of [-1,1]){
+              const x=side*gap+between(-2,2),ey=-8+between(-3,3);
+              circle(x,ey,between(1.8,3.5),'currentColor','none');
+              if(brows&&(bothBrows||side===browSide)){
+                const bw=between(3,7),by=ey-between(7,13);
+                path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(2.5,4));
+              }
+            }
+            const cx=bend,cy=mouthY+depth;
+            // Two cubics give the broad, nearly upright arms of the drawn U.
+            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(3,4.8));
+            if(mood>=2){
+              const side=shapeRng()<.5?-1:1,tx=cx+side*w*.28,tw=between(5,9);
+              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',3);
+            }
+            glyphBits.push('</g>');
+          }
           break;
         }
         case 'whisper': {
-          const bow = between(7, 25) + n(-1, 1);
-          const gap = between(7, 15);
-          const echo = between(17, 37);
-          path(`M-43 0Q0 ${fmt(-bow)} 43 0`, 'none', 'currentColor', 2, 0.9);
-          path(
-            `M${fmt(43 - echo * 2)} ${fmt(gap)}q${fmt(echo)} ${fmt(-bow * 0.55)} ${fmt(echo * 2)} 0`,
-            'none',
-            'currentColor',
-            2,
-            0.85,
-          );
+          const steps=integer(3,6),span=between(34,57),amp=between(4,12),drift=between(-.38,.38);
+          const widths=Array.from({length:steps},()=>between(.45,1.6)),total=widths.reduce((a,b)=>a+b,0);
+          let x=-span/2,y=between(-4,4),startY=y,d=`M${x} ${y}`;
+          for(let k=0;k<steps;k++){
+            const dx=span*widths[k]/total,ny=drift*(x+dx)+between(-amp*.4,amp*.4),side=k%2?1:-1;
+            const bend=side*amp*between(.45,1.4),corner=between(.12,.48);
+            d+=`C${x+dx*corner} ${y+bend} ${x+dx*(1-corner)} ${ny+bend} ${x+dx} ${ny}`;
+            x+=dx;y=ny;
+          }
+          path(d,'none','currentColor',between(2.5,4));
+          const accents=integer(1,2),firstSide=shapeRng()<.5?-1:1;
+          for(let k=0;k<accents;k++){
+            const side=k===0?firstSide:-firstSide,ay=startY+side*between(9,17),ax=-span/2+between(-13,3),len=between(10,23);
+            path(`M${ax} ${ay+side*between(3,12)}Q${ax+len*between(.2,.65)} ${ay+side*between(-5,5)} ${ax+len} ${ay+between(-3,3)}`,'none','currentColor',between(2.4,3.6));
+          }
+          // Continue the outer end of the primary contour with detached breath dots.
+          const count=integer(1,3), dotGap=between(5,8), firstGap=between(5,8);
+          const direction=between(-.35,.35)+drift*.5;
+          for(let k=0;k<count;k++)circle(x+firstGap+k*dotGap,y+direction*(firstGap+k*dotGap)+between(-1.8,1.8),between(1.1,2.2),'currentColor','none');
           break;
         }
         case 'bounce': {
