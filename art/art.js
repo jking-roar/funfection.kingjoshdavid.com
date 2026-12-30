@@ -3818,7 +3818,7 @@
       const points = Array.from({length:count},(_,i)=>{
         if(i) progress+=steps[i-1]/total;
         if(i && n(0,1)<0.76) side=-side;
-        const taper = Math.pow(1-progress,n(0.7,1.3));
+        const taper = Math.pow(Math.max(0, 1-progress),n(0.7,1.3));
         reach=width*(0.15+0.85*taper)*n(0.42,1);
         const bias=form===3?Math.sin(progress*Math.PI)*9:0;
         return [side*reach+bias+lean*(progress-0.5),height*(progress-0.5)];
