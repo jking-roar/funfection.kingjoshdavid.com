@@ -4140,32 +4140,59 @@
               Q${x + lobe} ${y - lobe - 1} ${x + lobe} ${y + 2}Z`, color, ink, 3.6);
           }
         } else {
+          // Both horned cap profiles use the same continuous horn model.
+          // Negative curl bends toward the crown; positive curl bends away.
+          const hornRandom = random('skald-horn-curl:v2:' + seed);
+          const sharedCurl = hornRandom() * 2 - 1;
+          const closedOutline = points => {
+            const midpoint = (a,b) => a.map((v,j)=>(v+b[j])/2);
+            return 'M' + svgPoint(midpoint(points.at(-1),points[0])) +
+              points.map((p,i) => 'Q' + svgPoint(p) + ' ' +
+                svgPoint(midpoint(p,points[(i+1)%points.length]))).join('') + 'Z';
+          };
           for (const side of [-1, 1]) {
-            const root = -rise * n(0.44, 0.66), width = w * n(0.59, 0.70);
-            const tipX = top === 0 ? n(29, 34) : n(19, 26);
-            const tipY = top === 0 ? n(-31, -26) : n(-41, -36);
-            const swept = top === 0;
-            const edge = swept
-              ? [[width, root], [width - 4, tipY - 6], [tipX + 5, tipY - 6], [tipX + 4, tipY + 5]]
-              : [[width, root], [width + 1, root - 12], [tipX - 8, tipY + 9], [tipX, tipY]];
-            const inside = swept
-              ? [[width + 7, root + 5], [width + 5, tipY + 1], [tipX - 4, tipY + 1], [tipX, tipY + 8]]
-              : [[width + 8, root + 6], [width + 12, root + 3], [tipX + 9, tipY + 23], [tipX + 8, tipY + 13]];
-            const cap = swept ? [tipX + 3, tipY + 10] : [tipX + 3, tipY + 9];
-            const hook = 'M' + svgPoint(edge[0]) + 'C' + edge.slice(1).map(svgPoint).join(' ') +
-              'Q' + [cap, inside[3]].map(svgPoint).join(' ') + 'C' + inside.slice(0, 3).reverse().map(svgPoint).join(' ') + 'Z';
-            const stripe = amount => Array.from({ length: 10 }, (_, i) => {
-              const t = 0.17 + 0.70 * i / 9;
-              const left = sample(edge, t), right = sample(inside, t);
-              const fraction = 0.40 + amount * Math.sin(Math.PI * i / 9);
-              return left.map((x, j) => x + fraction * (right[j] - x));
-            });
+            // Sample the actual crown boundary, not an estimated x/y.
+            // Embed the root under the crown, which is painted afterward.
+            const site = n(0.43,0.58);
+            const contact = sample(side === -1 ? crownLeft : crownRight,
+              side === -1 ? site : 1-site);
+            const radius = n(4.0,5.0);
+            const length = n(26,34);
+            const initial = n(0.52,0.78);
+            const curl = Math.max(-1,Math.min(1,sharedCurl + (hornRandom()-0.5)*0.22));
+            const segments = 36, centers = [];
+            let x = side*contact[0]-3.4, y = contact[1]+0.8;
+            const heading = t => initial + (curl*2.48-initial)*t**1.55;
+            for (let i=0;i<=segments;i++) {
+              const t=i/segments, angle=heading(t);
+              const r=radius*(0.14+0.86*(1-t)**(curl>0 ? 0.65 : 0.83));
+              centers.push({x,y,nx:Math.cos(angle),ny:Math.sin(angle),r});
+              if(i<segments) {
+                const mid=heading((i+0.5)/segments);
+                x+=length/segments*Math.sin(mid);
+                y-=length/segments*Math.cos(mid);
+              }
+            }
+            const offsetPoint = (p,k) => [p.x+p.nx*p.r*k,p.y+p.ny*p.r*k];
+            const outline = [...centers.map(p=>offsetPoint(p,1)),
+              ...centers.slice().reverse().map(p=>offsetPoint(p,-1))];
+            const horn = closedOutline(outline);
             group(`scale(${side} 1)`, () => {
-              path(hook, mixHex(color, ink, 0.37), ink, 4.6);
-              const highlights = [...stripe(-0.24), ...stripe(0.27).reverse()];
-              path('M' + highlights.map(svgPoint).join('L') + 'Z', mixHex(color, '#ffffff', 0.58), 'none');
+              path(horn, mixHex(color, ink, 0.37), ink, 4.6);
+              // Inward/neutral horns are one solid fill. Keep an inset
+              // highlight only on outward curls, following their own curve.
+              if(curl>0.12) {
+                const strip = centers.slice(6,29);
+                const stripe = side => strip.map((p,i)=>{
+                  const taper=Math.sin(Math.PI*i/(strip.length-1));
+                  return offsetPoint(p,0.10+side*0.39*taper);
+                });
+                path(closedOutline([...stripe(-1),...stripe(1).reverse()]),
+                  mixHex(color,'#ffffff',0.58),'none');
+              }
             });
-            pin(side * tipX, tipY);
+            const tip=centers.at(-1);
+            pin(side*tip.x,tip.y);
           }
         }
 
@@ -4181,13 +4208,26 @@
         }
         path(rim + 'L' + svgPoint(bottomRight) + 'Q' + svgPoint([0, underRim]) +
           ' ' + svgPoint(bottomLeft) + 'Z', color, ink, 4.5);
-        const studs = lobed && guards ? integer(4, 7) : 0;
-        for (let i = 0; i < studs; i++) {
-          const t = 0.10 + i * 0.80 / (studs - 1);
-          const x = w * (2 * t - 1);
-          const baseline = (1 - t) * left[1] + t * right[1];
-          const rimY = baseline + 2 * (1 - t) * t * bend;
-          circle(x, rimY + band * 0.54 + n(-0.7, 1.2), n(1.25, 2.0), ink, 'none');
+        // Keep the original dotted hornless/guard combination, and put
+        // dots on most other lower bands, independently of crown style.
+        const studRandom = random('skald-bottom-studs:v2:' + seed);
+        const studs = (lobed && guards) || studRandom()<0.72
+          ? 4+Math.floor(studRandom()*4) : 0;
+        const quadratic = (a,b,c,t) => (1-t)**2*a+2*(1-t)*t*b+t*t*c;
+        for (let i=0; i<studs; i++) {
+          const t=0.14+i*0.72/(studs-1), x=w*(2*t-1);
+          const rimY=quadratic(left[1],cheek+bend,right[1],t);
+          // Match the actual x on the lower curve, including asymmetric guards.
+          let lo=0,hi=1;
+          for(let j=0;j<20;j++) {
+            const mid=(lo+hi)/2;
+            if(quadratic(bottomLeft[0],0,bottomRight[0],mid)<x) lo=mid;
+            else hi=mid;
+          }
+          const bottomY=quadratic(bottomLeft[1],underRim,bottomRight[1],(lo+hi)/2);
+          const gap=bottomY-rimY;
+          const r=Math.min(1.25+studRandom()*0.75,gap*0.27);
+          if(r>0) circle(x,(rimY+bottomY)/2,r,ink,'none');
         }
         if (!lobed && n(0, 1) < 0.86) {
           const mark = top === 0 ? 'M-14 -2q10 -7 21 -8' : 'M-16 -1Q-11 -6 -6 -9 M1 -1l5 -9 M10 -8q5 2 8 8';
@@ -4195,7 +4235,7 @@
         }
         pin(...left); pin(...right); pin(0, -rise + 2);
       });
-      const topName = stubbed ? 'three crown studs' : ['swept horns', 'lobed crown', 'upright horns'][top];
+      const topName = stubbed ? 'three crown studs' : ['low horned crown', 'lobed crown', 'tall horned crown'][top];
       return topName + ' / ' + ['pointed flap', 'ear guards', 'plain rim'][bottom];
     },
     Umber({ n, integer, turn, base, accent, third, group, path, anchor }) {
