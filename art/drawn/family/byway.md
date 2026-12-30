@@ -1,6 +1,6 @@
 # Byway — parameterization
 
-![Original hand-drawn reference](../drawn/byway.png)
+![Original hand-drawn reference](./byway.png)
 
 ## [Current renderer](../art.js#L2020)
 

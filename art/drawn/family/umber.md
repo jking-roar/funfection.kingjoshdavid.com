@@ -1,6 +1,6 @@
 # Umber
 
-![Original hand-drawn reference](../drawn/umber.png)
+![Original hand-drawn reference](./umber.png)
 
 ## [Current renderer](../art.js#L4194)
 

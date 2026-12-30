@@ -1,6 +1,6 @@
 # Krait — hand-drawn family specification
 
-![Original hand-drawn Krait specimens](../drawn/krait.png)
+![Original hand-drawn Krait specimens](./krait.png)
 
 ## [Current renderer](../art.js#L2380)
 

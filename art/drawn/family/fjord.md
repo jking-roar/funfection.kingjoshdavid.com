@@ -1,6 +1,6 @@
 # Fjord — hand-drawn family specification
 
-![Original hand-drawn Fjord specimens](../drawn/fjord.png)
+![Original hand-drawn Fjord specimens](./fjord.png)
 
 ## [Current renderer](../art.js#L2853)
 

@@ -1,6 +1,6 @@
 # Wobble — parameterization
 
-![Original hand-drawn reference](../drawn/wobble.png)
+![Original hand-drawn reference](./wobble.png)
 
 ## [Current renderer](../art.js#L611)
 

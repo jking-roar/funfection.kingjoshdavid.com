@@ -1,6 +1,6 @@
 # Aether — hand-drawn family specification
 
-![Original hand-drawn Aether specimens](../drawn/aether.png)
+![Original hand-drawn Aether specimens](./aether.png)
 
 ## [Current renderer](../art.js#L3536)
 

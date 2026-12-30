@@ -1,6 +1,6 @@
 # Voxel — parameterization
 
-![Original hand-drawn reference](../drawn/voxel.png)
+![Original hand-drawn reference](./voxel.png)
 
 ## [Current renderer](../art.js#L1712)
 

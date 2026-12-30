@@ -1,6 +1,6 @@
 # Eddy — hand-drawn family specification
 
-![Original hand-drawn Eddy specimens](../drawn/eddy.png)
+![Original hand-drawn Eddy specimens](./eddy.png)
 
 ## [Current renderer](../art.js#L2690)
 

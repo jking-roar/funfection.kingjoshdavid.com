@@ -1,6 +1,6 @@
 # Velour
 
-![Original hand-drawn reference](../drawn/velour.png)
+![Original hand-drawn reference](./velour.png)
 
 ## [Current renderer](../art.js#L3981)
 

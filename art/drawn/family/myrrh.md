@@ -1,6 +1,6 @@
 # Myrrh
 
-![Original hand-drawn reference](../drawn/myrrh.png)
+![Original hand-drawn reference](./myrrh.png)
 
 ## [Current renderer](../art.js#L3861)
 

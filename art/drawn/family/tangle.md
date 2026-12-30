@@ -1,6 +1,6 @@
 # Tangle — parameterization
 
-![Original hand-drawn reference](../drawn/tangle.png)
+![Original hand-drawn reference](./tangle.png)
 
 ## [Current renderer](../art.js#L1649)
 

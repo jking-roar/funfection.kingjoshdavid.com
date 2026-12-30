@@ -1,6 +1,6 @@
 # Rhyme
 
-![Original hand-drawn reference](../drawn/rhyme.png)
+![Original hand-drawn reference](./rhyme.png)
 
 ## [Current renderer](../art.js#L3760)
 

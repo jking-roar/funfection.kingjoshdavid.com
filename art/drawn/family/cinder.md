@@ -1,6 +1,6 @@
 # Cinder — parameterization
 
-![Original hand-drawn reference](../drawn/cinder.png)
+![Original hand-drawn reference](./cinder.png)
 
 ## [Current renderer](../art.js#L1882)
 

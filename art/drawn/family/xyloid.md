@@ -1,6 +1,6 @@
 # Xyloid — hand-drawn family specification
 
-![Original hand-drawn Xyloid specimens](../drawn/xyloid.png)
+![Original hand-drawn Xyloid specimens](./xyloid.png)
 
 ## [Current renderer](../art.js#L2788)
 

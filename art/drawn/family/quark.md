@@ -1,6 +1,6 @@
 # Quark
 
-![Original hand-drawn reference](../drawn/quark.png)
+![Original hand-drawn reference](./quark.png)
 
 ## [Current renderer](../art.js#L3939)
 

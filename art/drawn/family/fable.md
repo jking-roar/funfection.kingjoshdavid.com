@@ -1,6 +1,6 @@
 # Fable — hand-drawn family specification
 
-![Original hand-drawn Fable specimens](../drawn/fable.png)
+![Original hand-drawn Fable specimens](./fable.png)
 
 ## [Current renderer](../art.js#L3016)
 

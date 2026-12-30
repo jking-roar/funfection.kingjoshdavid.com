@@ -1,6 +1,6 @@
 # Tizzy
 
-![Original hand-drawn reference](../drawn/tizzy.png)
+![Original hand-drawn reference](./tizzy.png)
 
 ## [Current renderer](../art.js#L3801)
 

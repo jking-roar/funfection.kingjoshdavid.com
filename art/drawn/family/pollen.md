@@ -1,6 +1,6 @@
 # Pollen — parameterization
 
-![Original hand-drawn reference](../drawn/pollen.png)
+![Original hand-drawn reference](./pollen.png)
 
 ## [Current renderer](../art.js#L1351)
 

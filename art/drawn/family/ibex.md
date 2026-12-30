@@ -1,6 +1,6 @@
 # Ibex — parameterization
 
-![Original hand-drawn reference](../drawn/ibex.png)
+![Original hand-drawn reference](./ibex.png)
 
 ## [Current renderer](../art.js#L935)
 

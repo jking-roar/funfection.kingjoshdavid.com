@@ -1,6 +1,6 @@
 # Echo — hand-drawn family specification
 
-![Original hand-drawn Echo specimens](../drawn/echo.png)
+![Original hand-drawn Echo specimens](./echo.png)
 
 ## [Current renderer](../art.js#L2918)
 

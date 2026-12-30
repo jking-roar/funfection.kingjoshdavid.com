@@ -1,6 +1,6 @@
 # Lyric — hand-drawn family specification
 
-![Original hand-drawn Lyric specimens](../drawn/lyric.png)
+![Original hand-drawn Lyric specimens](./lyric.png)
 
 ## [Current renderer](../art.js#L2969)
 

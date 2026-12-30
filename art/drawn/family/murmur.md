@@ -1,6 +1,6 @@
 # Murmur
 
-![Original hand-drawn reference](../drawn/murmur.png)
+![Original hand-drawn reference](./murmur.png)
 
 ## [Current renderer](../art.js#L3633)
 

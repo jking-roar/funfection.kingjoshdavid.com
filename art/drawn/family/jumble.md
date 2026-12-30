@@ -1,6 +1,6 @@
 # Jumble — parameterization
 
-![Original hand-drawn reference](../drawn/jumble.png)
+![Original hand-drawn reference](./jumble.png)
 
 ## [Current renderer](../art.js#L1049)
 

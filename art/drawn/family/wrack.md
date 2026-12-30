@@ -1,6 +1,6 @@
 # Wrack
 
-![Original hand-drawn reference](../drawn/wrack.png)
+![Original hand-drawn reference](./wrack.png)
 
 ## [Current renderer](../art.js#L4275)
 

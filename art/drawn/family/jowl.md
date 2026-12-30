@@ -1,6 +1,6 @@
 # Jowl — parameterization
 
-![Original hand-drawn reference](../drawn/jowl.png)
+![Original hand-drawn reference](./jowl.png)
 
 ## [Current renderer](../art.js#L1001)
 

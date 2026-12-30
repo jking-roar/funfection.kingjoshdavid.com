@@ -1,6 +1,6 @@
 # Drizzle — parameterization
 
-![Original hand-drawn reference](../drawn/drizzle.png)
+![Original hand-drawn reference](./drizzle.png)
 
 ## [Current renderer](../art.js#L654)
 

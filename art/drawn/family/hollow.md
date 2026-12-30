@@ -1,6 +1,6 @@
 # Hollow
 
-![Original hand-drawn reference](../drawn/hollow.png)
+![Original hand-drawn reference](./hollow.png)
 
 ## [Current renderer](../art.js#L3573)
 

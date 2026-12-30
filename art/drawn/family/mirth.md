@@ -1,6 +1,6 @@
 # Mirth — hand-drawn family specification
 
-![Original hand-drawn Mirth specimens](../drawn/mirth.png)
+![Original hand-drawn Mirth specimens](./mirth.png)
 
 ## [Current renderer](../art.js#L2947)
 

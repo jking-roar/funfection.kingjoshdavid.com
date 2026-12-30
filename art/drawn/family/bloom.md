@@ -10,7 +10,7 @@ Offset two layers of 3–6 petals each by half a step around one or two centers.
 
 Reference: artist's three Bloom sketches, Family Art 2026 12 13, page 2.
 
-![Original hand-drawn Bloom specimens](../drawn/bloom.png)
+![Original hand-drawn Bloom specimens](./bloom.png)
 
 ### Agreed design
 - Floral organism with foreground and background petal layers around a common center.

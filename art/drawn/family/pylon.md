@@ -1,6 +1,6 @@
 # Pylon — parameterization
 
-![Original hand-drawn reference](../drawn/pylon.png)
+![Original hand-drawn reference](./pylon.png)
 
 ## [Current renderer](../art.js#L1457)
 

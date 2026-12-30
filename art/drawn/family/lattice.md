@@ -1,6 +1,6 @@
 # Lattice — hand-drawn family specification
 
-![Original hand-drawn Lattice specimens](../drawn/lattice.png)
+![Original hand-drawn Lattice specimens](./lattice.png)
 
 ## [Current renderer](../art.js#L2617)
 

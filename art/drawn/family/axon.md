@@ -1,6 +1,6 @@
 # Axon — hand-drawn family specification
 
-![Original hand-drawn Axon specimens](../drawn/axon.png)
+![Original hand-drawn Axon specimens](./axon.png)
 
 ## [Current renderer](../art.js#L2493)
 

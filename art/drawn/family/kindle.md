@@ -1,6 +1,6 @@
 # Kindle — parameterization
 
-![Original hand-drawn reference](../drawn/kindle.png)
+![Original hand-drawn reference](./kindle.png)
 
 ## [Current renderer](../art.js#L1178)
 

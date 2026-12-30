@@ -1,6 +1,6 @@
 # Cwm — parameterization
 
-![Original hand-drawn reference](../drawn/cwm.png)
+![Original hand-drawn reference](./cwm.png)
 
 ## [Current renderer](../art.js#L1815)
 

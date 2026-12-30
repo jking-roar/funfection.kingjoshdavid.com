@@ -1,6 +1,6 @@
 # Yolk — hand-drawn family specification
 
-![Original hand-drawn Yolk specimens](../drawn/yolk.png)
+![Original hand-drawn Yolk specimens](./yolk.png)
 
 ## [Current renderer](../art.js#L2365)
 

@@ -1,6 +1,6 @@
 # Nexus — hand-drawn family specification
 
-![Original hand-drawn Nexus specimens](../drawn/nexus.png)
+![Original hand-drawn Nexus specimens](./nexus.png)
 
 ## [Current renderer](../art.js#L2995)
 

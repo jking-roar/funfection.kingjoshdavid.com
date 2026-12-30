@@ -1,6 +1,6 @@
 # Bramble — hand-drawn family specification
 
-![Original hand-drawn Bramble specimens](../drawn/bramble.png)
+![Original hand-drawn Bramble specimens](./bramble.png)
 
 ## [Current renderer](../art.js#L2264)
 

@@ -1,6 +1,6 @@
 # Zymic — parameterization
 
-![Original hand-drawn reference](../drawn/zymic.png)
+![Original hand-drawn reference](./zymic.png)
 
 ## [Current renderer](../art.js#L473)
 

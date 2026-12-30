@@ -1,6 +1,6 @@
 # Yonder — hand-drawn family specification
 
-![Original hand-drawn Yonder specimens](../drawn/yonder.png)
+![Original hand-drawn Yonder specimens](./yonder.png)
 
 ## [Current renderer](../art.js#L3500)
 

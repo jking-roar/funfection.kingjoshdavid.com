@@ -1,6 +1,6 @@
 # Zephyr — parameterization
 
-![Original hand-drawn reference](../drawn/zephyr.png)
+![Original hand-drawn reference](./zephyr.png)
 
 ## [Current renderer](../art.js#L532)
 

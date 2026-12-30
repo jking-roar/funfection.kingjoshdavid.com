@@ -1,6 +1,6 @@
 # Gyoza — hand-drawn family specification
 
-![Original hand-drawn Gyoza specimens](../drawn/gyoza.png)
+![Original hand-drawn Gyoza specimens](./gyoza.png)
 
 ## [Current renderer](../art.js#L2760)
 

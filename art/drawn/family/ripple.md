@@ -1,6 +1,6 @@
 # Ripple — parameterization
 
-![Original hand-drawn reference](../drawn/ripple.png)
+![Original hand-drawn reference](./ripple.png)
 
 ## [Current renderer](../art.js#L1586)
 

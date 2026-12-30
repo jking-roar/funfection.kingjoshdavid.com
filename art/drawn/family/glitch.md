@@ -1,6 +1,6 @@
 # Glitch — hand-drawn family specification
 
-![Original hand-drawn Glitch specimens](../drawn/glitch.png)
+![Original hand-drawn Glitch specimens](./glitch.png)
 
 ## [Current renderer](../art.js#L2643)
 

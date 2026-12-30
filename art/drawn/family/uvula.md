@@ -1,6 +1,6 @@
 # Uvula — hand-drawn family specification
 
-![Original hand-drawn Uvula specimens](../drawn/uvula.png)
+![Original hand-drawn Uvula specimens](./uvula.png)
 
 ## [Current renderer](../art.js#L2823)
 

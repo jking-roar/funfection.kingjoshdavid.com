@@ -1,6 +1,6 @@
 # Skald
 
-![Original hand-drawn reference](../drawn/skald.png)
+![Original hand-drawn reference](./skald.png)
 
 ## [Current renderer](../art.js#L4088)
 

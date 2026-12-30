@@ -1,6 +1,6 @@
 # Pulse — parameterization
 
-![Original hand-drawn reference](../drawn/pulse.png)
+![Original hand-drawn reference](./pulse.png)
 
 ## [Current renderer](../art.js#L1416)
 

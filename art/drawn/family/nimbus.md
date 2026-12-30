@@ -1,6 +1,6 @@
 # Nimbus — hand-drawn family specification
 
-![Original hand-drawn Nimbus specimens](../drawn/nimbus.png)
+![Original hand-drawn Nimbus specimens](./nimbus.png)
 
 ## [Current renderer](../art.js#L2590)
 

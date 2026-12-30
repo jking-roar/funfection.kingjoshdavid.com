@@ -1,6 +1,6 @@
 # Sprocket — hand-drawn family specification
 
-![Original hand-drawn Sprocket specimens](../drawn/sprocket.png)
+![Original hand-drawn Sprocket specimens](./sprocket.png)
 
 ## [Current renderer](../art.js#L2141)
 

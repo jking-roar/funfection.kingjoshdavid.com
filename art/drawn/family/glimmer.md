@@ -1,6 +1,6 @@
 # Glimmer — parameterization
 
-![Original hand-drawn reference](../drawn/glimmer.png)
+![Original hand-drawn reference](./glimmer.png)
 
 ## [Current renderer](../art.js#L773)
 

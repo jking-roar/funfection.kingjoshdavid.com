@@ -1,6 +1,6 @@
 # Oracle — hand-drawn family specification
 
-![Original hand-drawn Oracle specimens](../drawn/oracle.png)
+![Original hand-drawn Oracle specimens](./oracle.png)
 
 ## [Current renderer](../art.js#L3482)
 

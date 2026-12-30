@@ -1,6 +1,6 @@
 # Spark — hand-drawn family specification
 
-![Original hand-drawn Spark specimens](../drawn/spark.png)
+![Original hand-drawn Spark specimens](./spark.png)
 
 ## [Current renderer](../art.js#L2309)
 

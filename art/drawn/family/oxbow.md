@@ -1,6 +1,6 @@
 # Oxbow — parameterization
 
-![Original hand-drawn reference](../drawn/oxbow.png)
+![Original hand-drawn reference](./oxbow.png)
 
 ## [Current renderer](../art.js#L1221)
 

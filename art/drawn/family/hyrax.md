@@ -1,6 +1,6 @@
 # Hyrax — parameterization
 
-![Original hand-drawn reference](../drawn/hyrax.png)
+![Original hand-drawn reference](./hyrax.png)
 
 ## [Current renderer](../art.js#L907)
 

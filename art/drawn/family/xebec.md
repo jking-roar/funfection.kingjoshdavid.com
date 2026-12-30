@@ -1,6 +1,6 @@
 # Xebec — parameterization
 
-![Original hand-drawn reference](../drawn/xebec.png)
+![Original hand-drawn reference](./xebec.png)
 
 ## [Current renderer](../art.js#L592)
 

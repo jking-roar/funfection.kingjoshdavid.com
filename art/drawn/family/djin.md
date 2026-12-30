@@ -1,6 +1,6 @@
 # Djin — parameterization
 
-![Original hand-drawn reference](../drawn/djin.png)
+![Original hand-drawn reference](./djin.png)
 
 ## [Current renderer](../art.js#L1784)
 

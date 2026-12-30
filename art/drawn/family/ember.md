@@ -1,6 +1,6 @@
 # Ember — parameterization
 
-![Original hand-drawn reference](../drawn/ember.png)
+![Original hand-drawn reference](./ember.png)
 
 ## [Current renderer](../art.js#L736)
 

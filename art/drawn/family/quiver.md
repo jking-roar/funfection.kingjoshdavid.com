@@ -1,6 +1,6 @@
 # Quiver — parameterization
 
-![Original hand-drawn reference](../drawn/quiver.png)
+![Original hand-drawn reference](./quiver.png)
 
 ## [Current renderer](../art.js#L1537)
 

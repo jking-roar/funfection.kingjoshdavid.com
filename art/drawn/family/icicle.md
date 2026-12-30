@@ -1,6 +1,6 @@
 # Icicle — hand-drawn family specification
 
-![Original hand-drawn Icicle specimens](../drawn/icicle.png)
+![Original hand-drawn Icicle specimens](./icicle.png)
 
 ## [Current renderer](../art.js#L2178)
 

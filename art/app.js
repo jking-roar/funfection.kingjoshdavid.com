@@ -154,7 +154,7 @@ function draw() {
   document.getElementById('art').innerHTML = FunfectionPlate.compose(recipe, svgText);
   const sketchFile = recipe.family.toLowerCase() + '.png';
   sketchLink.hidden = !sketchFiles.has(sketchFile);
-  if (!sketchLink.hidden) sketchLink.href = 'drawn/' + sketchFile;
+  if (!sketchLink.hidden) sketchLink.href = 'drawn/family/' + sketchFile;
   else sketchLink.removeAttribute('href');
   const name = [recipe.prefix, recipe.suffix, recipe.family].join(' ');
   document.getElementById('art').setAttribute('aria-label', name + ' abstract artwork');
