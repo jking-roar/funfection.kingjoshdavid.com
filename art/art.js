@@ -4110,8 +4110,13 @@
       const underRim = guards
         ? 2 * (cheek + band) - (bottomLeft[1] + bottomRight[1]) / 2
         : cheek + bend + band + 4;
-      const crownLeft = [left, [left[0] + (lobed ? 2 : 6), -rise * 0.48], [-w * 0.51, -rise], [-w * 0.16, -rise + 2]];
-      const crownRight = [crownLeft[3], [w * 0.26, -rise - 5], [right[0] - (lobed ? 0 : 7), -rise * 0.43], right];
+      // A shared horizontal tangent at the apex prevents a notch where
+      // the two crown curves meet. Equal handle lengths give C1 continuity.
+      const apex = [-w * 0.16, -rise - 0.5], apexHandle = w * 0.38;
+      const crownLeft = [left, [left[0] + (lobed ? 2 : 6), -rise * 0.48],
+        [apex[0] - apexHandle, apex[1]], apex];
+      const crownRight = [apex, [apex[0] + apexHandle, apex[1]],
+        [right[0] - (lobed ? 0 : 7), -rise * 0.43], right];
       const sample = (points, t) => {
         const u = 1 - t, weights = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
         return [0, 1].map(axis => points.reduce((sum, p, i) => sum + p[axis] * weights[i], 0));
@@ -4233,7 +4238,7 @@
           const mark = top === 0 ? 'M-14 -2q10 -7 21 -8' : 'M-16 -1Q-11 -6 -6 -9 M1 -1l5 -9 M10 -8q5 2 8 8';
           path(mark, 'none', ink, 3.4);
         }
-        pin(...left); pin(...right); pin(0, -rise + 2);
+        pin(...left); pin(...right); pin(...apex);
       });
       const topName = stubbed ? 'three crown studs' : ['low horned crown', 'lobed crown', 'tall horned crown'][top];
       return topName + ' / ' + ['pointed flap', 'ear guards', 'plain rim'][bottom];
