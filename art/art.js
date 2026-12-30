@@ -5538,7 +5538,11 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
   // Dense plates use one central body and an outer ring instead of a random pile.
   function instanceLayout(seed) {
     const rng = random('plate-instances:v1:' + seed);
-    const count = 1 + Math.floor(rng() * 9);
+    // Prefer one or two prominent specimens; crowded plates are uncommon.
+    // Use one draw as before so layout randomness is unchanged when counts match.
+    const roll = rng();
+    const count = 1 + [0.35, 0.65, 0.77, 0.85, 0.90, 0.94, 0.97, 0.99]
+      .filter(threshold => roll >= threshold).length;
     const scales = Array.from({ length: count }, () =>
       Math.max(0.6, countScale(count) * (0.96 + rng() * 0.08)),
     );
