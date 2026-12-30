@@ -222,7 +222,9 @@
     const rng = random(JSON.stringify(['mirror:v1', String(seed), category, name, index]));
     if (rng() >= mirroringParameters(seed).frequency) return { x: 1, y: 1 };
     const axis = Math.floor(rng() * 3);
-    if (category === 'family' && name === 'Icicle') return { x: axis === 1 ? 1 : -1, y: 1 };
+    if (category === 'family' && (name === 'Icicle' ||
+      (name === 'Fjord' && random('family:Fjord:' + seed)() >= 1 / 3)))
+      return { x: axis === 1 ? 1 : -1, y: 1 };
     return { x: axis === 1 ? 1 : -1, y: axis === 0 ? 1 : -1 };
   }
   function mirrorTransform(seed, category, name, index) {
@@ -2854,7 +2856,10 @@
     },
     Fjord({ n, integer, turn, base, third, palette, group, path, anchor }) {
       const form=integer(0,2);
-      oriented(turn*32,group,anchor,pin => {
+      // Keep mountain bases nearly level; the inlet-only silhouette can lean.
+      // The broad bay has a naturally uneven base, so allow less additional tilt.
+      const tiltLimit = form === 0 ? 32 : form === 1 ? 13 : 5;
+      oriented(turn*tiltLimit,group,anchor,pin => {
         if (form===0) {
           const steps=integer(4,7), bend=n(1,15);
           let d=`M-32 -40 C${bend} -35 -27 40 3 46 Q20 49 30 34`;
