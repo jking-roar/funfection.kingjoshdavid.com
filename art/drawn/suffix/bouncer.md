@@ -7,13 +7,13 @@ Catalog position: 5/50
 ## Design specification
 
 - Single-line motifs that imply an elastic bounce path or rebounding contour.
-- Forms combine smooth arcs with one or more sharp outward corners or directional kicks.
+- Arcs bow outward and meet at sharp cusps on the virus-facing side.
 - Some examples read like a curved path hitting an edge and springing away.
 - Others resemble stepped or scalloped rebound motion.
 - Keep each motif open rather than closed.
-- Vary how abrupt the change in direction is: some can be soft and rounded, others more angular.
+- Vary arc height, spacing, and how sharply the arcs meet.
 - Use sparse standalone marks rather than dense clusters.
 
 ## Orientation and placement
 
-Fixed orientation. Follow the reference in the virus surface’s local frame, with up to 5° of total placement variation in either direction. See the [rotated references and orientation rules](rotated-references.md).
+Fixed orientation. Align the sequence tangentially along the outside of the virus, with up to 5° of placement variation in either direction. See the [rotated references and orientation rules](rotated-references.md).

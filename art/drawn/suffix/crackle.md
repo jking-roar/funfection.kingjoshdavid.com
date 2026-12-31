@@ -7,7 +7,7 @@ Catalog position: 8/50
 ## Design specification
 
 - Thin, irregular branching strokes resembling fractures or electrical discharges.
-- One primary path with several asymmetrically placed offshoots.
+- One primary path with unevenly spaced offshoots. Favor one side and vary branch lengths and angles so the two sides read distinctly.
 - Secondary branches may fork again.
 - Mix gentle curves with abrupt angular bends.
 - Randomize branch count, length, attachment points, and divergence angles.

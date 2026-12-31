@@ -5212,21 +5212,25 @@
         case 'bounce': {
           const stepped = shapeRng() < 0.24;
           const lobes = stepped ? integer(4, 6) : integer(2, 4);
-          const length = between(66, 86), drift = between(-12, 12);
-          const depth = stepped ? between(3.5, 9) : between(12, 27);
-          const side = shapeRng() < 0.5 ? -1 : 1;
-          const reverseAt = !stepped && shapeRng() < 0.30 ? integer(1, lobes - 1) : lobes;
+          const length = between(66, 86);
+          const depth = stepped ? between(7, 13) : between(15, 29);
+          const surfaceBow = between(2, 9);
+          const lean = between(-5, 5);
           const weights = Array.from({length: lobes}, () => between(0.55, 1.55));
           const total = weights.reduce((a, b) => a + b, 0);
-          let x = -length / 2, y = between(-11, 1);
-          let d = `M${fmt(x)} ${fmt(y)}`;
+          const surface = t => surfaceBow * (1 - 4 * (t - 0.5) ** 2) + lean * (t - 0.5);
+          // Place the former length axis along the tangent. The outward coordinate
+          // increases within each arc and comes back to the surface at its cusp.
+          const point = (outward, along) => `${fmt(outward)} ${fmt(along - length / 2)}`;
+          let along = 0, y = surface(0);
+          let d = `M${point(y, along)}`;
           for (let k = 0; k < lobes; k++) {
             const width = length * weights[k] / total;
-            const nextY = y + drift * width / length + between(-6, 8);
-            const bulge = side * (k < reverseAt ? 1 : -1) * depth * between(0.55, 1.25);
-            const entry = between(0.14, 0.41), exit = between(0.59, 0.94);
-            d += `C${fmt(x + width * entry)} ${fmt(y + bulge)} ${fmt(x + width * exit)} ${fmt(nextY + bulge * between(0.56, 1.14))} ${fmt(x + width)} ${fmt(nextY)}`;
-            x += width;
+            const nextY = surface((along + width) / length) + between(-2.2, 2.2);
+            const bulge = depth * between(0.63, 1.28);
+            const entry = between(0.08, 0.22), exit = between(0.78, 0.94);
+            d += `C${point(y + bulge, along + width * entry)} ${point(nextY + bulge * between(0.74, 1.17), along + width * exit)} ${point(nextY, along + width)}`;
+            along += width;
             y = nextY;
           }
           path(d, 'none', 'currentColor', between(1.9, 2.9));
@@ -5241,12 +5245,18 @@
           const mid = origin + (tip - origin) * between(0.41, 0.56), midY = base + bend;
           let trail = `M${fmt(origin)} ${fmt(base)}`;
           if (form < 0.24) {
-            // The open loop curls back near the trail before the stroke rises to the burst.
-            const loopX = mid + between(2, 6), loopY = midY + bend * 0.12;
-            trail += `C${fmt(origin + 13)} ${fmt(base - bend * 0.3)} ${fmt(mid - 10)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)}`;
-            trail += `C${fmt(mid + 11)} ${fmt(midY)} ${fmt(mid + 8)} ${fmt(midY + bend * 1.33)} ${fmt(mid + 1)} ${fmt(midY + bend * 1.19)}`;
-            trail += `C${fmt(mid - 7)} ${fmt(midY + bend)} ${fmt(mid - 4)} ${fmt(loopY)} ${fmt(loopX)} ${fmt(loopY)}`;
-            trail += `S${fmt(tip - 12)} ${fmt(tipY - bend * 0.18)} ${fmt(tip)} ${fmt(tipY)}`;
+            // The return crosses the first pass at (mid, midY). Split that
+            // return into two subpaths so the underpass shows the background.
+            const direction = Math.sign(bend);
+            const gap = between(4.5, 5.8) * direction;
+            const loopHeight = (Math.abs(bend) + between(7, 12)) * direction;
+            const loopWidth = between(9, 14);
+            const overX = mid + loopWidth * 0.62;
+            trail += `C${fmt(origin + 13)} ${fmt(base - bend * 0.3)} ${fmt(mid - 7)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)}`;
+            trail += `C${fmt(mid + 4)} ${fmt(midY)} ${fmt(overX)} ${fmt(midY)} ${fmt(overX)} ${fmt(midY + loopHeight * 0.45)}`;
+            trail += `C${fmt(overX)} ${fmt(midY + loopHeight)} ${fmt(mid - loopWidth)} ${fmt(midY + loopHeight)} ${fmt(mid - loopWidth * 0.63)} ${fmt(midY + loopHeight * 0.73)}`;
+            trail += `C${fmt(mid - loopWidth * 0.22)} ${fmt(midY + loopHeight * 0.47)} ${fmt(mid)} ${fmt(midY + gap * 1.6)} ${fmt(mid)} ${fmt(midY + gap)}`;
+            trail += ` M${fmt(mid)} ${fmt(midY - gap)} C${fmt(mid)} ${fmt(midY - gap * 2)} ${fmt(tip - 12)} ${fmt(tipY - bend * 0.18)} ${fmt(tip)} ${fmt(tipY)}`;
           } else if (form < 0.42) {
             trail += `Q${fmt(origin + 13)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)} Q${fmt(tip - 13)} ${fmt(sparkY - bend * 0.28)} ${fmt(tip)} ${fmt(tipY)}`;
           } else {
@@ -5271,57 +5281,65 @@
           const bend = side * between(13, 30), drift = between(-12, 12);
           const form = shapeRng();
           const startHook = shapeRng() < 0.25 ? side * between(9, 17) : 0;
-          const endHook = shapeRng() < 0.23 ? side * between(9, 17) : 0;
+          const tipLift = (shapeRng() < 0.5 ? side : -side) * between(8, 13);
+          const curlStart = end - 8;
           let d = `M${fmt(start)} ${fmt(startHook)}`;
           if (form < 0.25) {
-            // A single long sweep. Move the bend toward an end for a tighter hook.
-            const corner = between(0.24, 0.69);
-            d += `C${fmt(start + length * corner * 0.34)} ${fmt(bend)} ${fmt(start + length * corner)} ${fmt(bend + drift)} ${fmt(end)} ${fmt(drift + endHook)}`;
+            d += `C${fmt(start + length * between(0.32, 0.62))} ${fmt(bend + drift)} ${fmt(curlStart - 8)} ${fmt(drift)} ${fmt(curlStart)} ${fmt(drift)}`;
           } else if (form < 0.56) {
-            const near = start + between(8, 14), far = end - between(9, 15);
+            const near = start + between(8, 14);
             const inner = startHook + bend * between(0.46, 0.79);
-            const outer = drift - bend * between(0.26, 0.62);
             d += `Q${fmt(start + 1)} ${fmt(inner)} ${fmt(near)} ${fmt(inner)}`;
-            d += `C${fmt(near + 12)} ${fmt(inner)} ${fmt(far - 13)} ${fmt(outer)} ${fmt(far)} ${fmt(outer)}`;
-            d += `Q${fmt(end - 3)} ${fmt(outer)} ${fmt(end)} ${fmt(drift + endHook)}`;
+            d += `C${fmt(near + 12)} ${fmt(inner)} ${fmt(curlStart - 8)} ${fmt(drift)} ${fmt(curlStart)} ${fmt(drift)}`;
           } else {
             const mid = length * between(-0.15, 0.15), center = drift * 0.5;
-            const handle = Math.min(between(8, 14), mid - start - 11, end - mid - 11);
+            const handle = Math.min(between(8, 14), mid - start - 11, curlStart - mid - 8);
             const slope = bend * between(0.25, 0.62);
-            d += `C${fmt(start + between(4, 10))} ${fmt(bend)} ${fmt(mid - handle)} ${fmt(center + slope)} ${fmt(mid)} ${fmt(center)}`;
-            d += `S${fmt(end - between(4, 10))} ${fmt(drift - bend)} ${fmt(end)} ${fmt(drift + endHook)}`;
+            d += `C${fmt(start + between(4, 10))} ${fmt(bend * 1.5)} ${fmt(mid - handle)} ${fmt(center + slope)} ${fmt(mid)} ${fmt(center)}`;
+            d += `S${fmt(curlStart - 8)} ${fmt(drift)} ${fmt(curlStart)} ${fmt(drift)}`;
           }
+          d += `C${fmt(end + 4)} ${fmt(drift)} ${fmt(end + 5)} ${fmt(drift + tipLift * 0.94)} ${fmt(end - 2)} ${fmt(drift + tipLift)}`;
           path(d, 'none', 'currentColor', between(5.6, 9.5));
           break;
         }
         case 'crack': {
           const start = between(-43, -35), end = between(37, 46);
           const count = crowded ? 2 : integer(2, 4);
-          const first = between(-19, -10), spacing = (end - first) / count;
-          const points = Array.from({length: count + 1}, (_, k) => [
-            k === count ? end : first + spacing * k + between(-4, 4),
-            between(-11, 11),
-          ]);
+          const first = between(-19, -10);
+          const intervals = Array.from({length: count}, () => between(0.60, 1.55));
+          const total = intervals.reduce((a, b) => a + b, 0);
+          const lean = between(-19, 19);
+          const points = [[first, between(-12, 12) - lean / 2]];
+          let progress = 0;
+          for (const interval of intervals) {
+            progress += interval / total;
+            points.push([first + (end - first) * progress, between(-11, 11) + lean * (progress - 0.5)]);
+          }
           const [firstX, firstY] = points[0];
           const width = between(1.7, 2.55);
           const trunk = `M${fmt(start)} ${fmt(between(-10, 10))}`
             + `Q${fmt(start + 11)} ${fmt(firstY + between(-12, 12))} ${fmt(firstX)} ${fmt(firstY)}`
             + points.slice(1).map(([x, y]) => `L${fmt(x)} ${fmt(y)}`).join('');
           path(trunk, 'none', 'currentColor', width);
-          const firstSide = shapeRng() < 0.5 ? -1 : 1;
+          const dominantSide = shapeRng() < 0.5 ? -1 : 1;
+          const shortBranch = shapeRng() < 0.83 ? integer(0, count - 1) : -1;
+          const longBranch = (shortBranch + integer(1, count - 1) + count) % count;
           for (let k = 0; k < count; k++) {
             const [x, y] = points[k], [nextX, nextY] = points[k + 1];
-            const side = firstSide * (k % 2 ? -1 : 1) * (k > 1 && shapeRng() < 0.28 ? -1 : 1);
+            const side = k === shortBranch ? -dominantSide : dominantSide;
             // Each branch lives on one side of its own trunk segment.
             const along = (t, offset) => `${fmt(x + (nextX - x) * t)} ${fmt(y + (nextY - y) * t + side * offset)}`;
-            const elbow = between(0.25, 0.48), elbowReach = between(10, 18);
-            const tip = between(0.69, 0.98), reach = elbowReach + between(6, 20);
+            const elbow = between(0.22, 0.52), tip = between(0.68, 0.98);
+            const reach = k === longBranch ? between(31, 44)
+              : k === shortBranch ? between(9, 17) : between(16, 30);
+            const elbowReach = reach * between(0.40, 0.72);
             const branch = `M${along(0, 0)} Q${along(elbow * 0.42, elbowReach * between(0.44, 0.78))} ${along(elbow, elbowReach)}`
               + `L${along((elbow + tip) * 0.5, (elbowReach + reach) * 0.5 + between(-2, 2))} ${along(tip, reach)}`;
             path(branch, 'none', 'currentColor', width * between(0.68, 0.91));
-            if (shapeRng() < 0.31) {
+            if (shapeRng() < (k === longBranch ? 0.50 : 0.18)) {
               const forkReach = reach + between(7, 14);
-              path(`M${along(elbow, elbowReach)} Q${along(elbow + 0.10, forkReach - 4)} ${along(tip - 0.09, forkReach)}`,
+              const forkEnd = tip - 0.09;
+              path(`M${along(elbow, elbowReach)} Q${along(elbow + (forkEnd - elbow) * 0.4, forkReach - 4)} ${along(forkEnd, forkReach)}`,
                 'none', 'currentColor', width * 0.63);
             }
           }

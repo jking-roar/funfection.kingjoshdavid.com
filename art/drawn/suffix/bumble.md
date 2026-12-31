@@ -8,7 +8,7 @@ Catalog position: 7/50
 
 - Thick, standalone curved strokes with rounded endpoints.
 - Loose S-shaped, hooked, or bent profiles.
-- Occasional slight inward curl at either endpoint.
+- The outer endpoint curls back slightly. The inner endpoint may also have a small curl.
 - Vary curvature, length, and stroke thickness.
 - Generally one or two changes in curvature per stroke.
 - No loops, intersections, or accompanying accent marks.
