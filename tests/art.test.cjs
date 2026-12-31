@@ -848,6 +848,10 @@ test('suffix geometry varies independently by specimen and attachment', () => {
 test('semantic attachment profiles preserve landmarks and deterministic pose limits', () => {
   const { familyApplication, adornmentPlacements, suffixAttachmentProfile } = globalThis.FunfectionArt;
   const family = familyApplication('Fable', 'fixed-body', ['#123456']);
+  const referenceLimits = {
+    Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
+    Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
+  };
   for (const suffix of catalog.suffix) {
     for (let i = 0; i < 20; i++) {
       const profile = suffixAttachmentProfile(suffix, 'profile-' + i);
@@ -859,13 +863,29 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
       for (const p of poses) {
         const a = p.attachment;
         assert.ok(family.attachments.includes(a));
-        assert.ok(
-          Math.abs(p.rotation - profile.orientation) <=
-            a.rotationRange * profile.rotation + 1e-9,
-        );
+        const limit = referenceLimits[suffix];
+        if (limit === undefined) {
+          assert.ok(Math.abs(p.rotation - profile.orientation) <= a.rotationRange * profile.rotation + 1e-9);
+        } else {
+          assert.ok(Math.abs(p.rotation) <= Math.min(limit, a.rotationRange) + 1e-9);
+          assert.equal(p.mirror, 'outward');
+        }
         assert.ok(Math.abs(p.outward / a.extent - profile.outward) <= a.jitter + 1e-9);
         assert.ok(Math.abs(p.tangent) <= a.extent * a.jitter * profile.tangent + 1e-9);
       }
+    }
+  }
+});
+test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () => {
+  for (const suffix of ['Fizzle', 'Crackle']) {
+    const counts = (svg) => [...svg.matchAll(/<g [^>]*data-adornment-radius="[^"]+"[^>]*>((?:<path[^>]*\/>)+)<\/g>/g)]
+      .map(([, glyph]) => (glyph.match(/<path\b/g) || []).length);
+    for (const seed of ['orbit', 'fleck', 'linen']) {
+      const recipe = { ...base, family: 'Bloom', suffix, seed };
+      const full = counts(render(recipe, catalog));
+      assert.ok(full.length > 0);
+      assert.ok(full.every((count) => count >= (suffix === 'Fizzle' ? 5 : 3)));
+      assert.deepEqual(counts(render(recipe, catalog, { thumbnail: true })), full);
     }
   }
 });

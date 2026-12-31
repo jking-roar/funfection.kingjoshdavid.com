@@ -137,6 +137,11 @@
     trailing:'sequential', sequential:'trailing', grounded:'close',
     expressive:'radial',
   };
+  // Sketch-driven motifs use +x for outward and preserve that axis when mirrored.
+  const suffixReferenceRotation = {
+    Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
+    Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
+  };
   function suffixAttachmentDistribution(suffix) {
     const primary = suffixAttachmentKinds[suffix] || 'neutral';
     if (suffixAttachmentWeights[suffix]) return suffixAttachmentWeights[suffix].map(pair=>[...pair]);
@@ -200,17 +205,18 @@
       }
       chosen.push(slots.shift());
     }
+    const referenceRotation = suffixReferenceRotation[suffix];
     return chosen.map((attachment) => ({
       attachment,
       profile: profile.name,
       strength: profile.strength,
-      rotation: ['Sneezle','Wiggle','Giggle','Whisper'].includes(suffix)
-        ? (rng() * 2 - 1) * Math.min(12, attachment.rotationRange)
+      rotation: referenceRotation !== undefined
+        ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
         : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
       scale: 0.92 + rng() * 0.16,
-      mirror: ['Sneezle','Wiggle','Giggle','Whisper'].includes(suffix) ? 'outward' : profile.mirror,
+      mirror: referenceRotation !== undefined ? 'outward' : profile.mirror,
     }));
   }
   // Mirroring uses a separate stream: it cannot perturb placement, scale, or crop.
@@ -5204,57 +5210,121 @@
           break;
         }
         case 'bounce': {
-          const firstHeight = between(23, 44);
-          const retention = between(0.42, 0.76);
-          const ballProgress = between(0.1, 0.94) + n(-0.025, 0.025);
-          const baseline = 20;
-          let x = -41;
-          const hops = integer(2, 4);
-          const widths = Array.from({length:hops},(_,k)=>0.7**k);
-          const total = widths.reduce((a,b)=>a+b,0);
-          for (let k = 0; k < hops; k++) {
-            const width = 79*widths[k]/total;
-            const height = firstHeight * retention ** k;
-            path(`M${x} ${baseline}q${width / 2} ${fmt(-2 * height)} ${width} 0`);
-            const start = (x + 41) / 79;
-            const end = start + width / 79;
-            if (ballProgress >= start && ballProgress < end) {
-              const t = (ballProgress - start) / (end - start);
-              circle(x + width * t, baseline - 4 * height * t * (1 - t), 6, 'currentColor', 'none');
-            }
+          const stepped = shapeRng() < 0.24;
+          const lobes = stepped ? integer(4, 6) : integer(2, 4);
+          const length = between(66, 86), drift = between(-12, 12);
+          const depth = stepped ? between(3.5, 9) : between(12, 27);
+          const side = shapeRng() < 0.5 ? -1 : 1;
+          const reverseAt = !stepped && shapeRng() < 0.30 ? integer(1, lobes - 1) : lobes;
+          const weights = Array.from({length: lobes}, () => between(0.55, 1.55));
+          const total = weights.reduce((a, b) => a + b, 0);
+          let x = -length / 2, y = between(-11, 1);
+          let d = `M${fmt(x)} ${fmt(y)}`;
+          for (let k = 0; k < lobes; k++) {
+            const width = length * weights[k] / total;
+            const nextY = y + drift * width / length + between(-6, 8);
+            const bulge = side * (k < reverseAt ? 1 : -1) * depth * between(0.55, 1.25);
+            const entry = between(0.14, 0.41), exit = between(0.59, 0.94);
+            d += `C${fmt(x + width * entry)} ${fmt(y + bulge)} ${fmt(x + width * exit)} ${fmt(nextY + bulge * between(0.56, 1.14))} ${fmt(x + width)} ${fmt(nextY)}`;
             x += width;
+            y = nextY;
           }
-          line(-42, 27, 40, 27);
+          path(d, 'none', 'currentColor', between(1.9, 2.9));
           break;
         }
         case 'fizzle': {
-          const count=integer(5,9), decay=between(.65,1.8), amplitude=between(3,13), phase=between(0,2);
-for(let k=0;k<count;k++){const t=k/(count-1);circle(-35+70*t,Math.sin(k*phase)*amplitude,1.2+5*(1-t)**decay,'currentColor','none',1,1-.72*t);}
+          const origin = between(-43, -31), sparkX = between(24, 36), sparkY = between(-12, 12);
+          const base = between(-13, 13), bend = between(10, 23) * (shapeRng() < 0.5 ? -1 : 1);
+          const tailGap = shapeRng() < 0.25 ? between(4, 8) : 0;
+          const tip = sparkX - tailGap, tipY = sparkY + tailGap * 0.18;
+          const form = shapeRng(), width = between(1.7, 2.6);
+          const mid = origin + (tip - origin) * between(0.41, 0.56), midY = base + bend;
+          let trail = `M${fmt(origin)} ${fmt(base)}`;
+          if (form < 0.24) {
+            // The open loop curls back near the trail before the stroke rises to the burst.
+            const loopX = mid + between(2, 6), loopY = midY + bend * 0.12;
+            trail += `C${fmt(origin + 13)} ${fmt(base - bend * 0.3)} ${fmt(mid - 10)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)}`;
+            trail += `C${fmt(mid + 11)} ${fmt(midY)} ${fmt(mid + 8)} ${fmt(midY + bend * 1.33)} ${fmt(mid + 1)} ${fmt(midY + bend * 1.19)}`;
+            trail += `C${fmt(mid - 7)} ${fmt(midY + bend)} ${fmt(mid - 4)} ${fmt(loopY)} ${fmt(loopX)} ${fmt(loopY)}`;
+            trail += `S${fmt(tip - 12)} ${fmt(tipY - bend * 0.18)} ${fmt(tip)} ${fmt(tipY)}`;
+          } else if (form < 0.42) {
+            trail += `Q${fmt(origin + 13)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)} Q${fmt(tip - 13)} ${fmt(sparkY - bend * 0.28)} ${fmt(tip)} ${fmt(tipY)}`;
+          } else {
+            trail += `C${fmt(origin + 16)} ${fmt(base + bend)} ${fmt(tip - 17)} ${fmt(sparkY - bend * between(-0.20, 0.38))} ${fmt(tip)} ${fmt(tipY)}`;
+          }
+          path(trail, 'none', 'currentColor', width);
+          const count = integer(4, 7), step = between(2.9, 3.6) / (count - 1), skew = between(-0.19, 0.19);
+          for (let k = 0; k < count; k++) {
+            // Leave the incoming side open so sparks stay detached from the trail.
+            const angle = skew + step * (k - (count - 1) / 2 + between(-0.14, 0.14));
+            const gap = between(7.5, 12), length = between(4, 10);
+            const tipAngle = angle + step * between(-0.15, 0.15);
+            line(sparkX + gap * Math.cos(angle), sparkY + gap * Math.sin(angle),
+              sparkX + (gap + length) * Math.cos(tipAngle),
+              sparkY + (gap + length) * Math.sin(tipAngle), width * between(0.64, 0.93));
+          }
           break;
         }
         case 'bumble': {
-          const bend=between(25,48), loop=between(10,25), end=between(-24,4);
-path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);circle(42,end,between(3,5),'currentColor');
+          const length = between(56, 86), start = -length / 2, end = length / 2;
+          const side = shapeRng() < 0.5 ? -1 : 1;
+          const bend = side * between(13, 30), drift = between(-12, 12);
+          const form = shapeRng();
+          const startHook = shapeRng() < 0.25 ? side * between(9, 17) : 0;
+          const endHook = shapeRng() < 0.23 ? side * between(9, 17) : 0;
+          let d = `M${fmt(start)} ${fmt(startHook)}`;
+          if (form < 0.25) {
+            // A single long sweep. Move the bend toward an end for a tighter hook.
+            const corner = between(0.24, 0.69);
+            d += `C${fmt(start + length * corner * 0.34)} ${fmt(bend)} ${fmt(start + length * corner)} ${fmt(bend + drift)} ${fmt(end)} ${fmt(drift + endHook)}`;
+          } else if (form < 0.56) {
+            const near = start + between(8, 14), far = end - between(9, 15);
+            const inner = startHook + bend * between(0.46, 0.79);
+            const outer = drift - bend * between(0.26, 0.62);
+            d += `Q${fmt(start + 1)} ${fmt(inner)} ${fmt(near)} ${fmt(inner)}`;
+            d += `C${fmt(near + 12)} ${fmt(inner)} ${fmt(far - 13)} ${fmt(outer)} ${fmt(far)} ${fmt(outer)}`;
+            d += `Q${fmt(end - 3)} ${fmt(outer)} ${fmt(end)} ${fmt(drift + endHook)}`;
+          } else {
+            const mid = length * between(-0.15, 0.15), center = drift * 0.5;
+            const handle = Math.min(between(8, 14), mid - start - 11, end - mid - 11);
+            const slope = bend * between(0.25, 0.62);
+            d += `C${fmt(start + between(4, 10))} ${fmt(bend)} ${fmt(mid - handle)} ${fmt(center + slope)} ${fmt(mid)} ${fmt(center)}`;
+            d += `S${fmt(end - between(4, 10))} ${fmt(drift - bend)} ${fmt(end)} ${fmt(drift + endHook)}`;
+          }
+          path(d, 'none', 'currentColor', between(5.6, 9.5));
           break;
         }
         case 'crack': {
-          const forkCount = Math.floor(between(1, 4));
-          const forkPosition = between(0.19, 0.73);
-          const forkAngle = between(0.42, 1.12);
-          const kink = between(6, 13);
-          const forks = crowded ? Math.min(forkCount, 2) : forkCount;
-          let d = 'M-39 0';
-          for (let k = 0; k < forks; k++) {
-            const x = -39 + 78 * (forkPosition + (k - (forks - 1) / 2) * 0.16) + n(-2, 2);
-            const side = k % 2 === 0 ? -1 : 1;
-            const y = side * kink;
-            d += `L${fmt(x - 7)} ${fmt(-y * 0.55)} ${fmt(x)} ${fmt(y)}`;
-            const reach = 23 - k * 2;
-            path(
-              `M${fmt(x)} ${fmt(y)}l${fmt(Math.cos(forkAngle) * reach * 0.55)} ${fmt(side * Math.sin(forkAngle) * reach * 0.8)} ${fmt(Math.cos(forkAngle) * reach * 0.45)} ${fmt(side * 4)}`,
-            );
+          const start = between(-43, -35), end = between(37, 46);
+          const count = crowded ? 2 : integer(2, 4);
+          const first = between(-19, -10), spacing = (end - first) / count;
+          const points = Array.from({length: count + 1}, (_, k) => [
+            k === count ? end : first + spacing * k + between(-4, 4),
+            between(-11, 11),
+          ]);
+          const [firstX, firstY] = points[0];
+          const width = between(1.7, 2.55);
+          const trunk = `M${fmt(start)} ${fmt(between(-10, 10))}`
+            + `Q${fmt(start + 11)} ${fmt(firstY + between(-12, 12))} ${fmt(firstX)} ${fmt(firstY)}`
+            + points.slice(1).map(([x, y]) => `L${fmt(x)} ${fmt(y)}`).join('');
+          path(trunk, 'none', 'currentColor', width);
+          const firstSide = shapeRng() < 0.5 ? -1 : 1;
+          for (let k = 0; k < count; k++) {
+            const [x, y] = points[k], [nextX, nextY] = points[k + 1];
+            const side = firstSide * (k % 2 ? -1 : 1) * (k > 1 && shapeRng() < 0.28 ? -1 : 1);
+            // Each branch lives on one side of its own trunk segment.
+            const along = (t, offset) => `${fmt(x + (nextX - x) * t)} ${fmt(y + (nextY - y) * t + side * offset)}`;
+            const elbow = between(0.25, 0.48), elbowReach = between(10, 18);
+            const tip = between(0.69, 0.98), reach = elbowReach + between(6, 20);
+            const branch = `M${along(0, 0)} Q${along(elbow * 0.42, elbowReach * between(0.44, 0.78))} ${along(elbow, elbowReach)}`
+              + `L${along((elbow + tip) * 0.5, (elbowReach + reach) * 0.5 + between(-2, 2))} ${along(tip, reach)}`;
+            path(branch, 'none', 'currentColor', width * between(0.68, 0.91));
+            if (shapeRng() < 0.31) {
+              const forkReach = reach + between(7, 14);
+              path(`M${along(elbow, elbowReach)} Q${along(elbow + 0.10, forkReach - 4)} ${along(tip - 0.09, forkReach)}`,
+                'none', 'currentColor', width * 0.63);
+            }
           }
-          path(d + 'L39 5');
           break;
         }
         case 'doodle': {
@@ -5648,6 +5718,9 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
+    const fineSuffix = category === 'suffix' &&
+      /data-trait="(?:Bouncer|Fizzle|Crackle)"/.test(svg);
+    const bumbleStroke = category === 'suffix' && svg.includes('data-trait="Bumble"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -5660,8 +5733,10 @@ path(`M-40 20C-60 ${-bend} 35 ${-bend} 8 5C${-loop} 45 ${-loop} -35 40 ${end}`);
         const filled = /\bfill="(?!none")[^"]+"/.test(element);
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
-        if (thumbnail && !filled && width < 2 && !hairline) return '';
-        const weight = category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
+        if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix) return '';
+        const weight = bumbleStroke ? fmt(thumbnail ? width * 0.27 : width * 0.52)
+          : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
+          : category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
           ? (thumbnail ? 0.92 : weightedStroke ? Math.min(3, width * 0.65) : width >= 4 ? 2.2 : 1.75)
           : thumbnail ? 1
           : category === 'prefix'
