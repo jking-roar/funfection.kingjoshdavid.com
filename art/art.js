@@ -6302,10 +6302,10 @@
   function readableStrokes(svg, category, thumbnail = false) {
     const fineSuffix = category === 'suffix' &&
       /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
-    const boldSuffix = category === 'suffix' && /data-trait="(?:Bumble|Doodle)"/.test(svg);
+    const boldSuffix = category === 'suffix' && svg.includes('data-trait="Bumble"');
     const lobber = category === 'suffix' && svg.includes('data-trait="Lobber"');
     const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
-    const doodleThumbnail = thumbnail && category === 'suffix' && svg.includes('data-trait="Doodle"');
+    const doodle = category === 'suffix' && svg.includes('data-trait="Doodle"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -6321,7 +6321,7 @@
         if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix && !jingle) return '';
         const weight = jingle ? (thumbnail ? 0.72 : 1.05)
           : lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
-          : doodleThumbnail ? fmt(Math.min(1, width * 0.115))
+          : doodle ? fmt(thumbnail ? width * 0.075 : width * 0.14)
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
           : category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
