@@ -5982,15 +5982,71 @@
             a=next;
           }
           path(d,'none','currentColor',between(1.6,2.4));
-          const stems=integer(2,3),spacing=between(5,8),spread=between(12,22);
+          // Interior geometry is independent of the exterior and of placement.
+          // Ordered control points in a shared fan keep the motion strokes
+          // separate even with different endpoints and cropped lengths.
+          const stems=integer(2,3),spacing=between(5,9),spread=between(12,24);
+          const x0=-43,x1=-1,skew=between(-9,9),bow=between(-9,9);
+          const p2=q=>q.map(fmt).join(' ');
+          const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+          const cubic=(a,b,c,d,t)=>mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
+          const split=(a,b,c,d,t)=>{
+            const ab=mix(a,b,t),bc=mix(b,c,t),cd=mix(c,d,t),abc=mix(ab,bc,t),bcd=mix(bc,cd,t),q=mix(abc,bcd,t);
+            return [[a,ab,abc,q],[q,bcd,cd,d]];
+          };
           for(let k=0;k<stems;k++){
-            const side=k-(stems-1)/2,y=side*spacing,ey=side*spread;
-            const sx=between(-43,-32),ex=between(-4,6),bend=between(-1.5,1.5);
-            path(`M${fmt(sx)} ${fmt(y)}C${fmt(sx+12)} ${fmt(y+side*3+bend)} ${fmt(ex-8)} ${fmt(ey-side*3)} ${fmt(ex)} ${fmt(ey)}`,'none','currentColor',between(1.5,2.2));
+            const side=k-(stems-1)/2,base=side*spacing,end=side*spread;
+            const y0=base+between(-1.3,1.3),y1=end+skew+between(-2.5,2.5);
+            // Control x coordinates are shared, so each y control can be
+            // independently varied within its lane without creating crossings.
+            const controls=[[x0,y0],[x0+14,base+bow*.35+side*2+between(-1.4,1.4)],
+              [x1-14,end+bow+skew*.5+between(-2,2)],[x1,y1]];
+            const begin=between(0,.37),finish=between(.67,1);
+            let curve=split(...controls,finish)[0];
+            curve=split(...curve,begin/finish)[1];
+            let d;
+            const style=integer(0,4);
+            if(style===0){
+              // A gently angular or broken motion mark, following the same
+              // lane as its smooth counterpart rather than a new direction.
+              const a=cubic(...curve,.34),b=cubic(...curve,.66);
+              d='M'+p2(curve[0])+'L'+p2(a)+(shapeRng()<.45?'M':'L')+p2(b)+'L'+p2(curve[3]);
+            }else if(style===1){
+              const t=between(.32,.68),q=cubic(...curve,t);
+              d='M'+p2(curve[0])+'Q'+p2(mix(curve[0],curve[1],.7))+' '+p2(q)
+                +'Q'+p2(mix(curve[2],curve[3],.3))+' '+p2(curve[3]);
+            }else{
+              d='M'+p2(curve[0])+'C'+curve.slice(1).map(p2).join(' ');
+            }
+            path(d,'none','currentColor',between(1.5,2.2));
           }
-          if(shapeRng()<.42){
-            const x=between(13,16),y=between(-5,5),h=between(7,11);
-            path(`M${fmt(x)} ${fmt(y-h)}Q${fmt(x+6)} ${fmt(y-h*.7)} ${fmt(x+3)} ${fmt(y)}Q${fmt(x+7)} ${fmt(y+h*.65)} ${fmt(x)} ${fmt(y+h)}`,'none','currentColor',between(1.5,2));
+          // An optional nested contour is generated from its own variable
+          // knot sequence, not a scaled copy of a two-lobe template.
+          if(shapeRng()<.49){
+            const lobes=integer(1,4),x=between(9,14),center=between(-6,6);
+            const length=between(13,23),lean=between(-5,5),depth=between(4,9);
+            const sizes=Array.from({length:lobes},()=>between(.55,1.6));
+            const sum=sizes.reduce((a,b)=>a+b,0);
+            const knots=[[x,center-length/2]];
+            let pos=0;
+            for(let k=0;k<lobes;k++){
+              pos+=length*sizes[k]/sum;
+              knots.push([x+lean*(pos/length-.5)+between(-2,2),center-length/2+pos]);
+            }
+            const broken=lobes>=3&&shapeRng()<.23?integer(1,lobes-2):-1;
+            let d='M'+p2(knots[0]);
+            for(let k=0;k<lobes;k++){
+              const a=knots[k],b=knots[k+1],dy=b[1]-a[1];
+              if(k===broken){d+='M'+p2(b);continue;}
+              const bulge=depth*between(.45,1.15),mode=integer(0,2);
+              if(mode===0){
+                d+='Q'+p2([(a[0]+b[0])/2+bulge,a[1]+dy*between(.2,.8)])+' '+p2(b);
+              }else{
+                const h1=dy*between(.08,.43),h2=dy*between(.57,.94);
+                d+='C'+p2([a[0]+bulge*between(.6,1.2),a[1]+h1])+' '+p2([b[0]+bulge*between(.65,1.25),a[1]+h2])+' '+p2(b);
+              }
+            }
+            path(d,'none','currentColor',between(1.5,2));
           }
           break;
         }
