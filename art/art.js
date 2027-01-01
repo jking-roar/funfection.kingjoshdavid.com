@@ -5351,9 +5351,10 @@
           const form = shapeRng(), width = between(5.6, 8.8);
           const point = (x, y) => fmt(x) + ' ' + fmt(y);
           const pocket = (x, y, angle) => {
-            const height = between(17, 29) * (shapeRng() < 0.5 ? -1 : 1);
-            const right = between(12, 24), left = between(11, 19);
-            const returnX = left * between(0.65, 0.86), returnY = height * between(0.20, 0.39);
+            const right = between(16, 27), left = between(14, 23);
+            const height = Math.max(11, (right + left) * between(0.24, 0.36))
+              * (shapeRng() < 0.5 ? -1 : 1);
+            const returnX = left * between(0.74, 0.89), returnY = height * between(0.13, 0.27);
             const at = (along, out) => {
               const [dx, dy] = rotatePoint(angle, along, out);
               return point(x + dx, y + dy);
@@ -5405,7 +5406,7 @@
               const nextY = swing * between(0.22, 0.92) + between(-8, 8);
               if (k === loopAt || (form < 0.72 && shapeRng() < 0.26)) {
                 const loopX = x + step * between(0.34, 0.65), loopY = y + swing * between(0.19, 0.57);
-                const heading = Math.atan2(loopY - y, loopX - x) * 180 / Math.PI + between(-14, 14);
+                const heading = Math.atan2((loopY - y) * 0.65, loopX - x) * 180 / Math.PI + between(-10, 10);
                 const [dx, dy] = polar(heading, between(4, 8));
                 const loop = pocket(loopX, loopY, heading);
                 d += 'C' + point(x + step * 0.18, y - swing * 0.19) + ' ' + point(loopX - dx, loopY - dy)
@@ -5440,12 +5441,14 @@
           for (let k = 0; k < count; k++) {
             const compact = shapeRng() < 0.36, hook = shapeRng() < 0.86;
             const level = k / (count - 1);
-            const lean = lowest + (highest - lowest) * level + between(-2.2, 2.2);
+            const nearCenter = level < 0.55 && shapeRng() < 0.37;
+            const lean = nearCenter ? between(4, 17) : lowest + (highest - lowest) * level + between(-2.2, 2.2);
             const [riseUnit, spreadUnit] = polar(lean, 1);
             const clearance = k + 2 < count ? starts[k + 2] - starts[k] - 6 : 34;
             const length = Math.min(between(compact ? 14 : 24, compact ? 22 : 34), clearance / riseUnit);
             const rise = length * riseUnit, spread = length * spreadUnit;
-            const base = between(9, 15) - 6 * level, reach = base + spread;
+            const base = nearCenter ? between(2.8, 5.8) : between(9, 15) - 6 * level;
+            const reach = base + spread;
             const side = k % 2 === 0 ? firstSide : -firstSide;
             const point = (height, lateral) => fmt(starts[k] - offset + height) + ' ' + fmt(side * lateral);
             let d = 'M' + point(0, base)

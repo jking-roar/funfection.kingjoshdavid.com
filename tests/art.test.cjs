@@ -895,6 +895,7 @@ test('Glimpse keeps its three separate strokes in normal and thumbnail renders',
   }
 });
 test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variation', () => {
+  let innerUplifts = 0, outerSweeps = 0;
   for (const suffix of ['Doodle', 'Flitter', 'Hiccup']) {
     for (const seed of ['orbit', 'fleck', 'linen', 'haze']) {
       const svg = render({ ...base, family: 'Bloom', suffix, seed }, catalog, { thumbnail: true });
@@ -910,6 +911,10 @@ test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variat
           assert.ok(ends.length > 4);
           const closure = ends.findIndex((end, i) => i > 1 && end === ends[i - 2]);
           assert.ok(closure > 1);
+          const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+          const pocketHeight = distance(commands[closure - 1].slice(-2), commands[closure].slice(-2));
+          const pocketWidth = distance(commands[closure - 1].slice(2, 4), commands[closure].slice(0, 2));
+          assert.ok(pocketHeight < pocketWidth * 0.39);
           for (const join of [closure - 2, closure - 1, closure]) {
             const node = commands[join].slice(-2);
             const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
@@ -929,7 +934,17 @@ test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variat
           for (let i = 1; i < stems.length; i++) {
             assert.ok(stems[i].x > stems[i - 1].x);
             assert.ok(stems[i].y * stems[i - 1].y < 0);
-            assert.ok(stems[i].lean < stems[i - 1].lean);
+          }
+          let previousSweep = Infinity;
+          for (const [i, stem] of stems.entries()) {
+            if (i / (stems.length - 1) < 0.55 && Math.abs(stem.y) < 5.81) {
+              assert.ok(stem.lean < Math.PI / 10);
+              innerUplifts++;
+            } else {
+              assert.ok(stem.lean < previousSweep);
+              previousSweep = stem.lean;
+              if (stem.lean > Math.PI / 3) outerSweeps++;
+            }
           }
         } else {
           const dots = (glyph.match(/<circle\b/g) || []).length;
@@ -938,6 +953,7 @@ test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variat
       }
     }
   }
+  assert.ok(innerUplifts > 0 && outerSweeps > 0);
 });
 test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () => {
   for (const suffix of ['Fizzle', 'Crackle']) {
