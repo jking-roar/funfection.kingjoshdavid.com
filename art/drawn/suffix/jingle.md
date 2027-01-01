@@ -8,9 +8,9 @@ Catalog position: 13/50
 
 - One flowing ribbon-like outlined form with two or three small bell-like or face-like companion shapes.
 - The ribbon consists of mostly straight or gently drifting sections connected by localized rounded bends, with tapering or forked ends. Avoid broad continuously curved C-shaped sweeps.
-- Companion shapes are rounded, separate from the ribbon, and may contain tiny interior dots.
+- Companion bells are rounded and separate from the ribbon. Each bell contains exactly two distinct filled interior dots in the bell's color.
 - Keep companion shapes near the ribbon. Vary ribbon curvature and companion placement.
-- Gray and black ribbon examples are interpreted as the same structural element, not distinct mandatory colors.
+- The ribbon and bells must use different colors from the prefix palette; prefer a strongly contrasting bell color. Both outlines use thin strokes in normal and thumbnail views.
 
 ## Orientation and placement
 
