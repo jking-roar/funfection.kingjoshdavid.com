@@ -5665,6 +5665,14 @@
           break;
         }
         case 'bell': {
+          // Choose a distinct palette color with the largest RGB separation
+          // from the ribbon, whose color is inherited from its attachment.
+          const rgb=c=>c.slice(1).match(/../g).map(v=>parseInt(v,16));
+          const base=rgb(attachment.color);
+          const distance=c=>rgb(c).reduce((sum,v,k)=>sum+(v-base[k])**2,0);
+          const bellColor=palette.filter(c=>c!==attachment.color)
+            .sort((a,b)=>distance(b)-distance(a))[0]
+            || (distance('#000000')>distance('#ffffff')?'#000000':'#ffffff');
           // Mostly straight ribbon runs joined by short circular fillets.
           // No broad one-piece C-shaped sweep or continuously curved S.
           const sign=shapeRng()<0.5?-1:1, stepped=shapeRng()<0.65;
@@ -5785,14 +5793,21 @@
               }
             }
             const [x,y]=best.c;placed.push({x,y,r:radius});
-            glyphBits.push('<g transform="translate('+p([x,y])+') rotate('+fmt(tilt)+')">');
-            let d='M'+p(mix(face.at(-1),face[0],0.5));
-            for(let j=0;j<face.length;j++)d+='Q'+p(face[j])+' '+p(mix(face[j],face[(j+1)%face.length],0.5));
-            path(d+'Z','none','currentColor',between(2.0,3.0));
-            if(shapeRng()<0.9){
-              const dots=shapeRng()<0.8?2:1;
-              for(let j=0;j<dots;j++)circle((j-(dots-1)/2)*rx*0.54,between(-1.4,1.4),between(1.05,1.65),'currentColor','none');
+            glyphBits.push('<g data-jingle-bell="true" transform="translate('+p([x,y])+') rotate('+fmt(tilt)+')">');
+            let d='M'+p(mix(face.at(-1),face[0],0.5)),interior=Infinity;
+            for(let j=0;j<face.length;j++){
+              const vertex=face[j],before=mix(face[(j+face.length-1)%face.length],vertex,0.5);
+              const after=mix(vertex,face[(j+1)%face.length],0.5);
+              d+='Q'+p(vertex)+' '+p(after);
+              // The entire quadratic lies within its control hull. Project
+              // that hull onto the radial axis to bound a safe interior disk.
+              const length=Math.hypot(...vertex);
+              const projection=q=>(q[0]*vertex[0]+q[1]*vertex[1])/length;
+              interior=Math.min(interior,projection(before),projection(vertex),projection(after));
             }
+            path(d+'Z','none',bellColor,between(2.0,3.0));
+            const offset=Math.min(2.4,interior*0.42),dotRadius=Math.min(1.4,interior*0.27);
+            for(const side of [-1,1])circle(side*offset,0,dotRadius,bellColor,'none');
             glyphBits.push('</g>');
           }
           break;
@@ -6289,6 +6304,7 @@
       /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && /data-trait="(?:Bumble|Doodle)"/.test(svg);
     const lobber = category === 'suffix' && svg.includes('data-trait="Lobber"');
+    const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
     const doodleThumbnail = thumbnail && category === 'suffix' && svg.includes('data-trait="Doodle"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
@@ -6302,8 +6318,9 @@
         const filled = /\bfill="(?!none")[^"]+"/.test(element);
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
-        if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix) return '';
-        const weight = lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
+        if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix && !jingle) return '';
+        const weight = jingle ? (thumbnail ? 0.72 : 1.05)
+          : lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
           : doodleThumbnail ? fmt(Math.min(1, width * 0.115))
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
