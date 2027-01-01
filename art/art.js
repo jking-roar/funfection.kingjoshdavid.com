@@ -141,6 +141,7 @@
   const suffixReferenceRotation = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5,
   };
   function suffixAttachmentDistribution(suffix) {
     const primary = suffixAttachmentKinds[suffix] || 'neutral';
@@ -212,6 +213,7 @@
       strength: profile.strength,
       rotation: referenceRotation !== undefined
         ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
+        : suffix === 'Doodle' ? rng() * 360 - 180
         : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
@@ -5346,28 +5348,140 @@
           break;
         }
         case 'doodle': {
-          const loops=integer(2,4), height=between(23,45), skew=between(-8,8);let d='M-40 0';for(let k=0;k<loops;k++){const x=-40+80*(k+1)/loops, side=k%2?1:-1;d+=`C${x+skew} ${side*height} ${x-80/loops-skew} ${side*height} ${x} 0`;}path(d);
+          const form = shapeRng(), width = between(5.6, 8.8);
+          const point = (x, y) => fmt(x) + ' ' + fmt(y);
+          let d;
+          if (form < 0.29) {
+            // Follow an incomplete rim with loose lobes and tight notches.
+            const count = integer(6, 9), extent = between(232, 323);
+            const step = extent / count, start = between(-155, 0);
+            const stretch = between(0.73, 1.25);
+            const rim = (angle, radius) => {
+              const [x, y] = polar(angle, radius);
+              return point(stretch * x, y);
+            };
+            let angle = start, radius = between(18, 34);
+            d = 'M' + rim(angle, radius);
+            for (let k = 1; k <= count; k++) {
+              const next = start + step * (k + between(-0.33, 0.33));
+              const nextRadius = k % 2 ? between(12, 29) : between(31, 46);
+              d += 'C' + rim(angle + (next - angle) * 0.28, radius * between(0.76, 1.38)) + ' '
+                + rim(next - (next - angle) * 0.24, nextRadius * between(0.81, 1.32)) + ' '
+                + rim(next, nextRadius);
+              angle = next;
+              radius = nextRadius;
+            }
+          } else {
+            const count = integer(3, 5), length = between(69, 94), step = length / count;
+            const loopAt = integer(0, count - 1);
+            const firstSide = shapeRng() < 0.5 ? -1 : 1;
+            let x = -length / 2, y = between(-18, 18);
+            d = 'M' + point(x, y);
+            for (let k = 0; k < count; k++) {
+              const nextX = -length / 2 + step * (k + 1);
+              const swing = firstSide * (k % 2 ? -1 : 1) * between(13, 34);
+              const nextY = swing * between(0.22, 0.92) + between(-8, 8);
+              if (form < 0.82 && (k === loopAt || shapeRng() < 0.37)) {
+                const curl = step * between(0.39, 0.84), shoulder = y + swing;
+                d += 'C' + point(x + curl * 0.5, y - swing * 0.12) + ' '
+                  + point(nextX + curl, shoulder) + ' ' + point(x + curl, shoulder);
+                d += 'C' + point(x - curl * 0.8, shoulder) + ' '
+                  + point(x + curl * between(0.04, 0.48), y - swing * 0.38) + ' '
+                  + point(nextX, nextY);
+              } else if (form >= 0.72 && shapeRng() < 0.55) {
+                d += 'L' + point(x + step * between(0.24, 0.68), y + swing)
+                  + 'Q' + point(nextX - step * 0.16, nextY + swing * 0.35) + ' ' + point(nextX, nextY);
+              } else {
+                d += 'C' + point(x + step * 0.16, y + swing * 0.82) + ' '
+                  + point(nextX - step * 0.31, nextY - swing * between(0.25, 0.71)) + ' '
+                  + point(nextX, nextY);
+              }
+              x = nextX;
+              y = nextY;
+            }
+          }
+          path(d, 'none', 'currentColor', width);
           break;
         }
         case 'flutter': {
-          const opening = between(16, 33);
-          const roundness = between(14, 34);
-          const asymmetry = between(0.83, 1.16) + n(-0.035, 0.035);
-          for (const side of [-1, 1]) {
-            const span = opening * (side === 1 ? asymmetry : 1);
-            path(
-              `M0 16C${fmt(side * span * 1.65)} 2 ${fmt(side * span)} ${fmt(-roundness - 14)} 0 -10`,
-            );
+          const count = integer(5, 8), spacing = between(122, 157) / (count - 1);
+          const skew = between(-11, 11), width = between(2.5, 4.0);
+          for (let k = 0; k < count; k++) {
+            const angle = skew + spacing * (k - (count - 1) / 2 + between(-0.12, 0.12));
+            const compact = shapeRng() < 0.36, hook = shapeRng() < 0.86;
+            const start = between(compact ? 27 : 13, compact ? 41 : 29);
+            const end = start + between(compact ? 12 : 24, compact ? 22 : 39);
+            const side = shapeRng() < 0.5 ? -1 : 1;
+            // Keep each curve and its hook inside its own angular slice.
+            const spread = Math.tan(spacing * Math.PI / 180 * 0.32);
+            const point = (radius, fraction) => {
+              const [x, y] = rotatePoint(angle, radius, radius * spread * fraction * side);
+              return fmt(x - 25) + ' ' + fmt(y);
+            };
+            const length = end - start;
+            let d = 'M' + point(start, between(-0.74, 0.21))
+              + 'C' + point(start + length * 0.37, between(-0.86, -0.23)) + ' '
+              + point(end - length * 0.32, between(-0.74, -0.41)) + ' ' + point(end - (hook ? 4 : 0), between(-0.36, 0.02));
+            if (hook) d += 'Q' + point(end + 6, 0.39) + ' ' + point(end - between(0, 7), between(0.57, 0.94));
+            path(d, 'none', 'currentColor', width * between(0.82, 1.10));
           }
-          line(0, -10, 0, 24);
           break;
         }
         case 'glimpse': {
-          const w=between(22,31), h=between(9,23), pupil=between(3,6);path(`M${-w} 0Q0 ${-h} ${w} 0`);circle(between(-w*.25,w*.25),-h*.15,pupil,'currentColor','none');
+          const lineStart = between(3, 10), lineEnd = between(30, 43), level = between(-12, -5);
+          const tilt = between(-4, 4), gap = between(7, 11), width = between(3.2, 4.3);
+          const point = (along, outward) => fmt(outward) + ' ' + fmt(along);
+          path('M' + point(lineStart, level) + 'Q' + point((lineStart + lineEnd) / 2, level + tilt * 0.3)
+            + ' ' + point(lineEnd, level + tilt), 'none', 'currentColor', width);
+          const upper = level + gap + Math.max(0, tilt);
+          const upperStart = lineStart + between(-2, 5), upperEnd = lineEnd + between(-6, 4);
+          path('M' + point(upperStart, upper) + 'Q' + point(upperStart + (upperEnd - upperStart) * between(0.35, 0.64), upper + between(19, 39))
+            + ' ' + point(upperEnd, upper + between(-2, 4)), 'none', 'currentColor', width * between(0.87, 1.07));
+          const sideEnd = Math.min(lineStart, upperStart) - gap;
+          const sideStart = sideEnd - between(29, 47);
+          const low = level + between(-9, 7), high = low + between(11, 37);
+          path('M' + point(sideStart, low + between(-5, 3)) + 'C' + point(sideStart + between(2, 12), high) + ' '
+            + point(sideEnd - between(3, 11), high + between(-8, 6)) + ' ' + point(sideEnd, low + between(-6, 5)),
+            'none', 'currentColor', width * between(0.88, 1.10));
           break;
         }
         case 'hiccup': {
-          const h=between(17,32), gap=between(5,10), w=between(6,11);path(`M-35 15h12m${gap} -10l${w} ${-h} ${w} ${h}m${gap} 10h12`);
+          const paired = shapeRng() < 0.29, spread = between(28, 30);
+          const count = paired ? 2 : 1;
+          const width = between(1.55, 2.45);
+          for (let cluster = 0; cluster < count; cluster++) {
+            const centerX = paired ? (cluster ? 1 : -1) * between(5, 10) : 0;
+            const centerY = paired ? (cluster ? 1 : -1) * spread : 0;
+            const arms = shapeRng() < 0.37 ? 4 : 3;
+            const weights = Array.from({length: arms}, () => between(0.67, 1.38));
+            const total = weights.reduce((a, b) => a + b, 0);
+            let start = between(-22, 46);
+            const scale = paired ? between(0.60, 0.65) : between(0.87, 1.15);
+            for (const weight of weights) {
+              const sector = 360 * weight / total;
+              const angle = start + sector * between(0.42, 0.58);
+              const gap = between(6, 13);
+              const spread = Math.tan(Math.min(31, sector * 0.29) * Math.PI / 180);
+              start += sector;
+              const point = (radius, sideways) => {
+                const [x, y] = rotatePoint(angle, radius, sideways);
+                return fmt(centerX + x * scale) + ' ' + fmt(centerY + y * scale);
+              };
+              const arm = side => {
+                const radius = gap + between(10, 24);
+                return point(radius, side * radius * spread * between(0.53, 0.98));
+              };
+              const elbow = Math.min(between(0.9, 3.7), gap * spread * 0.8);
+              const d = 'M' + arm(-1) + 'Q' + point(gap + between(3, 9), -elbow * 1.9) + ' '
+                + point(gap + elbow, -elbow) + 'Q' + point(gap - elbow, 0) + ' ' + point(gap + elbow, elbow)
+                + 'Q' + point(gap + between(4, 10), elbow * 1.8) + ' ' + arm(1);
+              path(d, 'none', 'currentColor', width * between(0.78, 1.12));
+              if (shapeRng() < 0.16) {
+                const [x, y] = polar(start, between(31, 38) * scale);
+                circle(centerX + x, centerY + y, between(1.05, 1.9), 'currentColor', 'none');
+              }
+            }
+          }
           break;
         }
         case 'bell': {
@@ -5737,8 +5851,8 @@
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
     const fineSuffix = category === 'suffix' &&
-      /data-trait="(?:Bouncer|Fizzle|Crackle)"/.test(svg);
-    const bumbleStroke = category === 'suffix' && svg.includes('data-trait="Bumble"');
+      /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
+    const boldSuffix = category === 'suffix' && /data-trait="(?:Bumble|Doodle)"/.test(svg);
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -5752,7 +5866,7 @@
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
         if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix) return '';
-        const weight = bumbleStroke ? fmt(thumbnail ? width * 0.27 : width * 0.52)
+        const weight = boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
           : category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
           ? (thumbnail ? 0.92 : weightedStroke ? Math.min(3, width * 0.65) : width >= 4 ? 2.2 : 1.75)

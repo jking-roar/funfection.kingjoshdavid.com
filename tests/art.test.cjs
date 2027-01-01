@@ -851,7 +851,9 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
   const referenceLimits = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5,
   };
+  const doodleQuadrants = new Set();
   for (const suffix of catalog.suffix) {
     for (let i = 0; i < 20; i++) {
       const profile = suffixAttachmentProfile(suffix, 'profile-' + i);
@@ -864,7 +866,10 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
         const a = p.attachment;
         assert.ok(family.attachments.includes(a));
         const limit = referenceLimits[suffix];
-        if (limit === undefined) {
+        if (suffix === 'Doodle') {
+          assert.ok(p.rotation >= -180 && p.rotation < 180);
+          doodleQuadrants.add(Math.floor((p.rotation + 180) / 90));
+        } else if (limit === undefined) {
           assert.ok(Math.abs(p.rotation - profile.orientation) <= a.rotationRange * profile.rotation + 1e-9);
         } else {
           assert.ok(Math.abs(p.rotation) <= Math.min(limit, a.rotationRange) + 1e-9);
@@ -873,6 +878,19 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
         assert.ok(Math.abs(p.outward / a.extent - profile.outward) <= a.jitter + 1e-9);
         assert.ok(Math.abs(p.tangent) <= a.extent * a.jitter * profile.tangent + 1e-9);
       }
+    }
+  }
+  assert.equal(doodleQuadrants.size, 4);
+});
+test('Glimpse keeps its three separate strokes in normal and thumbnail renders', () => {
+  const recipe = { ...base, family: 'Bloom', suffix: 'Glimpse', seed: 'orbit' };
+  for (const thumbnail of [false, true]) {
+    const svg = render(recipe, catalog, { thumbnail });
+    const marks = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+    assert.ok(marks.length > 0);
+    for (const [, glyph] of marks) {
+      assert.equal((glyph.match(/<path\b/g) || []).length, 3);
+      assert.doesNotMatch(glyph, /<circle\b/);
     }
   }
 });
