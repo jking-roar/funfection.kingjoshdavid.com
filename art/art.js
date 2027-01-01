@@ -5660,7 +5660,9 @@
           // A swinging ribbon with notched ends and independent little faces.
           const h=between(32,43), w=between(6,11), bend=between(11,22);
           const lean=between(-9,9), sign=shapeRng()<0.5?-1:1;
-          const x0=sign*bend+lean, x1=-sign*bend*between(0.65,1.2), x2=sign*bend*between(0.62,1.15)-lean;
+          const form=shapeRng();
+          const x0=sign*bend+lean, x1=-sign*bend*between(0.65,1.2),
+            x2=form<0.32?x1+sign*between(3,12):sign*bend*between(0.62,1.15)-lean;
           const p=(x,y)=>fmt(x)+' '+fmt(y);
           const notchTop=between(2,8), notchBottom=between(2,8);
           const d='M'+p(x0-w,-h)
@@ -5672,10 +5674,25 @@
             +'C'+p(x1-w,-h*0.48)+' '+p(x0-w+sign*8,-h*0.57)+' '+p(x0-w,-h)+'Z';
           path(d,'none','currentColor',between(2.6,3.5));
           const count=shapeRng()<0.35?3:2;
-          const positions=[[-sign, x0, -h*0.60],[sign,x1,h*0.08],[-sign,x2,h*0.68]];
+          const positions=[[-sign,-h*0.62],[sign,h*0.04],[-sign,h*0.68]];
+          // Sample the actual two cubic ribbon sides. Reserve the entire
+          // companion's vertical span, rather than placing it beside a knot.
+          const rim=[];
+          const sample=(a,b,c,d)=>{
+            for(let j=0;j<=40;j++){
+              const t=j/40,u=1-t;
+              rim.push(a.map((v,i)=>u*u*u*v+3*u*u*t*b[i]+3*u*t*t*c[i]+t*t*t*d[i]));
+            }
+          };
+          sample([x0+w*0.75,-h],[x0+w+sign*8,-h*0.51],[x1+w,-h*0.48],[x1+w,0]);
+          sample([x1+w,0],[x1+w,h*0.45],[x2+w+sign*5,h*0.43],[x2+w,h]);
+          sample([x2-w,h],[x2-w-sign*5,h*0.46],[x1-w,h*0.52],[x1-w,0]);
+          sample([x1-w,0],[x1-w,-h*0.48],[x0-w+sign*8,-h*0.57],[x0-w,-h]);
           for(let k=0;k<count;k++){
-            const [side,cx,cy]=positions[k], rx=between(7,11), ry=between(8,13);
-            const x=cx+side*(w+rx+between(5,9)), y=cy+between(-4,4);
+            const [side,cy]=positions[k], rx=between(7,11), ry=between(8,13);
+            const y=cy+between(-3,3), radius=Math.hypot(rx*1.15,ry*1.05);
+            const nearby=rim.filter(q=>Math.abs(q[1]-y)<radius+3).map(q=>q[0]*side);
+            const x=side*(Math.max(...nearby)+radius+between(4,7));
             const tilt=between(-35,35);
             glyphBits.push(`<g transform="translate(${fmt(x)} ${fmt(y)}) rotate(${fmt(tilt)})">`);
             const face='M'+p(-rx,0)+'C'+p(-rx,-ry*0.8)+' '+p(-rx*0.35,-ry)+' '+p(0,-ry*0.77)
@@ -5764,11 +5781,12 @@
           // with lane offsets keeps the strokes separate by construction.
           const count=shapeRng()<0.23?2:3, gap=between(11,17);
           const length=between(65,83), bend=between(10,19)*(shapeRng()<0.5?-1:1);
-          const lean=between(-8,8), phase=between(0.24,0.40);
+          const lean=between(-8,8), phase=between(0.24,0.40), shape=shapeRng();
           const p=(x,y)=>fmt(x)+' '+fmt(y);
-          const nodes=[[-length/2,-bend*0.65],[-length*phase,-bend*0.72],
-            [-length*0.12,-bend*0.22],[length*0.10,bend*0.25],
-            [length*0.29,bend*0.72],[length/2,bend*0.58]];
+          const nodes=[[-length/2,-bend*between(0.45,0.90)],[-length*phase,-bend*between(0.52,0.85)],
+            [-length*0.12,shape<0.35?-bend*0.75:-bend*between(0.10,0.40)],
+            [length*0.10,shape<0.35?bend*0.55:bend*between(0.12,0.45)],
+            [length*0.29,bend*between(0.55,0.92)],[length/2,bend*(shape<0.55?between(0.14,0.45):between(0.68,1.0))]];
           // Monotone x and shared y preserve clear lanes, including at hooks.
           const yAt=x=>{
             for(let j=0;j<nodes.length-1;j++){
@@ -5778,15 +5796,18 @@
             return nodes[nodes.length-1][1]+lean*x/length;
           };
           const width=between(3.0,4.3);
-          const lanes=[];
+          const lanes=[], strokeSamples=[];
           for(let k=0;k<count;k++){
             const offset=(k-(count-1)/2)*gap, start=-length/2+between(0,k===1?6:23),end=length/2-between(0,k===1?6:23);
             const xs=[start,...nodes.slice(1,-1).map(a=>a[0]).filter(x=>x>start+3&&x<end-3),end];
-            const drift=between(-1.3,1.3), ys=xs.map(x=>yAt(x)+offset+drift);
+            const drift=between(-1.3,1.3), ys=xs.map((x,j)=>yAt(x)+offset+drift+between(-1.5,1.5)+(j===0||j===xs.length-1?between(-1.2,1.2):0));
             let d='M'+p(xs[0],ys[0]);
             for(let j=1;j<xs.length;j++){
               const step=(xs[j]-xs[j-1])/3;
               d+='C'+p(xs[j-1]+step,ys[j-1])+' '+p(xs[j]-step,ys[j])+' '+p(xs[j],ys[j]);
+              for(let q=0;q<=20;q++){
+                const t=q/20;strokeSamples.push([xs[j-1]+3*step*t,ys[j-1]+(ys[j]-ys[j-1])*t*t*(3-2*t)]);
+              }
             }
             path(d,'none','currentColor',width*between(0.87,1.10));
             lanes.push({offset:offset+drift,start,end});
@@ -5797,7 +5818,8 @@
             const band=j%(count+1), x=-length/2+(j+0.5)*length/dots+between(-4,4);
             const offset=band===0?lanes[0].offset-gap*0.72:band===count?lanes[count-1].offset+gap*0.72:(lanes[band-1].offset+lanes[band].offset)/2;
             const y=yAt(x)+offset+between(-0.75,0.75),r=between(1.25,2.1);
-            if(placed.every(q=>Math.hypot(q[0]-x,q[1]-y)>q[2]+r+1)){
+            if(placed.every(q=>Math.hypot(q[0]-x,q[1]-y)>q[2]+r+1)&&
+              strokeSamples.every(q=>Math.hypot(q[0]-x,q[1]-y)>width*0.56+r+1)){
               circle(x,y,r,'currentColor','none');placed.push([x,y,r]);
             }
           }
