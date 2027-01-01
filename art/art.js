@@ -5657,45 +5657,49 @@
           break;
         }
         case 'bell': {
-          // Sweep variable-width sides around a smooth, seeded centerline.
-          const form=shapeRng(), sign=shapeRng()<0.5?-1:1;
-          const h=between(34,44), reach=between(25,42);
-          // Only L and S poses. In both cases the centerline moves
-          // monotonically along both axes, so it cannot curl back into a C.
-          const isL=form<0.48, span=reach*2;
-          const top=-h, bottom=isL?h*between(0.55,0.83):h*between(0.70,1.0);
-          let pts;
-          if(isL){
-            const x=-reach;
-            pts=[[x,top],
-              [x+span*between(0.00,0.055),top+(bottom-top)*between(0.57,0.80)],
-              [x+span*between(0.12,0.30),bottom-2],
-              [reach,bottom]];
-          }else{
-            // Parallel end tangents and a steeper middle create an S, with
-            // the paired control lengths bounding the minimum x derivative.
-            const advance=reach*between(1.42,1.74);
-            pts=[[-reach,top],
-              [-reach+advance,top+between(0,2.5)],
-              [reach-advance+reach*between(-0.035,0.035),bottom-between(0,2.5)],
-              [reach,bottom]];
-          }
-          pts=pts.map(([x,y])=>[sign*x,y]);
+          // Mostly straight ribbon runs joined by short circular fillets.
+          // No broad one-piece C-shaped sweep or continuously curved S.
+          const sign=shapeRng()<0.5?-1:1, stepped=shapeRng()<0.65;
           const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-          const [a,b,c,d]=pts;
-          const widths=[between(4,8),between(7,10),between(4,9)];
+          const angles=stepped
+            ? (shapeRng()<0.5?[between(1,12),between(76,89),between(2,17)]
+              :[between(77,89),between(1,14),between(72,89)])
+            :[between(77,89),between(1,13)];
+          const lengths=stepped?[between(32,45),between(40,52),between(34,48)]
+            :[between(48,65),between(40,61)];
+          const unit=a=>[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)];
+          const dirs=angles.map(unit),knots=[[0,0]];
+          for(let i=0;i<dirs.length;i++)knots.push(knots.at(-1).map((v,k)=>v+dirs[i][k]*lengths[i]));
+          const minX=0,minY=0,maxX=knots.at(-1)[0],maxY=knots.at(-1)[1];
+          const shift=q=>[sign*(q[0]-(minX+maxX)/2),q[1]-(minY+maxY)/2];
+          const pieces=[];
+          const line=(a,b,d)=>pieces.push({length:Math.hypot(b[0]-a[0],b[1]-a[1]),at:t=>({q:mix(a,b,t),u:d,r:Infinity})});
+          let cursor=knots[0];
+          for(let i=1;i<knots.length-1;i++){
+            const q=knots[i],u=dirs[i-1],v=dirs[i],turn=(angles[i]-angles[i-1])*Math.PI/180,side=Math.sign(turn);
+            const radius=between(10,15),trim=radius*Math.tan(Math.abs(turn)/2);
+            const pre=q.map((x,k)=>x-u[k]*trim),post=q.map((x,k)=>x+v[k]*trim);
+            line(cursor,pre,u);
+            const origin=[pre[0]-side*u[1]*radius,pre[1]+side*u[0]*radius];
+            const startAngle=Math.atan2(pre[1]-origin[1],pre[0]-origin[0]);
+            pieces.push({length:radius*Math.abs(turn),at:t=>{
+              const a=startAngle+t*turn,c=Math.cos(a),s=Math.sin(a);
+              return {q:[origin[0]+radius*c,origin[1]+radius*s],u:[-side*s,side*c],r:radius};
+            }});
+            cursor=post;
+          }
+          line(cursor,knots.at(-1),dirs.at(-1));
+          const total=pieces.reduce((sum,p)=>sum+p.length,0);
+          const widths=[between(4.0,6.1),between(5.8,8.0),between(4.1,6.5)];
           const center=[],directions=[],normals=[],halfWidths=[];
           for(let j=0;j<=32;j++){
-            const t=j/32,u=1-t;
-            const q=a.map((x,k)=>u*u*u*x+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]);
-            const v=a.map((x,k)=>3*u*u*(b[k]-x)+6*u*t*(c[k]-b[k])+3*t*t*(d[k]-c[k]));
-            const acc=a.map((x,k)=>6*u*(c[k]-2*b[k]+x)+6*t*(d[k]-2*c[k]+b[k]));
-            const len=Math.hypot(...v),unit=v.map(x=>x/len),normal=[-unit[1],unit[0]];
-            const radius=len**3/Math.max(0.001,Math.abs(v[0]*acc[1]-v[1]*acc[0]));
+            const t=j/32;let dist=t*total,index=0;
+            while(index<pieces.length-1&&dist>pieces[index].length){dist-=pieces[index].length;index++;}
+            const seg=pieces[index],sample=seg.at(Math.max(0,Math.min(1,dist/seg.length)));
+            const u=[sign*sample.u[0],sample.u[1]],n=[-u[1],u[0]];
             const width=t<0.5?widths[0]+(widths[1]-widths[0])*Math.sin(t*Math.PI):widths[2]+(widths[1]-widths[2])*Math.sin(t*Math.PI);
-            center.push(q);directions.push(unit);normals.push(normal);
-            // Never let an offset reach its center of curvature.
-            halfWidths.push(Math.min(width,radius*0.61));
+            center.push(shift(sample.q));directions.push(u);normals.push(n);
+            halfWidths.push(Math.min(width,sample.r*0.72));
           }
           // Smooth sudden changes in the curvature cap without increasing it.
           for(let j=1;j<halfWidths.length;j++)halfWidths[j]=Math.min(halfWidths[j],halfWidths[j-1]+0.7);
