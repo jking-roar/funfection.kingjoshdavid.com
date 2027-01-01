@@ -904,16 +904,32 @@ test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variat
         const paths = [...glyph.matchAll(/<path d="([^"]+)"/g)].map(([, path]) => path);
         if (suffix === 'Doodle') {
           assert.equal(paths.length, 1);
-          const ends = [...paths[0].matchAll(/[MCQL]([^MCQL]+)/g)]
-            .map(([, points]) => points.trim().split(/\s+/).slice(-2).join(' '));
+          const commands = [...paths[0].matchAll(/[MCQL]([^MCQL]+)/g)]
+            .map(([, points]) => points.trim().split(/\s+/).map(Number));
+          const ends = commands.map(points => points.slice(-2).join(' '));
           assert.ok(ends.length > 4);
-          assert.ok(new Set(ends).size < ends.length);
+          const closure = ends.findIndex((end, i) => i > 1 && end === ends[i - 2]);
+          assert.ok(closure > 1);
+          for (const join of [closure - 2, closure - 1, closure]) {
+            const node = commands[join].slice(-2);
+            const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
+            const outgoing = commands[join + 1].slice(0, 2).map((value, i) => value - node[i]);
+            const alignment = (incoming[0] * outgoing[0] + incoming[1] * outgoing[1])
+              / (Math.hypot(...incoming) * Math.hypot(...outgoing));
+            assert.ok(alignment > 0.995);
+          }
         } else if (suffix === 'Flitter') {
           assert.ok(paths.length >= 5);
-          const starts = paths.map(path => path.match(/^M([^CQ]+)/)[1].split(' ').map(Number));
-          for (let i = 1; i < starts.length; i++) {
-            assert.ok(starts[i][0] > starts[i - 1][0]);
-            assert.ok(starts[i][1] * starts[i - 1][1] < 0);
+          const stems = paths.map(path => {
+            const [, start, stem] = path.match(/^M([^C]+)C([^C]+)/);
+            const [x, y] = start.split(' ').map(Number);
+            const [endX, endY] = stem.split(' ').slice(-2).map(Number);
+            return { x, y, lean: Math.atan2(Math.abs(endY - y), endX - x) };
+          });
+          for (let i = 1; i < stems.length; i++) {
+            assert.ok(stems[i].x > stems[i - 1].x);
+            assert.ok(stems[i].y * stems[i - 1].y < 0);
+            assert.ok(stems[i].lean < stems[i - 1].lean);
           }
         } else {
           const dots = (glyph.match(/<circle\b/g) || []).length;

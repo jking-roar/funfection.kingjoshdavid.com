@@ -12,7 +12,7 @@ Catalog position: 11/50
 - Another outward-bowed line above the straight line.
 - The bowed lines curve away from the interior of the motif.
 - Preserve this relative arrangement when rotating the entire motif.
-- Randomize stroke lengths, bow depth, spacing, and slight irregularities in straightness.
+- Vary stroke lengths, spacing, and bow depth. Give the bowed lines uneven shoulders and small direction changes, and let the nearly straight line wobble slightly.
 - No intersections or closed shapes.
 
 This three-stroke arrangement is mandatory rather than an arbitrary collection of contour fragments.

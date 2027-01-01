@@ -5351,13 +5351,19 @@
           const form = shapeRng(), width = between(5.6, 8.8);
           const point = (x, y) => fmt(x) + ' ' + fmt(y);
           const pocket = (x, y, angle) => {
-            const height = between(16, 28), right = between(12, 24), left = between(10, 18);
+            const height = between(17, 29) * (shapeRng() < 0.5 ? -1 : 1);
+            const right = between(12, 24), left = between(11, 19);
+            const returnX = left * between(0.65, 0.86), returnY = height * between(0.20, 0.39);
             const at = (along, out) => {
               const [dx, dy] = rotatePoint(angle, along, out);
               return point(x + dx, y + dy);
             };
-            return 'C' + at(right * 0.8, 0) + ' ' + at(right, height * 0.82) + ' ' + at(0, height)
-              + 'C' + at(-left, height * 0.85) + ' ' + at(-left * 0.72, height * 0.12) + ' ' + point(x, y);
+            // Controls on either side of the crown share a tangent. Continue
+            // through the crossing along the return tangent of the loop.
+            const d = 'C' + at(right * 0.8, 0) + ' ' + at(right, height) + ' ' + at(0, height)
+              + 'C' + at(-left, height) + ' ' + at(-returnX, returnY) + ' ' + point(x, y);
+            const length = Math.hypot(returnX, returnY);
+            return { d, exit: distance => at(distance * returnX / length, -distance * returnY / length) };
           };
           let d;
           if (form < 0.29) {
@@ -5365,26 +5371,28 @@
             const count = integer(6, 9), extent = between(232, 323);
             const step = extent / count, start = between(-155, 0);
             const stretch = between(0.73, 1.25);
-            const rim = (angle, radius) => {
+            const rimPoint = (angle, radius) => {
               const [x, y] = polar(angle, radius);
-              return point(stretch * x, y);
+              return [stretch * x, y];
             };
+            const rim = (angle, radius) => point(...rimPoint(angle, radius));
             let angle = start, radius = between(18, 34);
+            let handle;
             d = 'M' + rim(angle, radius);
             for (let k = 1; k <= count; k++) {
               const next = start + step * (k + between(-0.33, 0.33));
               const nextRadius = k % 2 ? between(12, 29) : between(31, 46);
-              d += 'C' + rim(angle + (next - angle) * 0.28, radius * between(0.76, 1.38)) + ' '
-                + rim(next - (next - angle) * 0.24, nextRadius * between(0.81, 1.32)) + ' '
-                + rim(next, nextRadius);
+              const firstControl = rim(angle + (next - angle) * 0.28, radius * between(0.76, 1.38));
+              handle = rimPoint(next - (next - angle) * 0.24, nextRadius * between(0.81, 1.32));
+              d += 'C' + firstControl + ' ' + point(...handle) + ' ' + rim(next, nextRadius);
               angle = next;
               radius = nextRadius;
             }
-            const [rimX, y] = polar(angle, radius);
-            const x = stretch * rimX;
-            const [tailX, tailY] = polar(angle + between(15, 33), radius * between(0.7, 1.07));
-            d += pocket(x, y, angle - 62) + 'Q' + rim(angle + 10, radius + 7)
-              + ' ' + point(stretch * tailX, tailY);
+            const [x, y] = rimPoint(angle, radius);
+            const heading = Math.atan2(y - handle[1], x - handle[0]) * 180 / Math.PI;
+            const loop = pocket(x, y, heading);
+            d += loop.d + 'C' + loop.exit(between(7, 11)) + ' ' + rim(angle + 14, radius + 4)
+              + ' ' + rim(angle + between(22, 35), radius * between(0.72, 1.05));
           } else {
             const count = integer(3, 5), length = between(69, 94), step = length / count;
             const loopAt = integer(0, count - 1);
@@ -5397,9 +5405,13 @@
               const nextY = swing * between(0.22, 0.92) + between(-8, 8);
               if (k === loopAt || (form < 0.72 && shapeRng() < 0.26)) {
                 const loopX = x + step * between(0.34, 0.65), loopY = y + swing * between(0.19, 0.57);
-                d += 'Q' + point(x + step * 0.18, y - swing * 0.19) + ' ' + point(loopX, loopY)
-                  + pocket(loopX, loopY, Math.sign(swing) * between(26, 100))
-                  + 'Q' + point(nextX - step * 0.14, nextY + swing * 0.35) + ' ' + point(nextX, nextY);
+                const heading = Math.atan2(loopY - y, loopX - x) * 180 / Math.PI + between(-14, 14);
+                const [dx, dy] = polar(heading, between(4, 8));
+                const loop = pocket(loopX, loopY, heading);
+                d += 'C' + point(x + step * 0.18, y - swing * 0.19) + ' ' + point(loopX - dx, loopY - dy)
+                  + ' ' + point(loopX, loopY) + loop.d
+                  + 'C' + loop.exit(between(4, 9)) + ' ' + point(nextX - step * 0.14, nextY + swing * 0.35)
+                  + ' ' + point(nextX, nextY);
               } else if (form >= 0.72 && shapeRng() < 0.55) {
                 d += 'L' + point(x + step * between(0.24, 0.68), y + swing)
                   + 'Q' + point(nextX - step * 0.16, nextY + swing * 0.35) + ' ' + point(nextX, nextY);
@@ -5416,23 +5428,33 @@
           break;
         }
         case 'flutter': {
-          const count = integer(5, 8), rise = between(11.7, 14.5), width = between(2.5, 4.0);
+          const count = integer(5, 8), width = between(2.5, 4.0);
           const firstSide = shapeRng() < 0.5 ? -1 : 1;
+          const starts = [0];
+          for (let k = 1; k < count; k++) {
+            const rise = (10.5 + 5.8 * k / (count - 1)) * between(0.69, 1.32);
+            starts.push(starts[k - 1] + rise);
+          }
+          const offset = starts[count - 1] / 2 + 9;
+          const lowest = between(68, 83), highest = between(7, 18);
           for (let k = 0; k < count; k++) {
             const compact = shapeRng() < 0.36, hook = shapeRng() < 0.86;
-            const start = rise * (k - (count - 1) / 2) - 8 + between(-0.85, 0.85);
-            const length = between(compact ? 8 : 12, compact ? 12 : 16);
-            const base = between(5, 12), reach = base + between(8, 20);
+            const level = k / (count - 1);
+            const lean = lowest + (highest - lowest) * level + between(-2.2, 2.2);
+            const [riseUnit, spreadUnit] = polar(lean, 1);
+            const clearance = k + 2 < count ? starts[k + 2] - starts[k] - 6 : 34;
+            const length = Math.min(between(compact ? 14 : 24, compact ? 22 : 34), clearance / riseUnit);
+            const rise = length * riseUnit, spread = length * spreadUnit;
+            const base = between(9, 15) - 6 * level, reach = base + spread;
             const side = k % 2 === 0 ? firstSide : -firstSide;
-            const point = (height, lateral) => fmt(start + height) + ' ' + fmt(side * lateral);
-            // The rise is larger than half the stroke's height, leaving space
-            // between subsequent marks on the same side.
+            const point = (height, lateral) => fmt(starts[k] - offset + height) + ' ' + fmt(side * lateral);
             let d = 'M' + point(0, base)
-              + 'C' + point(length * between(0.18, 0.46), base + between(0, 6)) + ' '
-              + point(length * between(0.43, 0.81), reach - between(3, 9)) + ' ' + point(length, reach);
-            if (hook) d += 'C' + point(length + 4, reach + 2) + ' '
-              + point(length + 5, reach + between(8, 13))
-              + ' ' + point(length - between(2, 5), reach + between(9, 14));
+              + 'C' + point(rise * between(0.36, 0.55), base + spread * between(0.02, 0.21)) + ' '
+              + point(rise * between(0.76, 0.92), reach - spread * between(0.18, 0.43)) + ' '
+              + point(rise, reach);
+            if (hook) d += 'C' + point(rise + 2.8, reach + between(2.1, 4.7)) + ' '
+              + point(rise + 4, reach + between(6, 10))
+              + ' ' + point(rise - Math.min(rise * 0.49, between(2.6, 5.3)), reach + between(6, 11));
             path(d, 'none', 'currentColor', width * between(0.82, 1.10));
           }
           break;
@@ -5441,17 +5463,29 @@
           const lineStart = between(3, 10), lineEnd = between(30, 43), level = between(-12, -5);
           const tilt = between(-4, 4), gap = between(7, 11), width = between(3.2, 4.3);
           const point = (along, outward) => fmt(outward) + ' ' + fmt(along);
-          path('M' + point(lineStart, level) + 'Q' + point((lineStart + lineEnd) / 2, level + tilt * 0.3)
-            + ' ' + point(lineEnd, level + tilt), 'none', 'currentColor', width);
+          const lineLength = lineEnd - lineStart;
+          path('M' + point(lineStart, level) + 'L' + point(lineStart + lineLength * between(0.20, 0.39), level + between(-2, 2))
+            + 'L' + point(lineStart + lineLength * between(0.57, 0.81), level + tilt * 0.67 + between(-2, 1.8))
+            + 'L' + point(lineEnd, level + tilt), 'none', 'currentColor', width);
           const upper = level + gap + Math.max(0, tilt);
           const upperStart = lineStart + between(-2, 5), upperEnd = lineEnd + between(-6, 4);
-          path('M' + point(upperStart, upper) + 'Q' + point(upperStart + (upperEnd - upperStart) * between(0.35, 0.64), upper + between(19, 39))
-            + ' ' + point(upperEnd, upper + between(-2, 4)), 'none', 'currentColor', width * between(0.87, 1.07));
+          const eyebrow = (start, end, begin, finish, height, peak) => {
+            const along = t => start + (end - start) * t;
+            const shoulder = peak + between(0.08, 0.22);
+            return 'M' + point(start, begin)
+              + 'L' + point(along(peak * between(0.38, 0.66)), begin + height * between(0.37, 0.74))
+              + 'Q' + point(along(peak * 0.94), begin + height * between(0.87, 1.19)) + ' '
+              + point(along(peak), begin + height)
+              + 'L' + point(along(shoulder), begin + height * between(0.73, 1.05))
+              + 'Q' + point(along(between(Math.max(0.82, shoulder), 0.96)), finish + height * between(0.43, 0.77))
+              + ' ' + point(end, finish);
+          };
+          path(eyebrow(upperStart, upperEnd, upper, upper + between(-2, 4), between(10, 23), between(0.39, 0.64)),
+            'none', 'currentColor', width * between(0.87, 1.07));
           const sideEnd = Math.min(lineStart, upperStart) - gap;
           const sideStart = sideEnd - between(29, 47);
-          const low = level + between(-9, 7), high = low + between(11, 37);
-          path('M' + point(sideStart, low + between(-5, 3)) + 'C' + point(sideStart + between(2, 12), high) + ' '
-            + point(sideEnd - between(3, 11), high + between(-8, 6)) + ' ' + point(sideEnd, low + between(-6, 5)),
+          const low = level + between(-9, 7);
+          path(eyebrow(sideStart, sideEnd, low + between(-5, 3), low + between(-8, 5), between(9, 23), between(0.41, 0.72)),
             'none', 'currentColor', width * between(0.88, 1.10));
           break;
         }

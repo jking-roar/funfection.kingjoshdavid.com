@@ -8,7 +8,7 @@ Catalog position: 9/50
 
 - Bold, continuous freeform scribbles with rounded endpoints.
 - Combine irregular loops, zigzags, sweeping curves, and lobes.
-- Include at least one tight loop that forms an enclosed pocket. Continue out of the loop into irregular bends on the same stroke.
+- Include at least one tight loop that forms an enclosed pocket. Keep the loop and its entry and exit tangents smooth, then continue into irregular bends on the same stroke.
 - Mix rounded and angular turns within individual motifs.
 - Randomize stroke length, complexity, proportions.
 - Avoid recognizable symbols or predetermined shapes.
