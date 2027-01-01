@@ -5366,12 +5366,16 @@
               const loft = loopSide * reach * between(0.29, 0.35) * (1 + pitch * pitch);
               const returnX = between(5, 7), returnY = loopSide * between(1.2, 2.6);
               const entry = 7.5;
+              const entryY = -loft * between(0.24, 0.40);
+              const cuspX = reach * between(0.53, 0.72);
+              const cuspY = -loft * between(0.85, 1.08);
               const localY = (x, y) => anchorY + pitch * x + y;
               const local = (x, y) => point(anchorX + x, localY(x, y));
               const approach = (anchorX - entry - cursorX) * 0.36;
               d += 'C' + point(cursorX + approach, cursorY + slope * approach)
-                + ' ' + local(-entry - approach, 0) + ' ' + local(-entry, 0)
-                + 'C' + local(-entry * 2 / 3, 0) + ' ' + local(-entry / 3, 0) + ' ' + local(0, 0);
+                + ' ' + local(-entry - approach, entryY - loft * 0.24) + ' ' + local(-entry, entryY)
+                + 'C' + local(-entry * 2 / 3, entryY + loft * 0.24 * entry / (3 * approach))
+                + ' ' + local(-entry / 3, 0) + ' ' + local(0, 0);
               // Keep the loop in one half-plane and route the continuing stroke
               // through the other one until it has passed the rounded far end.
               d += 'C' + local(reach * 0.40, 0) + ' ' + local(reach * 0.95, loft * 0.04)
@@ -5381,10 +5385,13 @@
                 + 'C' + local(reach * 0.16, loft * 0.98) + ' ' + local(-returnX, returnY)
                 + ' ' + local(0, 0);
               const exitX = reach + between(5, 10);
-              const exitY = -loft * between(0.52, 0.81);
+              const exitY = -loft * between(0.30, 0.55);
               const exitHandle = exitX * between(0.12, 0.18);
               const exitControlY = exitY - loft * between(0.09, 0.33);
-              d += 'C' + local(returnX * 1.45, -returnY * 1.45)
+              // Keep the change of direction sharp at the cusp on the far side.
+              d += 'C' + local(returnX * 1.35, -returnY * 1.35)
+                + ' ' + local(cuspX - 3, cuspY + loft * 0.45) + ' ' + local(cuspX, cuspY)
+                + 'C' + local(cuspX + 3, cuspY + loft * 0.52)
                 + ' ' + local(exitX - exitHandle, exitControlY) + ' ' + local(exitX, exitY);
               cursorX = anchorX + exitX;
               cursorY = localY(exitX, exitY);

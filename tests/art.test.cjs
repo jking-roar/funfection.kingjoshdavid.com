@@ -933,11 +933,20 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             assert.ok(Math.abs(crown) / span >= 0.20 && Math.abs(crown) / span <= 0.44);
             const controls = coords => coords.filter((_, i) => i % 2 === 0).map((x, i) => [x, coords[i * 2 + 1]]);
             const loop = commands.slice(closure - 2, closure + 1).flatMap(controls);
-            const departure = controls(commands[closure + 1]);
+            const beforeCusp = controls(commands[closure + 1]);
+            const afterCusp = controls(commands[closure + 2]);
+            const departure = [...beforeCusp, ...afterCusp];
             const sign = Math.sign(crown);
             // A Bézier stays inside the convex hull of its control points.
             assert.ok(loop.every(point => sign * distance(point) >= -0.03));
             assert.ok(departure.every(point => sign * distance(point) < 0));
+            const cusp = beforeCusp.at(-1);
+            const towardCusp = cusp.map((x, i) => x - beforeCusp[1][i]);
+            const awayFromCusp = afterCusp[0].map((x, i) => x - cusp[i]);
+            const cuspAlignment = (towardCusp[0] * awayFromCusp[0] + towardCusp[1] * awayFromCusp[1])
+              / (Math.hypot(...towardCusp) * Math.hypot(...awayFromCusp));
+            assert.ok(cuspAlignment < 0.45);
+            assert.ok(Math.abs(distance(cusp)) > Math.abs(crown) * 0.82);
             assert.ok(Math.min(...loop.map(([x]) => x)) > previousRight);
             previousRight = Math.max(...loop.map(([x]) => x));
             assert.ok(departure.at(-1)[0] > previousRight);

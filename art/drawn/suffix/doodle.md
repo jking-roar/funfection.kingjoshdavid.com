@@ -8,7 +8,7 @@ Catalog position: 9/50
 
 - Bold, continuous freeform scribbles with rounded endpoints.
 - Combine irregular loops, zigzags, sweeping curves, and lobes.
-- Use a single open stroke with at least one pronounced return. A looping sweep draws squat pockets as part of the same stroke. Follow the pen’s direction of travel smoothly into and out of each loop. Place each pocket on one side of the meander and route the stroke outside the pocket after the shallow crossing. Give neighboring loops room and use a slightly lighter stroke in the looped form to preserve the openings. Other shapes make deep inward folds around an open rim or tight switchbacks around an open contour.
+- Use a single open stroke with at least one pronounced return. A looping sweep draws squat pockets as part of the same stroke. Plan each pocket before tracing the meander so the approach sweeps toward it at an angle. Follow the pen’s direction of travel smoothly into and out of the loop. After the shallow crossing, route the stroke outside the opening and make a visible cusp on the side opposite the loop. Give neighboring loops room and use a slightly lighter stroke in the looped form to preserve the openings. Other shapes make deep inward folds around an open rim or tight switchbacks around an open contour.
 - Mix rounded and angular turns within individual motifs.
 - Randomize stroke length, complexity, proportions.
 - Avoid recognizable symbols or predetermined shapes.
