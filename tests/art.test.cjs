@@ -911,6 +911,32 @@ test('Glimpse has three detached, smooth strokes with single-crested arches', ()
     }
   }
 });
+test('Jingle uses thin contrasting outlines and two dots per bell', () => {
+  for (const thumbnail of [false, true]) {
+    for (const prefix of catalog.prefix) {
+      for (let i = 0; i < 4; i++) {
+        const svg = render({ ...base, prefix, family: 'Tizzy', suffix: 'Jingle', seed: 'jingle-' + i }, catalog, { thumbnail });
+        const width = 'stroke-width="' + (thumbnail ? 0.72 : 1.05) + '"';
+        const motifs = [...svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]* color="([^"]+)">([^]*?)<\/g><\/g><\/g>/g)];
+        assert.ok(motifs.length > 0);
+        for (const [, ribbonColor, glyph] of motifs) {
+          const ribbon = glyph.slice(0, glyph.indexOf('<g data-jingle-bell'));
+          assert.ok(ribbon.includes('stroke="currentColor"') && ribbon.includes(width));
+          const bells = [...glyph.matchAll(/<g data-jingle-bell="true"[^>]*>([^]*?)(?:<\/g>|$)/g)];
+          assert.ok(bells.length >= 2 && bells.length <= 3);
+          for (const [, bell] of bells) {
+            const outline = bell.match(/<path[^>]*stroke="([^"]+)"[^>]*>/);
+            assert.ok(outline && outline[0].includes(width));
+            assert.notEqual(outline[1], ribbonColor);
+            const dots = [...bell.matchAll(/<circle[^>]*r="([\d.]+)" fill="([^"]+)" stroke="none"/g)];
+            assert.equal(dots.length, 2);
+            assert.ok(dots.every(dot => Number(dot[1]) > 0 && dot[2] === outline[1]));
+          }
+        }
+      }
+    }
+  }
+});
 test('Doodle returns, Flitter detached strokes, and Hiccup dots survive seeded variation', () => {
   let loopedDoodles = 0, openDoodles = 0;
   for (const suffix of ['Doodle', 'Flitter', 'Hiccup']) {
