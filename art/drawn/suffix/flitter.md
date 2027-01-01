@@ -8,12 +8,12 @@ Catalog position: 10/50
 
 - Loose clusters of detached, curved strokes.
 - Most strokes terminate in a small hook or curl at one end.
-- Arrange strokes in loosely radiating or fanning patterns.
+- Alternate left and right of the local outward axis. Start each successive stroke farther from the virus surface.
 - Vary stroke length, curvature, hook direction, and spacing.
 - Mix elongated sweeping strokes with compact, rounded hooks.
 - No intersections or closed loops.
 - Maintain moderate stroke thickness with rounded endpoints.
-- Unlike Wiggle, neighboring strokes diverge rather than run parallel.
+- Vary the outward reach and lean of neighboring strokes so they read as distinct marks.
 
 ## Orientation and placement
 

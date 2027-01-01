@@ -894,6 +894,35 @@ test('Glimpse keeps its three separate strokes in normal and thumbnail renders',
     }
   }
 });
+test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variation', () => {
+  for (const suffix of ['Doodle', 'Flitter', 'Hiccup']) {
+    for (const seed of ['orbit', 'fleck', 'linen', 'haze']) {
+      const svg = render({ ...base, family: 'Bloom', suffix, seed }, catalog, { thumbnail: true });
+      const marks = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+      assert.ok(marks.length > 0);
+      for (const [, glyph] of marks) {
+        const paths = [...glyph.matchAll(/<path d="([^"]+)"/g)].map(([, path]) => path);
+        if (suffix === 'Doodle') {
+          assert.equal(paths.length, 1);
+          const ends = [...paths[0].matchAll(/[MCQL]([^MCQL]+)/g)]
+            .map(([, points]) => points.trim().split(/\s+/).slice(-2).join(' '));
+          assert.ok(ends.length > 4);
+          assert.ok(new Set(ends).size < ends.length);
+        } else if (suffix === 'Flitter') {
+          assert.ok(paths.length >= 5);
+          const starts = paths.map(path => path.match(/^M([^CQ]+)/)[1].split(' ').map(Number));
+          for (let i = 1; i < starts.length; i++) {
+            assert.ok(starts[i][0] > starts[i - 1][0]);
+            assert.ok(starts[i][1] * starts[i - 1][1] < 0);
+          }
+        } else {
+          const dots = (glyph.match(/<circle\b/g) || []).length;
+          assert.ok(dots >= 1 && dots <= 3);
+        }
+      }
+    }
+  }
+});
 test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () => {
   for (const suffix of ['Fizzle', 'Crackle']) {
     const counts = (svg) => [...svg.matchAll(/<g [^>]*data-adornment-radius="[^"]+"[^>]*>((?:<path[^>]*\/>)+)<\/g>/g)]

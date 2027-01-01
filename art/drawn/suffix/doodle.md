@@ -8,12 +8,12 @@ Catalog position: 9/50
 
 - Bold, continuous freeform scribbles with rounded endpoints.
 - Combine irregular loops, zigzags, sweeping curves, and lobes.
-- Self-intersections and enclosed pockets are permitted but not required.
+- Include at least one tight loop that forms an enclosed pocket. Continue out of the loop into irregular bends on the same stroke.
 - Mix rounded and angular turns within individual motifs.
 - Randomize stroke length, complexity, proportions.
 - Avoid recognizable symbols or predetermined shapes.
 - Maintain relatively consistent stroke thickness throughout each doodle.
-- Unlike Bumble, allow multiple changes in direction and considerably more complexity.
+- Use uneven changes in direction and scale. An unbroken wave, a simple hooked sweep, or a zigzag alone does not qualify as a Doodle.
 
 ## Orientation and placement
 

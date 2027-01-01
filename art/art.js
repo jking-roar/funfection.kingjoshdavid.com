@@ -5350,6 +5350,15 @@
         case 'doodle': {
           const form = shapeRng(), width = between(5.6, 8.8);
           const point = (x, y) => fmt(x) + ' ' + fmt(y);
+          const pocket = (x, y, angle) => {
+            const height = between(16, 28), right = between(12, 24), left = between(10, 18);
+            const at = (along, out) => {
+              const [dx, dy] = rotatePoint(angle, along, out);
+              return point(x + dx, y + dy);
+            };
+            return 'C' + at(right * 0.8, 0) + ' ' + at(right, height * 0.82) + ' ' + at(0, height)
+              + 'C' + at(-left, height * 0.85) + ' ' + at(-left * 0.72, height * 0.12) + ' ' + point(x, y);
+          };
           let d;
           if (form < 0.29) {
             // Follow an incomplete rim with loose lobes and tight notches.
@@ -5371,6 +5380,11 @@
               angle = next;
               radius = nextRadius;
             }
+            const [rimX, y] = polar(angle, radius);
+            const x = stretch * rimX;
+            const [tailX, tailY] = polar(angle + between(15, 33), radius * between(0.7, 1.07));
+            d += pocket(x, y, angle - 62) + 'Q' + rim(angle + 10, radius + 7)
+              + ' ' + point(stretch * tailX, tailY);
           } else {
             const count = integer(3, 5), length = between(69, 94), step = length / count;
             const loopAt = integer(0, count - 1);
@@ -5381,13 +5395,11 @@
               const nextX = -length / 2 + step * (k + 1);
               const swing = firstSide * (k % 2 ? -1 : 1) * between(13, 34);
               const nextY = swing * between(0.22, 0.92) + between(-8, 8);
-              if (form < 0.82 && (k === loopAt || shapeRng() < 0.37)) {
-                const curl = step * between(0.39, 0.84), shoulder = y + swing;
-                d += 'C' + point(x + curl * 0.5, y - swing * 0.12) + ' '
-                  + point(nextX + curl, shoulder) + ' ' + point(x + curl, shoulder);
-                d += 'C' + point(x - curl * 0.8, shoulder) + ' '
-                  + point(x + curl * between(0.04, 0.48), y - swing * 0.38) + ' '
-                  + point(nextX, nextY);
+              if (k === loopAt || (form < 0.72 && shapeRng() < 0.26)) {
+                const loopX = x + step * between(0.34, 0.65), loopY = y + swing * between(0.19, 0.57);
+                d += 'Q' + point(x + step * 0.18, y - swing * 0.19) + ' ' + point(loopX, loopY)
+                  + pocket(loopX, loopY, Math.sign(swing) * between(26, 100))
+                  + 'Q' + point(nextX - step * 0.14, nextY + swing * 0.35) + ' ' + point(nextX, nextY);
               } else if (form >= 0.72 && shapeRng() < 0.55) {
                 d += 'L' + point(x + step * between(0.24, 0.68), y + swing)
                   + 'Q' + point(nextX - step * 0.16, nextY + swing * 0.35) + ' ' + point(nextX, nextY);
@@ -5404,25 +5416,23 @@
           break;
         }
         case 'flutter': {
-          const count = integer(5, 8), spacing = between(122, 157) / (count - 1);
-          const skew = between(-11, 11), width = between(2.5, 4.0);
+          const count = integer(5, 8), rise = between(11.7, 14.5), width = between(2.5, 4.0);
+          const firstSide = shapeRng() < 0.5 ? -1 : 1;
           for (let k = 0; k < count; k++) {
-            const angle = skew + spacing * (k - (count - 1) / 2 + between(-0.12, 0.12));
             const compact = shapeRng() < 0.36, hook = shapeRng() < 0.86;
-            const start = between(compact ? 27 : 13, compact ? 41 : 29);
-            const end = start + between(compact ? 12 : 24, compact ? 22 : 39);
-            const side = shapeRng() < 0.5 ? -1 : 1;
-            // Keep each curve and its hook inside its own angular slice.
-            const spread = Math.tan(spacing * Math.PI / 180 * 0.32);
-            const point = (radius, fraction) => {
-              const [x, y] = rotatePoint(angle, radius, radius * spread * fraction * side);
-              return fmt(x - 25) + ' ' + fmt(y);
-            };
-            const length = end - start;
-            let d = 'M' + point(start, between(-0.74, 0.21))
-              + 'C' + point(start + length * 0.37, between(-0.86, -0.23)) + ' '
-              + point(end - length * 0.32, between(-0.74, -0.41)) + ' ' + point(end - (hook ? 4 : 0), between(-0.36, 0.02));
-            if (hook) d += 'Q' + point(end + 6, 0.39) + ' ' + point(end - between(0, 7), between(0.57, 0.94));
+            const start = rise * (k - (count - 1) / 2) - 8 + between(-0.85, 0.85);
+            const length = between(compact ? 8 : 12, compact ? 12 : 16);
+            const base = between(5, 12), reach = base + between(8, 20);
+            const side = k % 2 === 0 ? firstSide : -firstSide;
+            const point = (height, lateral) => fmt(start + height) + ' ' + fmt(side * lateral);
+            // The rise is larger than half the stroke's height, leaving space
+            // between subsequent marks on the same side.
+            let d = 'M' + point(0, base)
+              + 'C' + point(length * between(0.18, 0.46), base + between(0, 6)) + ' '
+              + point(length * between(0.43, 0.81), reach - between(3, 9)) + ' ' + point(length, reach);
+            if (hook) d += 'C' + point(length + 4, reach + 2) + ' '
+              + point(length + 5, reach + between(8, 13))
+              + ' ' + point(length - between(2, 5), reach + between(9, 14));
             path(d, 'none', 'currentColor', width * between(0.82, 1.10));
           }
           break;
@@ -5446,29 +5456,33 @@
           break;
         }
         case 'hiccup': {
-          const paired = shapeRng() < 0.29, spread = between(28, 30);
+          const paired = shapeRng() < 0.29, spread = between(20, 22);
           const count = paired ? 2 : 1;
           const width = between(1.55, 2.45);
+          const extraDots = shapeRng() < 0.58 ? 0 : paired ? 1 : integer(1, 2);
+          const extraCluster = paired ? integer(0, 1) : 0;
           for (let cluster = 0; cluster < count; cluster++) {
-            const centerX = paired ? (cluster ? 1 : -1) * between(5, 10) : 0;
+            const centerX = paired ? (cluster ? 1 : -1) * between(4, 7) : 0;
             const centerY = paired ? (cluster ? 1 : -1) * spread : 0;
             const arms = shapeRng() < 0.37 ? 4 : 3;
             const weights = Array.from({length: arms}, () => between(0.67, 1.38));
             const total = weights.reduce((a, b) => a + b, 0);
             let start = between(-22, 46);
             const scale = paired ? between(0.60, 0.65) : between(0.87, 1.15);
+            const dotAngles = [];
             for (const weight of weights) {
               const sector = 360 * weight / total;
               const angle = start + sector * between(0.42, 0.58);
-              const gap = between(6, 13);
+              const gap = between(3.8, 6.5);
               const spread = Math.tan(Math.min(31, sector * 0.29) * Math.PI / 180);
               start += sector;
+              dotAngles.push(start);
               const point = (radius, sideways) => {
                 const [x, y] = rotatePoint(angle, radius, sideways);
                 return fmt(centerX + x * scale) + ' ' + fmt(centerY + y * scale);
               };
               const arm = side => {
-                const radius = gap + between(10, 24);
+                const radius = gap + between(8, 16);
                 return point(radius, side * radius * spread * between(0.53, 0.98));
               };
               const elbow = Math.min(between(0.9, 3.7), gap * spread * 0.8);
@@ -5476,10 +5490,12 @@
                 + point(gap + elbow, -elbow) + 'Q' + point(gap - elbow, 0) + ' ' + point(gap + elbow, elbow)
                 + 'Q' + point(gap + between(4, 10), elbow * 1.8) + ' ' + arm(1);
               path(d, 'none', 'currentColor', width * between(0.78, 1.12));
-              if (shapeRng() < 0.16) {
-                const [x, y] = polar(start, between(31, 38) * scale);
-                circle(centerX + x, centerY + y, between(1.05, 1.9), 'currentColor', 'none');
-              }
+            }
+            const dots = 1 + (cluster === extraCluster ? extraDots : 0);
+            for (let k = 0; k < dots; k++) {
+              const angle = dotAngles.splice(integer(0, dotAngles.length - 1), 1)[0];
+              const [x, y] = polar(angle, between(24, 29) * scale);
+              circle(centerX + x, centerY + y, between(1.45, 2.15), 'currentColor', 'none');
             }
           }
           break;
