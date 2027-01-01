@@ -894,8 +894,7 @@ test('Glimpse keeps its three separate strokes in normal and thumbnail renders',
     }
   }
 });
-test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variation', () => {
-  let innerUplifts = 0, outerSweeps = 0;
+test('Doodle returns, Flitter detached strokes, and Hiccup dots survive seeded variation', () => {
   let loopedDoodles = 0, openDoodles = 0;
   for (const suffix of ['Doodle', 'Flitter', 'Hiccup']) {
     for (const seed of ['orbit', 'fleck', 'linen', 'haze']) {
@@ -960,28 +959,8 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             }
           }
         } else if (suffix === 'Flitter') {
-          assert.ok(paths.length >= 5);
-          const stems = paths.map(path => {
-            const [, start, stem] = path.match(/^M([^C]+)C([^C]+)/);
-            const [x, y] = start.split(' ').map(Number);
-            const [endX, endY] = stem.split(' ').slice(-2).map(Number);
-            return { x, y, lean: Math.atan2(Math.abs(endY - y), endX - x) };
-          });
-          for (let i = 1; i < stems.length; i++) {
-            assert.ok(stems[i].x > stems[i - 1].x);
-            assert.ok(stems[i].y * stems[i - 1].y < 0);
-          }
-          let previousSweep = Infinity;
-          for (const [i, stem] of stems.entries()) {
-            if (i / (stems.length - 1) < 0.55 && Math.abs(stem.y) < 5.81) {
-              assert.ok(stem.lean < Math.PI / 10);
-              innerUplifts++;
-            } else {
-              assert.ok(stem.lean < previousSweep);
-              previousSweep = stem.lean;
-              if (stem.lean > Math.PI / 3) outerSweeps++;
-            }
-          }
+          assert.ok(paths.length >= 5 && paths.length <= 7);
+          for (const d of paths) assert.match(d, /^M[^C]+(?:C[^C]+)+$/);
         } else {
           const dots = (glyph.match(/<circle\b/g) || []).length;
           assert.ok(dots >= 1 && dots <= 3);
@@ -989,7 +968,6 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
       }
     }
   }
-  assert.ok(innerUplifts > 0 && outerSweeps > 0);
   assert.ok(loopedDoodles > 0 && openDoodles > 0);
 });
 test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () => {
@@ -1080,4 +1058,62 @@ test('weighted attachment profiles follow token probabilities and vary strength'
     ['close', 15],
     ['neutral', 5],
   ]);
+});
+
+test('Flitter varies curvature and arrangement without touching neighboring marks', () => {
+  const counts = new Set(), turns = new Set();
+  let irregular = 0, sameSide = 0, curved = 0, marks = 0;
+  for (let seed = 0; seed < 80; seed++) {
+    const recipe = { ...base, family: 'Bloom', suffix: 'Flitter', seed: 'flitter-' + seed };
+    const svg = render(recipe, catalog);
+    assert.equal(svg, render(recipe, catalog));
+    assert.doesNotMatch(svg, /NaN|Infinity|undefined/);
+    const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+    assert.ok(glyphs.length);
+    for (const [, glyph] of glyphs) {
+      const strokes = [...glyph.matchAll(/<path d="([^"]+)"[^>]*stroke-width="([^"]+)"/g)].map(([, d, w]) => {
+        const commands = [...d.matchAll(/([MC])([^MC]+)/g)].map(([, c, p]) =>
+          [c, p.trim().split(/\s+/).map(Number)]);
+        assert.equal(commands[0][0], 'M');
+        const start = commands[0][1], points = [start];
+        let last = start, previous, totalTurn = 0;
+        for (const [c, p] of commands.slice(1)) {
+          assert.equal(c, 'C');
+          const a = p.slice(0,2), b = p.slice(2,4), end = p.slice(4);
+          const t0 = a.map((v,i) => v-last[i]), t1 = end.map((v,i) => v-b[i]);
+          if (previous) {
+            const cosine = (previous[0]*t0[0]+previous[1]*t0[1])/(Math.hypot(...previous)*Math.hypot(...t0));
+            assert.ok(cosine > 0.995, 'tangent continuity');
+          }
+          const turn = Math.atan2(t0[0]*t1[1]-t0[1]*t1[0],t0[0]*t1[0]+t0[1]*t1[1]);
+          totalTurn += Math.abs(turn);
+          if (Math.abs(turn)>0.15) turns.add(Math.sign(turn));
+          for(let n=1;n<=32;n++){
+            const t=n/32,u=1-t;
+            points.push(last.map((v,i)=>u*u*u*v+3*u*u*t*a[i]+3*u*t*t*b[i]+t*t*t*end[i]));
+          }
+          last=end; previous=t1;
+        }
+        assert.ok(totalTurn < Math.PI*1.4, 'open turn');
+        assert.ok(Math.hypot(last[0]-start[0],last[1]-start[1])>2, 'separate endpoints');
+        if(totalTurn>1.2)curved++;
+        marks++;
+        const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+        return {points,width:Number(w),x:(Math.min(...xs)+Math.max(...xs))/2,
+          y:(Math.min(...ys)+Math.max(...ys))/2,angle:Math.atan2(Math.abs(last[1]-start[1]),last[0]-start[0])};
+      });
+      counts.add(strokes.length);
+      for(let i=0;i<strokes.length;i++)for(let j=0;j<i;j++){
+        const a=strokes[i],b=strokes[j],gap=(a.width+b.width)/2;
+        assert.ok(a.points.every(p=>b.points.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>gap)), 'stroke clearance');
+      }
+      const ordered=[...strokes].sort((a,b)=>a.x-b.x);
+      if(ordered.some((s,i)=>i&&s.angle>ordered[i-1].angle+0.25))irregular++;
+      if(ordered.some((s,i)=>i&&s.y*ordered[i-1].y>0))sameSide++;
+    }
+  }
+  assert.deepEqual([...counts].sort(),[5,6,7]);
+  assert.deepEqual([...turns].sort(),[-1,1]);
+  assert.ok(irregular>0&&sameSide>0,'pose diversity');
+  assert.ok(curved/marks>0.5&&curved/marks<1,'curvature diversity');
 });

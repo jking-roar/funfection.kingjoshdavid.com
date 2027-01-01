@@ -5472,36 +5472,89 @@
           break;
         }
         case 'flutter': {
-          const count = integer(5, 8), width = between(2.5, 4.0);
-          const firstSide = shapeRng() < 0.5 ? -1 : 1;
-          const starts = [0];
-          for (let k = 1; k < count; k++) {
-            const rise = (10.5 + 5.8 * k / (count - 1)) * between(0.69, 1.32);
-            starts.push(starts[k - 1] + rise);
-          }
-          const offset = starts[count - 1] / 2 + 9;
-          const lowest = between(68, 83), highest = between(7, 18);
+          // +x is outward. Individual curves have independent poses and turns.
+          const count = integer(5, 7), width = between(2.7, 4.0);
+          const placed = [], rad = Math.PI / 180;
+          const sign = () => shapeRng() < 0.5 ? -1 : 1;
+          let side = sign();
+          const step = between(12, 17);
           for (let k = 0; k < count; k++) {
-            const compact = shapeRng() < 0.36, hook = shapeRng() < 0.86;
-            const level = k / (count - 1);
-            const nearCenter = level < 0.55 && shapeRng() < 0.37;
-            const lean = nearCenter ? between(4, 17) : lowest + (highest - lowest) * level + between(-2.2, 2.2);
-            const [riseUnit, spreadUnit] = polar(lean, 1);
-            const clearance = k + 2 < count ? starts[k + 2] - starts[k] - 6 : 34;
-            const length = Math.min(between(compact ? 14 : 24, compact ? 22 : 34), clearance / riseUnit);
-            const rise = length * riseUnit, spread = length * spreadUnit;
-            const base = nearCenter ? between(2.8, 5.8) : between(9, 15) - 6 * level;
-            const reach = base + spread;
-            const side = k % 2 === 0 ? firstSide : -firstSide;
-            const point = (height, lateral) => fmt(starts[k] - offset + height) + ' ' + fmt(side * lateral);
-            let d = 'M' + point(0, base)
-              + 'C' + point(rise * between(0.36, 0.55), base + spread * between(0.02, 0.21)) + ' '
-              + point(rise * between(0.76, 0.92), reach - spread * between(0.18, 0.43)) + ' '
-              + point(rise, reach);
-            if (hook) d += 'C' + point(rise + 2.8, reach + between(2.1, 4.7)) + ' '
-              + point(rise + 4, reach + between(6, 10))
-              + ' ' + point(rise - Math.min(rise * 0.49, between(2.6, 5.3)), reach + between(6, 11));
-            path(d, 'none', 'currentColor', width * between(0.82, 1.10));
+            if (k && (k === 1 || shapeRng() < 0.78)) side = -side;
+            const markSide = side, level = k / (count - 1);
+            const compact = shapeRng() < 0.35, hooked = shapeRng() < 0.88;
+            const nearCenter = level < 0.6 && shapeRng() < 0.26;
+            const lean = nearCenter ? between(-10, 18)
+              : Math.max(-22, Math.min(102, between(50, 76) - level * between(28, 65) + between(-28, 28)));
+            const length = compact ? between(12, 21) : between(22, 38);
+            const stemTurn = sign() * (compact ? between(38, 94) : between(3, 52));
+            const hookTurn = sign() * between(compact ? 60 : 42, 148);
+            const hookRadius = compact ? between(3.8, 7.5) : between(3.2, 9);
+            let heading = (lean - stemTurn / 2) * rad, point = [0, 0];
+            const curves = [], samples = [[0, 0]];
+            // Arc segments as tangent-continuous cubic Beziers. Independent
+            // signed turns give elongated sweeps, compact C/J and S shapes.
+            const arc = (degrees, length) => {
+              const turn = degrees * rad, pieces = Math.ceil(Math.abs(degrees) / 75);
+              const delta = turn / pieces, radius = length / turn;
+              for (let j = 0; j < pieces; j++) {
+                const start = point, next = heading + delta;
+                const end = [start[0] + radius * (Math.sin(next) - Math.sin(heading)),
+                  start[1] + radius * (Math.cos(heading) - Math.cos(next))];
+                const handle = 4 / 3 * Math.tan(delta / 4) * radius;
+                const a = [start[0] + handle * Math.cos(heading), start[1] + handle * Math.sin(heading)];
+                const b = [end[0] - handle * Math.cos(next), end[1] - handle * Math.sin(next)];
+                curves.push([a, b, end]);
+                const divisions = Math.max(4, Math.ceil(length / pieces));
+                for (let n = 1; n <= divisions; n++) {
+                  const t = n / divisions, u = 1 - t;
+                  samples.push(start.map((v, i) => u*u*u*v + 3*u*u*t*a[i] + 3*u*t*t*b[i] + t*t*t*end[i]));
+                }
+                point = end;
+                heading = next;
+              }
+            };
+            arc(stemTurn, length);
+            if (hooked) arc(hookTurn, Math.abs(hookTurn * rad) * hookRadius);
+            const stroke = width * between(0.86, 1.12);
+            const xs = samples.map(p => p[0]), ys = samples.map(p => p[1]);
+            const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+            const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+            const local = p => [p[0] - cx, markSide * (p[1] - cy)];
+            const localSamples = samples.map(local);
+            const targetX = k * step + between(-7, 7);
+            const targetY = markSide * (nearCenter ? between(5, 14) : between(11, 30));
+            const fits = candidate => placed.every(other => {
+              const gap = (stroke + other.stroke) / 2 + 2;
+              return candidate.every(p => other.samples.every(q =>
+                (p[0]-q[0])**2 + (p[1]-q[1])**2 >= gap*gap));
+            });
+            let x, y, shifted;
+            for (let attempt = 0; attempt < 48; attempt++) {
+              const spread = 5 + attempt * 0.4;
+              x = targetX + (attempt ? between(-spread, spread) : 0);
+              y = targetY + (attempt ? between(-spread, spread) : 0);
+              shifted = localSamples.map(p => [p[0] + x, p[1] + y]);
+              if (fits(shifted)) break;
+              shifted = null;
+            }
+            if (!shifted) {
+              // Separate by outward bounds instead of dropping a mark.
+              const right = Math.max(...placed.flatMap(mark => mark.samples.map(p => p[0])));
+              x = right - Math.min(...localSamples.map(p => p[0])) + width * 1.2 + 3;
+              y = targetY;
+              shifted = localSamples.map(p => [p[0] + x, p[1] + y]);
+            }
+            placed.push({curves, local, x, y, stroke, samples: shifted});
+          }
+          const outward = placed.flatMap(mark => mark.samples.map(p => p[0]));
+          const center = (Math.min(...outward) + Math.max(...outward)) / 2;
+          for (const mark of placed) {
+            const p = point => {
+              const [x, y] = mark.local(point);
+              return fmt(x + mark.x - center) + ' ' + fmt(y + mark.y);
+            };
+            path('M' + p([0, 0]) + mark.curves.map(curve => 'C' + curve.map(p).join(' ')).join(''),
+              'none', 'currentColor', mark.stroke);
           }
           break;
         }
