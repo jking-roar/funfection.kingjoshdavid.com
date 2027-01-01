@@ -5782,7 +5782,8 @@
           const count=shapeRng()<0.23?2:3, gap=between(11,17);
           const length=between(65,83), bend=between(10,19)*(shapeRng()<0.5?-1:1);
           const lean=between(-8,8), phase=between(0.24,0.40), shape=shapeRng();
-          const p=(x,y)=>fmt(x)+' '+fmt(y);
+          // The drifting axis runs along the local surface (+y), not outward (+x).
+          const p=(x,y)=>fmt(-y)+' '+fmt(x);
           const nodes=[[-length/2,-bend*between(0.45,0.90)],[-length*phase,-bend*between(0.52,0.85)],
             [-length*0.12,shape<0.35?-bend*0.75:-bend*between(0.10,0.40)],
             [length*0.10,shape<0.35?bend*0.55:bend*between(0.12,0.45)],
@@ -5820,7 +5821,7 @@
             const y=yAt(x)+offset+between(-0.75,0.75),r=between(1.25,2.1);
             if(placed.every(q=>Math.hypot(q[0]-x,q[1]-y)>q[2]+r+1)&&
               strokeSamples.every(q=>Math.hypot(q[0]-x,q[1]-y)>width*0.56+r+1)){
-              circle(x,y,r,'currentColor','none');placed.push([x,y,r]);
+              circle(-y,x,r,'currentColor','none');placed.push([x,y,r]);
             }
           }
           break;
