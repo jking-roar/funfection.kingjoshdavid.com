@@ -5657,172 +5657,240 @@
           break;
         }
         case 'bell': {
-          // A swinging ribbon with notched ends and independent little faces.
-          const h=between(32,43), w=between(6,11), bend=between(11,22);
-          const lean=between(-9,9), sign=shapeRng()<0.5?-1:1;
-          const form=shapeRng();
-          const x0=sign*bend+lean, x1=-sign*bend*between(0.65,1.2),
-            x2=form<0.32?x1+sign*between(3,12):sign*bend*between(0.62,1.15)-lean;
-          const p=(x,y)=>fmt(x)+' '+fmt(y);
-          const notchTop=between(2,8), notchBottom=between(2,8);
-          const d='M'+p(x0-w,-h)
-            +'Q'+p(x0-w*0.25,-h+notchTop)+' '+p(x0+w*0.75,-h-between(0,4))
-            +'C'+p(x0+w+sign*8,-h*0.51)+' '+p(x1+w,-h*0.48)+' '+p(x1+w,0)
-            +'C'+p(x1+w,h*0.45)+' '+p(x2+w+sign*5,h*0.43)+' '+p(x2+w,h)
-            +'L'+p(x2+w*0.16,h-notchBottom)+'L'+p(x2-w,h+between(0,4))
-            +'C'+p(x2-w-sign*5,h*0.46)+' '+p(x1-w,h*0.52)+' '+p(x1-w,0)
-            +'C'+p(x1-w,-h*0.48)+' '+p(x0-w+sign*8,-h*0.57)+' '+p(x0-w,-h)+'Z';
-          path(d,'none','currentColor',between(2.6,3.5));
-          const count=shapeRng()<0.35?3:2;
-          const positions=[[-sign,-h*0.62],[sign,h*0.04],[-sign,h*0.68]];
-          // Sample the actual two cubic ribbon sides. Reserve the entire
-          // companion's vertical span, rather than placing it beside a knot.
-          const rim=[];
-          const sample=(a,b,c,d)=>{
-            for(let j=0;j<=40;j++){
-              const t=j/40,u=1-t;
-              rim.push(a.map((v,i)=>u*u*u*v+3*u*u*t*b[i]+3*u*t*t*c[i]+t*t*t*d[i]));
+          // Sweep variable-width sides around a smooth, seeded centerline.
+          const form=shapeRng(), sign=shapeRng()<0.5?-1:1;
+          const h=between(31,42), reach=between(24,43);
+          const knots=form<0.36
+            ? [[-reach*0.55,-h],[-reach*0.30,-h*0.24],[-reach*0.02,h*0.42],[reach,h*0.52]]
+            : form<0.79
+              ? [[-reach*0.65,-h],[reach*0.35,-h*0.38],[-reach*0.20,h*0.28],[reach*0.72,h]]
+              : [[reach*0.65,-h],[-reach*0.35,-h*0.64],[-reach*0.20,h*0.28],[reach*0.40,h]];
+          const pts=knots.map(([x,y],i)=>[sign*(x+between(-4,4)),y+between(-3,3)]);
+          const p=q=>q.map(fmt).join(' '), mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+          const tangents=pts.map((q,i)=>{
+            const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
+            return b.map((v,j)=>(v-a[j])*(i===0||i===pts.length-1?0.68:0.43));
+          });
+          const widths=pts.map((_,i)=>between(i===1?6:4,i===1?11:9));
+          const center=[], left=[], right=[], directions=[];
+          for(let i=0;i<pts.length-1;i++){
+            const a=pts[i],b=pts[i+1],v=tangents[i],w=tangents[i+1];
+            for(let j=0;j<=12;j++){
+              if(i&&j===0)continue;
+              const t=j/12,t2=t*t,t3=t2*t;
+              const q=a.map((x,k)=>(2*t3-3*t2+1)*x+(t3-2*t2+t)*v[k]+(-2*t3+3*t2)*b[k]+(t3-t2)*w[k]);
+              const d=a.map((x,k)=>(6*t2-6*t)*x+(3*t2-4*t+1)*v[k]+(-6*t2+6*t)*b[k]+(3*t2-2*t)*w[k]);
+              const len=Math.hypot(...d),u=d.map(x=>x/len),n=[-u[1],u[0]];
+              const width=widths[i]+(widths[i+1]-widths[i])*(t2*(3-2*t));
+              center.push(q);directions.push(u);
+              left.push(q.map((x,k)=>x+n[k]*width));right.push(q.map((x,k)=>x-n[k]*width));
             }
+          }
+          const last=center.length-1;
+          const cap=(i,a,b,dir)=>{
+            const u=directions[i],depth=between(5,12),asym=between(0.25,0.72);
+            const notch=mix(a,b,asym).map((v,k)=>v-dir*u[k]*depth);
+            const tip=b.map((v,k)=>v+dir*u[k]*between(1,3));
+            return [notch,tip,b];
           };
-          sample([x0+w*0.75,-h],[x0+w+sign*8,-h*0.51],[x1+w,-h*0.48],[x1+w,0]);
-          sample([x1+w,0],[x1+w,h*0.45],[x2+w+sign*5,h*0.43],[x2+w,h]);
-          sample([x2-w,h],[x2-w-sign*5,h*0.46],[x1-w,h*0.52],[x1-w,0]);
-          sample([x1-w,0],[x1-w,-h*0.48],[x0-w+sign*8,-h*0.57],[x0-w,-h]);
+          const capEnd=cap(last,left[last],right[last],1),capStart=cap(0,right[0],left[0],-1);
+          const sidePath=a=>a.slice(1,-1).map((q,i)=>'Q'+p(q)+' '+p(mix(q,a[i+2],0.5))).join('')+'L'+p(a.at(-1));
+          path('M'+p(left[0])+sidePath(left)+capEnd.map(q=>'L'+p(q)).join('')
+            +sidePath([...right].reverse())+capStart.map(q=>'L'+p(q)).join('')+'Z','none','currentColor',between(2.6,3.5));
+          const rim=[...left,...capEnd,...right.slice().reverse(),...capStart];
+          const segmentDistance=(q,a,b)=>{
+            const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
+            return Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy);
+          };
+          const clearance=q=>{
+            let inside=false,min=Infinity;
+            for(let i=0,j=rim.length-1;i<rim.length;j=i++){
+              const a=rim[j],b=rim[i];
+              if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+              min=Math.min(min,segmentDistance(q,a,b));
+            }
+            return inside?-min:min;
+          };
+          const placed=[],count=shapeRng()<0.33?3:2;
           for(let k=0;k<count;k++){
-            const [side,cy]=positions[k], rx=between(7,11), ry=between(8,13);
-            const y=cy+between(-3,3), radius=Math.hypot(rx*1.15,ry*1.05);
-            const nearby=rim.filter(q=>Math.abs(q[1]-y)<radius+3).map(q=>q[0]*side);
-            const x=side*(Math.max(...nearby)+radius+between(4,7));
-            const tilt=between(-35,35);
-            glyphBits.push(`<g transform="translate(${fmt(x)} ${fmt(y)}) rotate(${fmt(tilt)})">`);
-            const face='M'+p(-rx,0)+'C'+p(-rx,-ry*0.8)+' '+p(-rx*0.35,-ry)+' '+p(0,-ry*0.77)
-              +'Q'+p(rx*0.24,-ry*1.22)+' '+p(rx*0.63,-ry*0.78)
-              +'C'+p(rx*1.15,-ry*0.35)+' '+p(rx*1.12,ry*0.64)+' '+p(rx*0.35,ry*0.86)
-              +'C'+p(-rx*0.4,ry*1.05)+' '+p(-rx,ry*0.66)+' '+p(-rx,0)+'Z';
-            path(face,'none','currentColor',between(2.0,2.9));
-            if(shapeRng()<0.87){
-              const dots=shapeRng()<0.76?2:1;
-              for(let j=0;j<dots;j++)circle((j-(dots-1)/2)*rx*0.65,between(-2,2),between(1.1,1.65),'currentColor','none');
+            const rx=between(7,11),ry=between(8,13),tilt=between(-42,42),phase=between(0,360);
+            const notch=integer(0,7),deep=shapeRng()<0.65;
+            const face=Array.from({length:8},(_,j)=>{
+              const a=phase+j*45+between(-8,8),r=j===notch?between(deep?0.38:0.66,deep?0.65:0.91):between(0.88,1.13);
+              const [x,y]=polar(a,r);return [x*rx,y*ry];
+            });
+            const radius=Math.max(...face.map(q=>Math.hypot(...q)))+1.5;
+            // Search actual curve clearance on both sides; prefer the inside
+            // of bends and compact, staggered placements rather than a distant ring.
+            let best=null;
+            for(let i=3;i<last-2;i+=2){
+              const q=center[i],u=directions[i],n=[-u[1],u[0]];
+              const turn=directions[i+1][0]*directions[i-1][1]-directions[i+1][1]*directions[i-1][0];
+              for(const side of [-1,1]){
+                for(let d=radius+4;d<=radius+37;d+=1.8){
+                  const c=q.map((x,j)=>x+side*n[j]*d),clear=clearance(c);
+                  if(clear<radius+1.8||placed.some(v=>Math.hypot(v.x-c[0],v.y-c[1])<radius+v.r+3))continue;
+                  const target=(k+0.75)/(count+0.5),score=(clear-radius)*1.5+Math.abs(i/last-target)*12
+                    +Math.hypot(...c)*0.08+side*turn*22+between(0,2);
+                  if(!best||score<best.score)best={c,score};break;
+                }
+              }
+            }
+            if(!best){
+              const far=Math.max(...rim.map(q=>Math.hypot(...q)))+radius+5;
+              for(let j=0;j<24;j++){
+                const c=polar(j*15+phase,far);
+                if(placed.every(v=>Math.hypot(v.x-c[0],v.y-c[1])>radius+v.r+3)){best={c};break;}
+              }
+            }
+            const [x,y]=best.c;placed.push({x,y,r:radius});
+            glyphBits.push('<g transform="translate('+p([x,y])+') rotate('+fmt(tilt)+')">');
+            let d='M'+p(mix(face.at(-1),face[0],0.5));
+            for(let j=0;j<face.length;j++)d+='Q'+p(face[j])+' '+p(mix(face[j],face[(j+1)%face.length],0.5));
+            path(d+'Z','none','currentColor',between(2.0,3.0));
+            if(shapeRng()<0.9){
+              const dots=shapeRng()<0.8?2:1;
+              for(let j=0;j<dots;j++)circle((j-(dots-1)/2)*rx*0.54,between(-1.4,1.4),between(1.05,1.65),'currentColor','none');
             }
             glyphBits.push('</g>');
           }
           break;
         }
         case 'explosion': {
-          // Offset silhouettes: the foreground is not a concentric star.
-          const baseRadius=between(34,42), topRadius=baseRadius*between(0.62,0.90);
-          const angle=between(0,360), offset=between(4,12), [dx,dy]=polar(angle,offset);
+          const baseRadius=between(33,43),topRadius=baseRadius*between(0.57,0.88);
+          const [dx,dy]=polar(between(0,360),between(5,15));
           const colors=palette.filter(c=>c!==attachment.color);
-          const rgb=c=>c.slice(1).match(/../g).map(v=>parseInt(v,16));
-          const base=rgb(attachment.color);
-          const contrast=c=>rgb(c).reduce((sum,v,k)=>sum+(v-base[k])**2,0);
+          const rgb=c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)),base=rgb(attachment.color);
+          const contrast=c=>rgb(c).reduce((s,v,k)=>s+(v-base[k])**2,0);
           colors.sort((a,b)=>contrast(b)-contrast(a));
-          const back=colors[0]||palette[0], front='currentColor';
-          const burst=(cx,cy,r,count,round,phase,color)=>{
-            const weights=Array.from({length:count},()=>between(0.64,1.45));
-            const total=weights.reduce((a,b)=>a+b,0);
-            let a=phase;
-            const pt=(angle,radius)=>{const [x,y]=polar(angle,radius);return fmt(cx+x)+' '+fmt(cy+y);};
-            const valleys=weights.map(()=>r*between(0.32,0.57));
-            let d='M'+pt(a,valleys[0]);
+          const back=colors[0]||palette[0],front='currentColor',outlines=[];
+          const burst=(cx,cy,r,count,style,phase,color)=>{
+            const weights=Array.from({length:count},()=>between(0.48,1.65)),total=weights.reduce((a,b)=>a+b,0);
+            const valleys=weights.map(()=>r*between(style==='blob'?0.36:0.15,style==='blob'?0.66:0.37));
+            const p=q=>q.map(fmt).join(' '),pt=(a,r)=>{const [x,y]=polar(a,r);return [cx+x,cy+y];};
+            let a=phase,first=pt(a,valleys[0]),cur=first,d='M'+p(first),outline=[first];
+            const cubic=(b,c,e)=>{
+              d+='C'+p(b)+' '+p(c)+' '+p(e);
+              for(let j=1;j<=12;j++){const t=j/12,u=1-t;outline.push(cur.map((v,k)=>u*u*u*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*e[k]));}
+              cur=e;
+            };
             for(let k=0;k<count;k++){
-              const step=360*weights[k]/total, peak=a+step*between(0.35,0.62);
-              const reach=r*between(0.66,1.20)*(k===0?between(1,1.21):1);
-              const next=valleys[(k+1)%count];
-              if(round){
-                d+='C'+pt(a+step*0.15,reach*0.61)+' '+pt(peak-step*0.20,reach)+' '+pt(peak,reach)
-                  +'C'+pt(peak+step*0.21,reach)+' '+pt(a+step*0.84,reach*0.59)+' '+pt(a+step,next);
-              }else{
-                d+='Q'+pt(peak-step*0.13,reach*0.47)+' '+pt(peak,reach)
-                  +'Q'+pt(peak+step*0.08,reach*0.48)+' '+pt(a+step,next);
-              }
+              const step=360*weights[k]/total,peak=a+step*between(0.34,0.66);
+              const reach=r*between(0.55,1.23)*(k===0?between(1.14,1.40):1);
+              const next=valleys[(k+1)%count],tip=style==='sharp'||(style==='mixed'&&shapeRng()<0.46);
+              const half=step*between(style==='blob'?0.19:0.065,style==='blob'?0.38:0.17);
+              const edge=tip?peak:peak-half,far=tip?peak:peak+half;
+              const tipR=tip?reach:reach*0.92;
+              cubic(pt(a+step*0.10,r*between(0.20,0.47)),pt(edge-step*0.035,reach*0.70),pt(edge,tipR));
+              if(!tip)cubic(pt(edge,reach*1.07),pt(far,reach*1.07),pt(far,tipR));
+              cubic(pt(far+step*0.04,reach*0.71),pt(a+step*0.90,r*between(0.22,0.49)),pt(a+step,next));
               a+=step;
             }
-            path(d+'Z',color,'none');
+            path(d+'Z',color,'none');outlines.push(outline);
           };
-          const backRound=shapeRng()<0.48;
-          burst(-dx*0.45,-dy*0.45,baseRadius,integer(4,8),backRound,between(0,360),back);
-          if(shapeRng()<0.16)burst(dx*0.65,dy*0.65,baseRadius*0.65,integer(4,6),true,between(0,360),colors[1]||back);
-          burst(dx*0.55,dy*0.55,topRadius,integer(4,7),shapeRng()<(backRound?0.38:0.83),between(0,360),front);
-          const count=integer(3,7), phase=between(0,360);
-          for(let k=0;k<count;k++){
-            const [x,y]=polar(phase+360*k/count+between(-15,15),baseRadius*between(1.38,1.68));
-            circle(x,y,between(1.6,3.6),shapeRng()<0.8?front:back,'none');
+          const styles=['sharp','finger','blob','mixed'],style=styles[integer(0,3)];
+          const others=styles.filter(s=>s!==style),topStyle=others[integer(0,others.length-1)];
+          burst(-dx*0.45,-dy*0.45,baseRadius,integer(4,7),style,between(0,360),back);
+          if(shapeRng()<0.13)burst(dx*0.35,dy*0.35,baseRadius*0.64,integer(4,6),'blob',between(0,360),colors[1]||back);
+          burst(dx*0.55,dy*0.55,topRadius,integer(4,7),topStyle,between(0,360),front);
+          const clear=(x,y,r)=>outlines.every(o=>{
+            let inside=false;
+            for(let i=0,j=o.length-1;i<o.length;j=i++){
+              const a=o[j],b=o[i],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+              if(Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t)<r+2)return false;
+              if((a[1]>y)!==(b[1]>y)&&x<dx*(y-a[1])/dy+a[0])inside=!inside;
+            }return !inside;
+          });
+          const dots=[],count=integer(3,7);
+          for(let attempt=0;attempt<100&&dots.length<count;attempt++){
+            const [x,y]=polar(between(0,360),baseRadius*between(0.70,1.62)),r=between(2.1,4.3);
+            if(!clear(x,y,r)||dots.some(q=>Math.hypot(x-q.x,y-q.y)<r+q.r+2))continue;
+            circle(x,y,r,shapeRng()<0.78?front:back,'none');dots.push({x,y,r});
           }
           break;
         }
         case 'lob': {
-          // Hollow irregular projectile ahead of two or three curved trails.
-          const cx=between(27,37),cy=between(-16,0),rx=between(10,15),ry=rx*between(0.78,1.23);
-          const p=(x,y)=>fmt(x)+' '+fmt(y), points=[];
-          const phase=between(0,60);
-          for(let k=0;k<8;k++){
-            const a=phase+45*k+between(-6,6), [x,y]=polar(a,between(0.91,1.09));
-            points.push([cx+x*rx,cy+y*ry]);
+          // A transparent hole is formed by an oppositely wound inner contour.
+          const cx=between(23,34),cy=between(-17,-3),rx=between(15,22),ry=rx*between(0.76,1.24);
+          const p=q=>q.map(fmt).join(' '),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
+          const outer=[],inner=[],phase=between(0,45),bias=between(0,360);
+          for(let k=0;k<9;k++){
+            const a=phase+k*40+between(-5,5),r=between(0.86,1.16),[x,y]=polar(a,r);
+            outer.push([cx+x*rx,cy+y*ry]);
+            const t=between(0.52,0.74)+0.08*Math.cos((a-bias)*Math.PI/180);
+            inner.push([cx+x*rx*t,cy+y*ry*t]);
           }
-          const mid=(a,b)=>p((a[0]+b[0])/2,(a[1]+b[1])/2);
-          let ring='M'+mid(points[7],points[0]);
-          for(let k=0;k<8;k++)ring+='Q'+p(...points[k])+' '+mid(points[k],points[(k+1)%8]);
-          path(ring+'Z','none','currentColor',between(8.0,11.0));
-          const count=shapeRng()<0.48?2:3, bend=between(18,39), side=shapeRng()<0.5?-1:1;
-          const spacing=between(7,11);
+          const contour=pts=>{
+            let d='M'+p(mid(pts.at(-1),pts[0]));
+            for(let k=0;k<pts.length;k++)d+='Q'+p(pts[k])+' '+p(mid(pts[k],pts[(k+1)%pts.length]));
+            return d+'Z';
+          };
+          const count=shapeRng()<0.49?2:3,side=shapeRng()<0.5?-1:1,bend=between(27,51),gap=between(8,12);
+          const touch=shapeRng()<0.25,contact=mid(outer.reduce((a,b)=>b[0]<a[0]?b:a),outer.reduce((a,b)=>b[0]<a[0]?b:a));
+          // Shared swept trajectory, independently cropped and offset.
+          const target=cx-rx,span=between(48,70);
           for(let k=0;k<count;k++){
-            const y=cy+side*(k-(count-1)/2)*spacing;
-            const end=cx-rx-between(6,12)+(k===0&&shapeRng()<0.24?6:0);
-            const start=end-between(40,68), rise=side*bend;
-            path('M'+p(start,y+rise)+'C'+p(start+(end-start)*0.40,y+rise+side*between(0,8))
-              +' '+p(end-between(3,13),y+side*between(11,19))+' '+p(end,y),
-              'none','currentColor',between(2.5,3.4));
+            const offset=(k-(count-1)/2)*gap;
+            const a=k===0?between(0,0.13):between(0.04,0.46);
+            const b=k===0&&touch?1:between(0.72,0.96);
+            const y=t=>cy+side*bend*(1-t)*(1-t)+offset;
+            const x=t=>target-span*(1-t);
+            const dy=t=>-2*side*bend*(1-t);
+            const q0=[x(a),y(a)],q1=[x(b),y(b)],dt=b-a;
+            if(k===0&&touch){q1[0]=contact[0]+1;q1[1]=contact[1];}
+            const c0=[q0[0]+span*dt/3,q0[1]+dy(a)*dt/3];
+            const c1=[q1[0]-span*dt/3,q1[1]-dy(b)*dt/3];
+            path('M'+p(q0)+'C'+p(c0)+' '+p(c1)+' '+p(q1),'none','currentColor',between(2.3,3.4));
           }
+          path(contour(outer)+contour(inner.slice().reverse()),'currentColor','none');
           break;
         }
         case 'mizzle': {
-          // In the local frame +x is outward. A common drifting centerline
-          // with lane offsets keeps the strokes separate by construction.
-          const count=shapeRng()<0.23?2:3, gap=between(11,17);
-          const length=between(65,83), bend=between(10,19)*(shapeRng()<0.5?-1:1);
-          const lean=between(-8,8), phase=between(0.24,0.40), shape=shapeRng();
-          // The drifting axis runs along the local surface (+y), not outward (+x).
-          const p=(x,y)=>fmt(-y)+' '+fmt(x);
-          const nodes=[[-length/2,-bend*between(0.45,0.90)],[-length*phase,-bend*between(0.52,0.85)],
-            [-length*0.12,shape<0.35?-bend*0.75:-bend*between(0.10,0.40)],
-            [length*0.10,shape<0.35?bend*0.55:bend*between(0.12,0.45)],
-            [length*0.29,bend*between(0.55,0.92)],[length/2,bend*(shape<0.55?between(0.14,0.45):between(0.68,1.0))]];
-          // Monotone x and shared y preserve clear lanes, including at hooks.
-          const yAt=x=>{
-            for(let j=0;j<nodes.length-1;j++){
-              const a=nodes[j],b=nodes[j+1];
-              if(x<=b[0]){const t=Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));return a[1]+(b[1]-a[1])*(t*t*(3-2*t))+lean*x/length;}
-            }
-            return nodes[nodes.length-1][1]+lean*x/length;
-          };
-          const width=between(3.0,4.3);
-          const lanes=[], strokeSamples=[];
+          // Independent piecewise-linear trajectories, rounded at the bends.
+          // Each is a graph over the tangential coordinate and occupies its
+          // own disjoint corridor, so neither crossings nor loops are possible.
+          const count=shapeRng()<0.22?2:3,gap=between(20,25),length=between(69,90);
+          const tilt=between(-0.18,0.18),amp=gap*0.30,strokes=[],dots=[];
+          const p=q=>fmt(-(q[1]+tilt*q[0]))+' '+fmt(q[0]);
+          const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+          const long=integer(0,count-1);
           for(let k=0;k<count;k++){
-            const offset=(k-(count-1)/2)*gap, start=-length/2+between(0,k===1?6:23),end=length/2-between(0,k===1?6:23);
-            const xs=[start,...nodes.slice(1,-1).map(a=>a[0]).filter(x=>x>start+3&&x<end-3),end];
-            const drift=between(-1.3,1.3), ys=xs.map((x,j)=>yAt(x)+offset+drift+between(-1.5,1.5)+(j===0||j===xs.length-1?between(-1.2,1.2):0));
-            let d='M'+p(xs[0],ys[0]);
-            for(let j=1;j<xs.length;j++){
-              const step=(xs[j]-xs[j-1])/3;
-              d+='C'+p(xs[j-1]+step,ys[j-1])+' '+p(xs[j]-step,ys[j])+' '+p(xs[j],ys[j]);
-              for(let q=0;q<=20;q++){
-                const t=q/20;strokeSamples.push([xs[j-1]+3*step*t,ys[j-1]+(ys[j]-ys[j-1])*t*t*(3-2*t)]);
-              }
+            const offset=(k-(count-1)/2)*gap;
+            const len=length*(k===long?between(0.82,1):between(0.38,0.82));
+            const start=between(-length/2,length/2-len),end=start+len;
+            const shape=integer(0,3),side=shapeRng()<0.5?-1:1;
+            const levels=shape===0?[-0.85,-0.85,0.85,0.85]
+              :shape===1?[0.85,0.85,-0.8,-0.8,0.32]
+              :shape===2?[-0.1,-0.8,-0.8,0.8,0.8]
+              :[0.75,-0.55,-0.55,0.55,-0.15];
+            const weights=levels.slice(1).map(()=>between(0.48,1.7)),sum=weights.reduce((a,b)=>a+b,0);
+            let t=0;
+            const pts=levels.map((v,i)=>{
+              if(i)t+=weights[i-1]/sum;
+              return [start+len*t,offset+amp*Math.max(-1,Math.min(1,side*v+between(-0.17,0.17)))];
+            });
+            let d='M'+p(pts[0]),cursor=pts[0],samples=[cursor],width=between(2.7,4.1);
+            const lineTo=q=>{
+              const steps=Math.max(1,Math.ceil(Math.hypot(q[0]-cursor[0],q[1]-cursor[1])));
+              for(let j=1;j<=steps;j++)samples.push(mix(cursor,q,j/steps));
+              d+='L'+p(q);cursor=q;
+            };
+            for(let i=1;i<pts.length-1;i++){
+              const a=pts[i-1],b=pts[i],c=pts[i+1],r=between(0.16,0.34);
+              const pre=mix(b,a,r),post=mix(b,c,r);lineTo(pre);
+              for(let j=1;j<=16;j++){const t=j/16; samples.push(mix(mix(pre,b,t),mix(b,post,t),t));}
+              d+='Q'+p(b)+' '+p(post);cursor=post;
             }
-            path(d,'none','currentColor',width*between(0.87,1.10));
-            lanes.push({offset:offset+drift,start,end});
+            lineTo(pts.at(-1));
+            path(d,'none','currentColor',width);
+            strokes.push({width,samples:samples.map(q=>[q[0],q[1]+tilt*q[0]])});
           }
-          const dots=integer(6,12), placed=[];
-          // Sample between lanes and just outside them, not on the strokes.
-          for(let j=0;j<dots;j++){
-            const band=j%(count+1), x=-length/2+(j+0.5)*length/dots+between(-4,4);
-            const offset=band===0?lanes[0].offset-gap*0.72:band===count?lanes[count-1].offset+gap*0.72:(lanes[band-1].offset+lanes[band].offset)/2;
-            const y=yAt(x)+offset+between(-0.75,0.75),r=between(1.25,2.1);
-            if(placed.every(q=>Math.hypot(q[0]-x,q[1]-y)>q[2]+r+1)&&
-              strokeSamples.every(q=>Math.hypot(q[0]-x,q[1]-y)>width*0.56+r+1)){
-              circle(-y,x,r,'currentColor','none');placed.push([x,y,r]);
-            }
+          const countDots=integer(6,12),limit=(count-1)*gap/2+amp+12;
+          for(let attempt=0;attempt<100&&dots.length<countDots;attempt++){
+            const x=between(-length/2-5,length/2+5),y=between(-limit,limit)+tilt*x,r=between(1.4,2.6);
+            if(strokes.some(s=>s.samples.some(q=>Math.hypot(x-q[0],y-q[1])<r+s.width/2+1.6)))continue;
+            if(dots.some(q=>Math.hypot(x-q.x,y-q.y)<r+q.r+2))continue;
+            circle(-y,x,r,'currentColor','none');dots.push({x,y,r});
           }
           break;
         }
