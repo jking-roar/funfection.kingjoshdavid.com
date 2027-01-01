@@ -134,7 +134,7 @@
     Fizzle: ['fizzle', 14, 24, 'A thin trail with detached sparks and a depth gap where a loop crosses'],
     Bumble: ['bumble', 7, 36, 'A thick open sweep that curls back at its outer tip'],
     Crackle: ['crack', 12, 31, 'A thin fracture with unequal branches and occasional secondary forks'],
-    Doodle: ['doodle', 10, 35, 'A bold open scribble with a looped pocket and uneven bends'],
+    Doodle: ['doodle', 10, 35, 'A bold open scribble with elongated loops, deep lobes, or tight switchbacks'],
     Flitter: ['flutter', 11, 26, 'Detached hooked curves that alternate sides as they rise'],
     Glimpse: ['glimpse', 7, 30, 'A near-straight mark with separate bowed strokes above and alongside'],
     Hiccup: ['hiccup', 10, 22, 'Tight bursts of inward-pointing corners with one to three dots'],

@@ -8,7 +8,7 @@ Catalog position: 9/50
 
 - Bold, continuous freeform scribbles with rounded endpoints.
 - Combine irregular loops, zigzags, sweeping curves, and lobes.
-- Include at least one loop that forms an elongated enclosed pocket. Use a shallow crossing angle, with smooth entry and exit tangents, then continue into irregular bends on the same stroke.
+- Use a single open stroke with at least one pronounced return. A looping sweep folds elongated pockets into its main stroke, with shallow crossings and smooth joins. Other shapes make deep inward folds around an open rim or tight switchbacks around an open contour.
 - Mix rounded and angular turns within individual motifs.
 - Randomize stroke length, complexity, proportions.
 - Avoid recognizable symbols or predetermined shapes.

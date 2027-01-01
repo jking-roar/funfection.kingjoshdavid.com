@@ -5348,82 +5348,117 @@
           break;
         }
         case 'doodle': {
-          const form = shapeRng(), width = between(5.6, 8.8);
+          const form = shapeRng(), width = between(6.7, 9.8);
           const point = (x, y) => fmt(x) + ' ' + fmt(y);
-          const pocket = (x, y, angle) => {
-            const right = between(16, 27), left = between(14, 23);
-            const height = Math.max(11, (right + left) * between(0.24, 0.36))
-              * (shapeRng() < 0.5 ? -1 : 1);
-            const returnX = left * between(0.74, 0.89), returnY = height * between(0.13, 0.27);
-            const at = (along, out) => {
-              const [dx, dy] = rotatePoint(angle, along, out);
+          const side = shapeRng() < 0.5 ? -1 : 1;
+          let d;
+          if (form < 0.42) {
+            // Run the loops through one curved backbone, as folds in the main sweep.
+            const start = [-43, side * between(9, 27)];
+            const finish = [between(29, 42), side * between(12, 31)];
+            const a = [between(-51, -29), -side * between(36, 66)];
+            const b = [between(37, 62), -side * between(28, 64)];
+            const spine = t => {
+              const u = 1 - t;
+              return start.map((p, i) => u ** 3 * p + 3 * u * u * t * a[i]
+                + 3 * u * t * t * b[i] + t ** 3 * finish[i]);
+            };
+            const tangent = t => {
+              const u = 1 - t;
+              return start.map((p, i) => 3 * (u * u * (a[i] - p) + 2 * u * t * (b[i] - a[i])
+                + t * t * (finish[i] - b[i])));
+            };
+            const count = shapeRng() < 0.76 ? 2 : 1;
+            const folds = count === 2 ? [between(0.27, 0.39), between(0.49, 0.61)] : [between(0.31, 0.58)];
+            const loopSide = shapeRng() < 0.80 ? side : -side;
+            d = 'M' + point(...start);
+            let previous = 0, departure = tangent(0);
+            for (const t of [...folds, 1]) {
+              const from = spine(previous), anchor = spine(t), incoming = tangent(t);
+              const handle = (t - previous) / 3;
+              d += 'C' + point(from[0] + departure[0] * handle, from[1] + departure[1] * handle)
+                + ' ' + point(anchor[0] - incoming[0] * handle, anchor[1] - incoming[1] * handle)
+                + ' ' + point(...anchor);
+              if (t < 1) {
+                const heading = Math.atan2(incoming[1], incoming[0]) * 180 / Math.PI;
+                const reach = between(22, 37), loft = loopSide * reach * between(0.46, 0.64);
+                const returnX = between(7, 12), returnY = loft * between(0.09, 0.23);
+                const local = (x, y) => {
+                  const [dx, dy] = rotatePoint(heading, x, y);
+                  return point(anchor[0] + dx, anchor[1] + dy);
+                };
+                // The first pass reaches along the spine. The turn and
+                // shallow return are smooth through both joins of the loop.
+                d += 'C' + local(reach * 0.43, 0) + ' ' + local(reach * 0.94, loft * 0.12)
+                  + ' ' + local(reach, loft * 0.55)
+                  + 'C' + local(reach * 1.04, loft * 0.837) + ' ' + local(reach * 0.62, loft * 1.16)
+                  + ' ' + local(reach * 0.34, loft * 0.98)
+                  + 'C' + local(reach * 0.06, loft * 0.80) + ' ' + local(-returnX, returnY)
+                  + ' ' + point(...anchor);
+                const scale = Math.hypot(...incoming) / Math.hypot(returnX, returnY);
+                departure = rotatePoint(heading, returnX * scale, -returnY * scale);
+              }
+              previous = t;
+            }
+            const [x, y] = finish;
+            const [tx, ty] = tangent(1);
+            const heading = Math.atan2(ty, tx) * 180 / Math.PI;
+            const tip = (along, curl) => {
+              const [dx, dy] = rotatePoint(heading, along, curl * side);
               return point(x + dx, y + dy);
             };
-            // Controls on either side of the crown share a tangent. Continue
-            // through the crossing along the return tangent of the loop.
-            const d = 'C' + at(right * 0.8, 0) + ' ' + at(right, height) + ' ' + at(0, height)
-              + 'C' + at(-left, height) + ' ' + at(-returnX, returnY) + ' ' + point(x, y);
-            const length = Math.hypot(returnX, returnY);
-            return { d, exit: distance => at(distance * returnX / length, -distance * returnY / length) };
-          };
-          let d;
-          if (form < 0.29) {
-            // Follow an incomplete rim with loose lobes and tight notches.
-            const count = integer(6, 9), extent = between(232, 323);
-            const step = extent / count, start = between(-155, 0);
-            const stretch = between(0.73, 1.25);
-            const rimPoint = (angle, radius) => {
-              const [x, y] = polar(angle, radius);
-              return [stretch * x, y];
+            d += 'C' + tip(between(6, 11), 0) + ' ' + tip(between(12, 21), between(7, 16))
+              + ' ' + tip(between(4, 14), between(13, 24));
+          } else if (form < 0.72) {
+            // Unequal outer lobes with deep, narrow folds in part of the rim.
+            const count = integer(6, 9), step = between(255, 306) / count;
+            const angle = between(-155, 0), stretch = between(0.74, 1.24);
+            const firstFold = integer(2, count - 3), secondFold = integer(count - 2, count - 1);
+            const rim = (turn, radius) => {
+              const [x, y] = polar(angle + turn, radius);
+              return point(x * stretch, side * y);
             };
-            const rim = (angle, radius) => point(...rimPoint(angle, radius));
-            let angle = start, radius = between(18, 34);
-            let handle;
-            d = 'M' + rim(angle, radius);
-            for (let k = 1; k <= count; k++) {
-              const next = start + step * (k + between(-0.33, 0.33));
-              const nextRadius = k % 2 ? between(12, 29) : between(31, 46);
-              const firstControl = rim(angle + (next - angle) * 0.28, radius * between(0.76, 1.38));
-              handle = rimPoint(next - (next - angle) * 0.24, nextRadius * between(0.81, 1.32));
-              d += 'C' + firstControl + ' ' + point(...handle) + ' ' + rim(next, nextRadius);
-              angle = next;
-              radius = nextRadius;
-            }
-            const [x, y] = rimPoint(angle, radius);
-            const heading = Math.atan2(y - handle[1], x - handle[0]) * 180 / Math.PI;
-            const loop = pocket(x, y, heading);
-            d += loop.d + 'C' + loop.exit(between(7, 11)) + ' ' + rim(angle + 14, radius + 4)
-              + ' ' + rim(angle + between(22, 35), radius * between(0.72, 1.05));
-          } else {
-            const count = integer(3, 5), length = between(69, 94), step = length / count;
-            const loopAt = integer(0, count - 1);
-            const firstSide = shapeRng() < 0.5 ? -1 : 1;
-            let x = -length / 2, y = between(-18, 18);
-            d = 'M' + point(x, y);
+            const startRadius = between(24, 38);
+            d = 'M' + rim(0, startRadius);
             for (let k = 0; k < count; k++) {
-              const nextX = -length / 2 + step * (k + 1);
-              const swing = firstSide * (k % 2 ? -1 : 1) * between(13, 34);
-              const nextY = swing * between(0.22, 0.92) + between(-8, 8);
-              if (k === loopAt || (form < 0.72 && shapeRng() < 0.26)) {
-                const loopX = x + step * between(0.34, 0.65), loopY = y + swing * between(0.19, 0.57);
-                const heading = Math.atan2((loopY - y) * 0.65, loopX - x) * 180 / Math.PI + between(-10, 10);
-                const [dx, dy] = polar(heading, between(4, 8));
-                const loop = pocket(loopX, loopY, heading);
-                d += 'C' + point(x + step * 0.18, y - swing * 0.19) + ' ' + point(loopX - dx, loopY - dy)
-                  + ' ' + point(loopX, loopY) + loop.d
-                  + 'C' + loop.exit(between(4, 9)) + ' ' + point(nextX - step * 0.14, nextY + swing * 0.35)
-                  + ' ' + point(nextX, nextY);
-              } else if (form >= 0.72 && shapeRng() < 0.55) {
-                d += 'L' + point(x + step * between(0.24, 0.68), y + swing)
-                  + 'Q' + point(nextX - step * 0.16, nextY + swing * 0.35) + ' ' + point(nextX, nextY);
-              } else {
-                d += 'C' + point(x + step * 0.16, y + swing * 0.82) + ' '
-                  + point(nextX - step * 0.31, nextY - swing * between(0.25, 0.71)) + ' '
-                  + point(nextX, nextY);
-              }
-              x = nextX;
+              const turn = k * step;
+              const outer = between(35, 49);
+              const notch = k === firstFold || k === secondFold ? between(9, 18) : between(27, 39);
+              d += 'C' + rim(turn + step * between(0.14, 0.40), outer)
+                + ' ' + rim(turn + step * between(0.48, 0.73), outer + between(2, 11))
+                + ' ' + rim(turn + step, notch);
+            }
+            d += 'Q' + rim(step * count + between(9, 20), between(22, 34))
+              + ' ' + rim(step * count + between(21, 36), between(14, 29));
+          } else {
+            // Traverse an open perimeter with successive tight switchbacks.
+            const length = between(67, 83), offset = -length / 2;
+            const count = integer(3, 4), stretch = between(0.90, 1.25);
+            const turn = between(-40, 40);
+            const along = (x, y) => point(...rotatePoint(turn, x + offset, y * side * stretch));
+            const widths = Array.from({length: count}, () => between(0.63, 1.41));
+            const total = widths.reduce((sum, value) => sum + value, 0);
+            const entry = between(10, 24);
+            let x = 0, y = entry;
+            d = 'M' + along(x, y);
+            for (const weight of widths) {
+              const step = length * weight / total;
+              const outer = between(18, 32), inner = between(-2, 12), nextY = between(9, 23);
+              d += 'C' + along(x + step * 0.12, y + between(5, 12))
+                + ' ' + along(x + step * 0.80, outer + between(4, 10))
+                + ' ' + along(x + step * between(0.81, 0.94), outer);
+              d += (shapeRng() < 0.31 ? 'L' : 'Q' + along(x + step * 0.75, inner - 4) + ' ')
+                + along(x + step * between(0.27, 0.47), inner);
+              d += 'Q' + along(x + step * 0.21, inner - between(7, 15)) + ' ' + along(x + step, nextY);
+              x += step;
               y = nextY;
             }
+            const wrap = between(9, 17);
+            d += 'C' + along(length + wrap, y - 4) + ' ' + along(length + wrap * 0.8, -20)
+              + ' ' + along(length * 0.76, -between(18, 29));
+            const fold = length * between(0.41, 0.57);
+            d += 'Q' + along(length * 0.60, -between(21, 33)) + ' ' + along(fold, -between(6, 17));
+            d += 'Q' + along(fold - 7, -between(5, 13)) + ' ' + along(length * between(0.24, 0.41), -between(19, 32));
           }
           path(d, 'none', 'currentColor', width);
           break;

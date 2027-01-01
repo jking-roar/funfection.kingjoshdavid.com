@@ -894,8 +894,9 @@ test('Glimpse keeps its three separate strokes in normal and thumbnail renders',
     }
   }
 });
-test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variation', () => {
+test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variation', () => {
   let innerUplifts = 0, outerSweeps = 0;
+  let loopedDoodles = 0, openDoodles = 0;
   for (const suffix of ['Doodle', 'Flitter', 'Hiccup']) {
     for (const seed of ['orbit', 'fleck', 'linen', 'haze']) {
       const svg = render({ ...base, family: 'Bloom', suffix, seed }, catalog, { thumbnail: true });
@@ -908,14 +909,14 @@ test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variat
           const commands = [...paths[0].matchAll(/[MCQL]([^MCQL]+)/g)]
             .map(([, points]) => points.trim().split(/\s+/).map(Number));
           const ends = commands.map(points => points.slice(-2).join(' '));
-          assert.ok(ends.length > 4);
-          const closure = ends.findIndex((end, i) => i > 1 && end === ends[i - 2]);
-          assert.ok(closure > 1);
-          const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-          const pocketHeight = distance(commands[closure - 1].slice(-2), commands[closure].slice(-2));
-          const pocketWidth = distance(commands[closure - 1].slice(2, 4), commands[closure].slice(0, 2));
-          assert.ok(pocketHeight < pocketWidth * 0.39);
-          for (const join of [closure - 2, closure - 1, closure]) {
+          assert.ok(ends.length > 6);
+          const closure = ends.findIndex((end, i) => i > 2 && end === ends[i - 3]);
+          if (closure < 0) {
+            openDoodles++;
+            continue;
+          }
+          loopedDoodles++;
+          for (const join of [closure - 3, closure - 2, closure - 1, closure]) {
             const node = commands[join].slice(-2);
             const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
             const outgoing = commands[join + 1].slice(0, 2).map((value, i) => value - node[i]);
@@ -954,6 +955,7 @@ test('Doodle pockets, Flitter alternation, and Hiccup dots survive seeded variat
     }
   }
   assert.ok(innerUplifts > 0 && outerSweeps > 0);
+  assert.ok(loopedDoodles > 0 && openDoodles > 0);
 });
 test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () => {
   for (const suffix of ['Fizzle', 'Crackle']) {
