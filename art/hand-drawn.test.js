@@ -483,3 +483,49 @@ test('Kabloo has exactly two burst overlays and Jingle does not curl back', () =
     assert.ok(checked>0);
   }
 });
+
+test('Nuzzle, Puffin, Quibble and Razzle retain sketch geometry and orientation', () => {
+  for(const suffix of ['Nuzzle','Puffin','Quibble','Razzle']){
+    const angles=[],shapes=new Set();
+    for(const family of catalog.family)for(const seed of ['11','58','190','632','orbit','haze']){
+      const recipe={family,prefix:'Brisk',suffix,seed};
+      for(const thumbnail of [false,true]){
+        const svg=art.render(recipe,catalog,{thumbnail});
+        assert.equal(svg,art.render(recipe,catalog,{thumbnail}));
+        assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+        for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+          const marks=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+          const dots=[...m[1].matchAll(/<circle\b[^>]*>/g)].map(p=>p[0]);
+          shapes.add(m[1]);
+          assert.ok(marks.every(d=>!/[Zz]/.test(d)),suffix+' open paths');
+          if(suffix==='Nuzzle'){
+            assert.equal(marks.length,1);
+            assert.equal(dots.length,0);
+            const ops=[...marks[0].matchAll(/([MC])([^MC]+)/g)].map(p=>p[2].trim().split(/\s+/).map(Number));
+            assert.equal(ops.length,6);
+            assert.deepEqual(ops[2].slice(-2),ops[4].slice(-2));
+            assert.ok(ops[5].at(-2)<ops[4].at(-2),'Nuzzle inward tail');
+          }else if(suffix==='Puffin'){
+            assert.ok(marks.length>=3&&marks.length<=5,'Puffin '+marks.length);
+            assert.equal(dots.length,0);
+          }else if(suffix==='Quibble'){
+            assert.ok(marks.length>=6&&marks.length<=8,'Quibble '+marks.length);
+            assert.equal(dots.length,0);
+          }else{
+            assert.ok(marks.length>=5&&marks.length<=8,'Razzle '+marks.length);
+            assert.equal(dots.length,2);
+            const strokes=[...m[1].matchAll(/<path\b[^>]*?\sstroke="([^"]+)"/g)];
+            const accent=strokes.at(-1)[1];
+            assert.notEqual(accent,'currentColor');
+            assert.ok(dots.every(d=>d.includes('fill="'+accent+'"')),'Razzle matching colors');
+          }
+        }
+        angles.push(...[...svg.matchAll(/data-rotation="([^"]+)"/g)].map(m=>+m[1]));
+      }
+    }
+    assert.ok(shapes.size>20,suffix+' variation');
+    assert.ok(angles.length,suffix+' angles');
+    if(suffix==='Quibble')assert.ok(angles.some(a=>a>150)&&angles.some(a=>a< -150),'Quibble rotation');
+    else assert.ok(angles.every(a=>Math.abs(a)<=5),suffix+' rotation');
+  }
+});
