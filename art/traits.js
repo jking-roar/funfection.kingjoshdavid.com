@@ -139,7 +139,7 @@
     Glimpse: ['glimpse', 7, 30, 'A near-straight mark with separate bowed strokes above and alongside'],
     Hiccup: ['hiccup', 10, 22, 'Tight bursts of inward-pointing corners with one to three dots'],
     Jingle: ['bell', 8, 24, 'A swinging outlined ribbon with two or three detached rounded faces'],
-    Kabloo: ['explosion', 4, 64, 'Offset overlapping irregular bursts with detached debris dots'],
+    Kabloo: ['explosion', 4, 64, 'Two overlapping irregular bursts with detached debris dots'],
     Lobber: ['lob', 6, 57, 'A hollow thick-outlined projectile with two or three thin curved trails'],
     Mizzle: ['mizzle', 26, 13, 'Two or three gently meandering drifting strokes with scattered particles'],
     Nuzzle: ['nuzzle', 8, 24, 'Two inward-curving strokes surrounding a tiny central dot'],
