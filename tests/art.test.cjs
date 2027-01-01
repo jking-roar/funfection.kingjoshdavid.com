@@ -882,15 +882,58 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
   }
   assert.equal(doodleQuadrants.size, 4);
 });
-test('Glimpse keeps its three separate strokes in normal and thumbnail renders', () => {
-  const recipe = { ...base, family: 'Bloom', suffix: 'Glimpse', seed: 'orbit' };
+test('Glimpse has three detached, smooth strokes with single-crested arches', () => {
   for (const thumbnail of [false, true]) {
-    const svg = render(recipe, catalog, { thumbnail });
-    const marks = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
-    assert.ok(marks.length > 0);
-    for (const [, glyph] of marks) {
-      assert.equal((glyph.match(/<path\b/g) || []).length, 3);
-      assert.doesNotMatch(glyph, /<circle\b/);
+    for (let i = 0; i < 64; i++) {
+      const recipe = { ...base, family: 'Bloom', suffix: 'Glimpse', seed: 'glimpse-' + i };
+      const svg = render(recipe, catalog, { thumbnail });
+      const marks = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+      assert.ok(marks.length > 0);
+      for (const [, glyph] of marks) {
+        const paths = [...glyph.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(m => m[1]);
+        assert.equal(paths.length, 3);
+        assert.doesNotMatch(glyph, /<circle\b/);
+        assert.equal(paths[0].match(/[A-Za-z]/g).join(''), 'MC');
+        for (const arch of paths.slice(1)) {
+          assert.equal(arch.match(/[A-Za-z]/g).join(''), 'MCC');
+          const coords = arch.match(/-?\d+(?:\.\d+)?/g).map(Number);
+          assert.equal(coords.length, 14);
+          const outward = coords.filter((_, j) => j % 2 === 0);
+          const along = coords.filter((_, j) => j % 2 === 1);
+          assert.ok(along.every((v, j) => !j || v > along[j-1]));
+          assert.ok(outward[0] < outward[1] && outward[1] < outward[2]);
+          assert.equal(outward[2], outward[3]);
+          assert.equal(outward[3], outward[4]);
+          assert.ok(outward[4] > outward[5] && outward[5] > outward[6]);
+          assert.ok(Math.abs((along[3] - along[2]) - (along[4] - along[3])) <= 0.03);
+        }
+      }
+    }
+  }
+});
+test('Jingle uses thin contrasting outlines and two dots per bell', () => {
+  for (const thumbnail of [false, true]) {
+    for (const prefix of catalog.prefix) {
+      for (let i = 0; i < 4; i++) {
+        const svg = render({ ...base, prefix, family: 'Tizzy', suffix: 'Jingle', seed: 'jingle-' + i }, catalog, { thumbnail });
+        const width = 'stroke-width="' + (thumbnail ? 0.72 : 1.05) + '"';
+        const motifs = [...svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]* color="([^"]+)">([^]*?)<\/g><\/g><\/g>/g)];
+        assert.ok(motifs.length > 0);
+        for (const [, ribbonColor, glyph] of motifs) {
+          const ribbon = glyph.slice(0, glyph.indexOf('<g data-jingle-bell'));
+          assert.ok(ribbon.includes('stroke="currentColor"') && ribbon.includes(width));
+          const bells = [...glyph.matchAll(/<g data-jingle-bell="true"[^>]*>([^]*?)(?:<\/g>|$)/g)];
+          assert.ok(bells.length >= 2 && bells.length <= 3);
+          for (const [, bell] of bells) {
+            const outline = bell.match(/<path[^>]*stroke="([^"]+)"[^>]*>/);
+            assert.ok(outline && outline[0].includes(width));
+            assert.notEqual(outline[1], ribbonColor);
+            const dots = [...bell.matchAll(/<circle[^>]*r="([\d.]+)" fill="([^"]+)" stroke="none"/g)];
+            assert.equal(dots.length, 2);
+            assert.ok(dots.every(dot => Number(dot[1]) > 0 && dot[2] === outline[1]));
+          }
+        }
+      }
     }
   }
 });
