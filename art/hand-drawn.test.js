@@ -464,6 +464,13 @@ test('Kabloo has exactly two burst overlays and Jingle does not curl back', () =
           assert.equal(first.length,33);
           assert.equal(second.length,33);
           const center=first.map((q,k)=>q.map((v,j)=>(v+second[k][j])/2));
+          const directions=center.slice(1).map((q,k)=>Math.atan2(q[1]-center[k][1],q[0]-center[k][0]));
+          let straight=0;
+          for(let k=1;k<directions.length;k++){
+            const d=directions[k]-directions[k-1];
+            if(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<0.025)straight++;
+          }
+          assert.ok(straight>=10,'ribbon must contain long straight runs');
           const sign=Math.sign(center.at(-1)[0]-center[0][0]);
           for (let k=1;k<center.length;k++) {
             assert.ok(sign*(center[k][0]-center[k-1][0])>=-0.03);
