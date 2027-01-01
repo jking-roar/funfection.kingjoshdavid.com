@@ -5659,45 +5659,61 @@
         case 'bell': {
           // Sweep variable-width sides around a smooth, seeded centerline.
           const form=shapeRng(), sign=shapeRng()<0.5?-1:1;
-          const h=between(31,42), reach=between(24,43);
-          const knots=form<0.36
-            ? [[-reach*0.55,-h],[-reach*0.30,-h*0.24],[-reach*0.02,h*0.42],[reach,h*0.52]]
-            : form<0.79
-              ? [[-reach*0.65,-h],[reach*0.35,-h*0.38],[-reach*0.20,h*0.28],[reach*0.72,h]]
-              : [[reach*0.65,-h],[-reach*0.35,-h*0.64],[-reach*0.20,h*0.28],[reach*0.40,h]];
-          const pts=knots.map(([x,y],i)=>[sign*(x+between(-4,4)),y+between(-3,3)]);
-          const p=q=>q.map(fmt).join(' '), mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-          const tangents=pts.map((q,i)=>{
-            const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
-            return b.map((v,j)=>(v-a[j])*(i===0||i===pts.length-1?0.68:0.43));
-          });
-          const widths=pts.map((_,i)=>between(i===1?6:4,i===1?11:9));
-          const center=[], left=[], right=[], directions=[];
-          for(let i=0;i<pts.length-1;i++){
-            const a=pts[i],b=pts[i+1],v=tangents[i],w=tangents[i+1];
-            for(let j=0;j<=12;j++){
-              if(i&&j===0)continue;
-              const t=j/12,t2=t*t,t3=t2*t;
-              const q=a.map((x,k)=>(2*t3-3*t2+1)*x+(t3-2*t2+t)*v[k]+(-2*t3+3*t2)*b[k]+(t3-t2)*w[k]);
-              const d=a.map((x,k)=>(6*t2-6*t)*x+(3*t2-4*t+1)*v[k]+(-6*t2+6*t)*b[k]+(3*t2-2*t)*w[k]);
-              const len=Math.hypot(...d),u=d.map(x=>x/len),n=[-u[1],u[0]];
-              const width=widths[i]+(widths[i+1]-widths[i])*(t2*(3-2*t));
-              center.push(q);directions.push(u);
-              left.push(q.map((x,k)=>x+n[k]*width));right.push(q.map((x,k)=>x-n[k]*width));
-            }
+          const h=between(34,44), reach=between(25,42);
+          // Single cubic centerline avoids concentrated curvature at a knot.
+          // Three control-point distributions cover the authored L, S and arc poses.
+          const pts=(form<0.34
+            ? [[-reach*0.65,-h],[-reach*0.35,-h*0.31],[-reach*0.99,h*0.64],[reach,h*0.64]]
+            : form<0.78
+              ? [[-reach*0.63,-h],[reach*1.24,-h*0.56],[-reach*1.22,h*0.54],[reach*0.64,h]]
+              : [[reach*0.55,-h],[-reach*1.30,-h*0.80],[-reach*0.98,h*0.42],[reach*0.38,h]])
+            .map(([x,y])=>[sign*(x+between(-3,3)),y+between(-2,2)]);
+          const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+          const [a,b,c,d]=pts;
+          const widths=[between(4,8),between(7,10),between(4,9)];
+          const center=[],directions=[],normals=[],halfWidths=[];
+          for(let j=0;j<=32;j++){
+            const t=j/32,u=1-t;
+            const q=a.map((x,k)=>u*u*u*x+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]);
+            const v=a.map((x,k)=>3*u*u*(b[k]-x)+6*u*t*(c[k]-b[k])+3*t*t*(d[k]-c[k]));
+            const acc=a.map((x,k)=>6*u*(c[k]-2*b[k]+x)+6*t*(d[k]-2*c[k]+b[k]));
+            const len=Math.hypot(...v),unit=v.map(x=>x/len),normal=[-unit[1],unit[0]];
+            const radius=len**3/Math.max(0.001,Math.abs(v[0]*acc[1]-v[1]*acc[0]));
+            const width=t<0.5?widths[0]+(widths[1]-widths[0])*Math.sin(t*Math.PI):widths[2]+(widths[1]-widths[2])*Math.sin(t*Math.PI);
+            center.push(q);directions.push(unit);normals.push(normal);
+            // Never let an offset reach its center of curvature.
+            halfWidths.push(Math.min(width,radius*0.61));
           }
+          // Smooth sudden changes in the curvature cap without increasing it.
+          for(let j=1;j<halfWidths.length;j++)halfWidths[j]=Math.min(halfWidths[j],halfWidths[j-1]+0.7);
+          for(let j=halfWidths.length-2;j>=0;j--)halfWidths[j]=Math.min(halfWidths[j],halfWidths[j+1]+0.7);
           const last=center.length-1;
-          const cap=(i,a,b,dir)=>{
-            const u=directions[i],depth=between(5,12),asym=between(0.25,0.72);
-            const notch=mix(a,b,asym).map((v,k)=>v-dir*u[k]*depth);
-            const tip=b.map((v,k)=>v+dir*u[k]*between(1,3));
-            return [notch,tip,b];
+          const caps=[{depth:between(0.85,1.25),asym:between(0.28,0.73),tip:between(1,3)},
+            {depth:between(0.85,1.25),asym:between(0.28,0.73),tip:between(1,3)}];
+          const geometry=scale=>{
+            const left=center.map((q,i)=>q.map((v,k)=>v+normals[i][k]*halfWidths[i]*scale));
+            const right=center.map((q,i)=>q.map((v,k)=>v-normals[i][k]*halfWidths[i]*scale));
+            const cap=(i,a,b,dir,s)=>{
+              const u=directions[i],depth=halfWidths[i]*scale*s.depth;
+              return [mix(a,b,s.asym).map((v,k)=>v-dir*u[k]*depth),b.map((v,k)=>v+dir*u[k]*s.tip),b];
+            };
+            const capEnd=cap(last,left[last],right[last],1,caps[0]),capStart=cap(0,right[0],left[0],-1,caps[1]);
+            return {left,right,capEnd,capStart,rim:[...left,...capEnd,...right.slice(0,-1).reverse(),...capStart.slice(0,-1)]};
           };
-          const capEnd=cap(last,left[last],right[last],1),capStart=cap(0,right[0],left[0],-1);
+          const intersects=poly=>{
+            const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+            for(let i=0;i<poly.length;i++)for(let j=i+2;j<poly.length;j++){
+              if(i===0&&j===poly.length-1)continue;
+              const a=poly[i],b=poly[(i+1)%poly.length],c=poly[j],d=poly[(j+1)%poly.length];
+              if(cross(a,b,c)*cross(a,b,d)<-1e-8&&cross(c,d,a)*cross(c,d,b)<-1e-8)return true;
+            }return false;
+          };
+          let g=geometry(1);
+          for(let scale=0.85;intersects(g.rim)&&scale>=0.35;scale-=0.1)g=geometry(scale);
+          const {left,right,capEnd,capStart,rim}=g;
           const sidePath=a=>a.slice(1,-1).map((q,i)=>'Q'+p(q)+' '+p(mix(q,a[i+2],0.5))).join('')+'L'+p(a.at(-1));
           path('M'+p(left[0])+sidePath(left)+capEnd.map(q=>'L'+p(q)).join('')
             +sidePath([...right].reverse())+capStart.map(q=>'L'+p(q)).join('')+'Z','none','currentColor',between(2.6,3.5));
-          const rim=[...left,...capEnd,...right.slice().reverse(),...capStart];
           const segmentDistance=(q,a,b)=>{
             const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
             return Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy);
