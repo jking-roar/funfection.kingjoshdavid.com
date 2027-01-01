@@ -916,6 +916,16 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             continue;
           }
           loopedDoodles++;
+          const anchor = commands[closure].slice(-2);
+          const relative = point => point.map((value, i) => value - anchor[i]);
+          const loopStart = commands[closure - 2];
+          const direction = relative(loopStart.slice(0, 2));
+          const magnitude = Math.hypot(...direction);
+          const tip = relative(loopStart.slice(-2));
+          const crown = relative(commands[closure - 1].slice(-2));
+          const span = (tip[0] * direction[0] + tip[1] * direction[1]) / magnitude;
+          const depth = Math.abs(crown[0] * direction[1] - crown[1] * direction[0]) / magnitude;
+          assert.ok(depth / span >= 0.27 && depth / span <= 0.37);
           for (const join of [closure - 3, closure - 2, closure - 1, closure]) {
             const node = commands[join].slice(-2);
             const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);

@@ -5369,31 +5369,32 @@
                 + t * t * (finish[i] - b[i])));
             };
             const count = shapeRng() < 0.76 ? 2 : 1;
-            const folds = count === 2 ? [between(0.27, 0.39), between(0.49, 0.61)] : [between(0.31, 0.58)];
+            const folds = count === 2 ? [between(0.17, 0.24), between(0.57, 0.66)] : [between(0.31, 0.58)];
             const loopSide = shapeRng() < 0.80 ? side : -side;
             d = 'M' + point(...start);
             let previous = 0, departure = tangent(0);
             for (const t of [...folds, 1]) {
               const from = spine(previous), anchor = spine(t), incoming = tangent(t);
+              const heading = Math.atan2(incoming[1], incoming[0]) * 180 / Math.PI
+                + (t < 1 ? loopSide * between(12, 25) : 0);
+              const entry = polar(heading, Math.hypot(...incoming));
               const handle = (t - previous) / 3;
               d += 'C' + point(from[0] + departure[0] * handle, from[1] + departure[1] * handle)
-                + ' ' + point(anchor[0] - incoming[0] * handle, anchor[1] - incoming[1] * handle)
+                + ' ' + point(anchor[0] - entry[0] * handle, anchor[1] - entry[1] * handle)
                 + ' ' + point(...anchor);
               if (t < 1) {
-                const heading = Math.atan2(incoming[1], incoming[0]) * 180 / Math.PI;
-                const reach = between(22, 37), loft = loopSide * reach * between(0.46, 0.64);
-                const returnX = between(7, 12), returnY = loft * between(0.09, 0.23);
+                const reach = between(34, 46), loft = loopSide * reach * between(0.29, 0.37);
+                const returnX = between(6, 10), returnY = loft * between(0.06, 0.16);
                 const local = (x, y) => {
                   const [dx, dy] = rotatePoint(heading, x, y);
                   return point(anchor[0] + dx, anchor[1] + dy);
                 };
-                // The first pass reaches along the spine. The turn and
-                // shallow return are smooth through both joins of the loop.
-                d += 'C' + local(reach * 0.43, 0) + ' ' + local(reach * 0.94, loft * 0.12)
-                  + ' ' + local(reach, loft * 0.55)
-                  + 'C' + local(reach * 1.04, loft * 0.837) + ' ' + local(reach * 0.62, loft * 1.16)
-                  + ' ' + local(reach * 0.34, loft * 0.98)
-                  + 'C' + local(reach * 0.06, loft * 0.80) + ' ' + local(-returnX, returnY)
+                // Keep the passes apart through the middle and round off the far end.
+                d += 'C' + local(reach * 0.40, 0) + ' ' + local(reach * 0.95, -loft * 0.05)
+                  + ' ' + local(reach, loft * 0.42)
+                  + 'C' + local(reach * 1.03, loft * 0.702) + ' ' + local(reach * 0.80, loft * 0.98)
+                  + ' ' + local(reach * 0.48, loft * 0.98)
+                  + 'C' + local(reach * 0.16, loft * 0.98) + ' ' + local(-returnX, returnY)
                   + ' ' + point(...anchor);
                 const scale = Math.hypot(...incoming) / Math.hypot(returnX, returnY);
                 departure = rotatePoint(heading, returnX * scale, -returnY * scale);
@@ -5460,7 +5461,7 @@
             d += 'Q' + along(length * 0.60, -between(21, 33)) + ' ' + along(fold, -between(6, 17));
             d += 'Q' + along(fold - 7, -between(5, 13)) + ' ' + along(length * between(0.24, 0.41), -between(19, 32));
           }
-          path(d, 'none', 'currentColor', width);
+          path(d, 'none', 'currentColor', form < 0.42 ? width * 0.78 : width);
           break;
         }
         case 'flutter': {
