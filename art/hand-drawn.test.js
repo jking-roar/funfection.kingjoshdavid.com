@@ -418,3 +418,68 @@ test('Krait retains its original postures and joins the dense coil head seamless
     ['extended','wave','coil','tight-coil'].flatMap(p=>[0,1,2].map(n=>p+'-'+n))
   ));
 });
+
+
+test('Jingle, Kabloo, Lobber and Mizzle render deterministically with their orientation rules', () => {
+  for (const suffix of ['Jingle','Kabloo','Lobber','Mizzle']) {
+    const angles=[];
+    for (const family of catalog.family) {
+      for (const seed of ['11','58','190','632','orbit','haze']) {
+        const recipe={family,prefix:'Brisk',suffix,seed};
+        for (const thumbnail of [false,true]) {
+          const svg=art.render(recipe,catalog,{thumbnail});
+          assert.equal(svg,art.render(recipe,catalog,{thumbnail}));
+          assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+          assert.match(svg,/data-family-part=/);
+          const suffixMarkup=[...svg.matchAll(/data-rotation="([^"]+)"/g)];
+          angles.push(...suffixMarkup.map(m=>+m[1]));
+        }
+      }
+    }
+    assert.ok(angles.length);
+    if(suffix==='Mizzle')assert.ok(angles.every(a=>Math.abs(a)<=5));
+    else assert.ok(angles.some(a=>a>150)&&angles.some(a=>a< -150));
+  }
+});
+
+
+test('Kabloo has exactly two burst overlays and Jingle does not curl back', () => {
+  for (const suffix of ['Kabloo','Jingle']) {
+    let checked=0;
+    for (let i=0;i<120;i++) {
+      const svg=art.render({family:'Bramble',prefix:'Brisk',suffix,seed:String(i)},catalog);
+      for (const match of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)) {
+        const marks=[...match[1].matchAll(/<path d="([^"]+)"/g)];
+        if (suffix==='Kabloo') {
+          assert.equal(marks.length,2);
+          assert.ok((match[1].match(/<circle\b/g)||[]).length>=3);
+        } else {
+          // First path is the ribbon. Its two sampled offset edges have
+          // corresponding points; their midpoints recover its centerline.
+          const ops=[...marks[0][1].matchAll(/([MQL])([^MQLZ]+)/g)].map(m=>[
+            m[1],m[2].trim().split(/\s+/).map(Number)
+          ]);
+          const first=[ops[0][1],...ops.slice(1,32).map(op=>op[1].slice(0,2)),ops[32][1]];
+          const second=[ops[35][1],...ops.slice(36,67).map(op=>op[1].slice(0,2)),ops[67][1]].reverse();
+          assert.equal(first.length,33);
+          assert.equal(second.length,33);
+          const center=first.map((q,k)=>q.map((v,j)=>(v+second[k][j])/2));
+          const directions=center.slice(1).map((q,k)=>Math.atan2(q[1]-center[k][1],q[0]-center[k][0]));
+          let straight=0;
+          for(let k=1;k<directions.length;k++){
+            const d=directions[k]-directions[k-1];
+            if(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<0.025)straight++;
+          }
+          assert.ok(straight>=10,'ribbon must contain long straight runs');
+          const sign=Math.sign(center.at(-1)[0]-center[0][0]);
+          for (let k=1;k<center.length;k++) {
+            assert.ok(sign*(center[k][0]-center[k-1][0])>=-0.03);
+            assert.ok(center[k][1]-center[k-1][1]>=-0.03);
+          }
+        }
+        checked++;
+      }
+    }
+    assert.ok(checked>0);
+  }
+});
