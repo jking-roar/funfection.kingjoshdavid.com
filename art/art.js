@@ -5472,89 +5472,112 @@
           break;
         }
         case 'flutter': {
-          // +x is outward. Individual curves have independent poses and turns.
-          const count = integer(5, 7), width = between(2.7, 4.0);
-          const placed = [], rad = Math.PI / 180;
-          const sign = () => shapeRng() < 0.5 ? -1 : 1;
-          let side = sign();
-          const step = between(12, 17);
-          for (let k = 0; k < count; k++) {
-            if (k && (k === 1 || shapeRng() < 0.78)) side = -side;
-            const markSide = side, level = k / (count - 1);
-            const compact = shapeRng() < 0.35, hooked = shapeRng() < 0.88;
-            const nearCenter = level < 0.6 && shapeRng() < 0.26;
-            const lean = nearCenter ? between(-10, 18)
-              : Math.max(-22, Math.min(102, between(50, 76) - level * between(28, 65) + between(-28, 28)));
-            const length = compact ? between(12, 21) : between(22, 38);
-            const stemTurn = sign() * (compact ? between(38, 94) : between(3, 52));
-            const hookTurn = sign() * between(compact ? 60 : 42, 148);
-            const hookRadius = compact ? between(3.8, 7.5) : between(3.2, 9);
-            let heading = (lean - stemTurn / 2) * rad, point = [0, 0];
-            const curves = [], samples = [[0, 0]];
-            // Arc segments as tangent-continuous cubic Beziers. Independent
-            // signed turns give elongated sweeps, compact C/J and S shapes.
-            const arc = (degrees, length) => {
-              const turn = degrees * rad, pieces = Math.ceil(Math.abs(degrees) / 75);
-              const delta = turn / pieces, radius = length / turn;
-              for (let j = 0; j < pieces; j++) {
-                const start = point, next = heading + delta;
-                const end = [start[0] + radius * (Math.sin(next) - Math.sin(heading)),
-                  start[1] + radius * (Math.cos(heading) - Math.cos(next))];
-                const handle = 4 / 3 * Math.tan(delta / 4) * radius;
-                const a = [start[0] + handle * Math.cos(heading), start[1] + handle * Math.sin(heading)];
-                const b = [end[0] - handle * Math.cos(next), end[1] - handle * Math.sin(next)];
-                curves.push([a, b, end]);
-                const divisions = Math.max(4, Math.ceil(length / pieces));
-                for (let n = 1; n <= divisions; n++) {
-                  const t = n / divisions, u = 1 - t;
-                  samples.push(start.map((v, i) => u*u*u*v + 3*u*u*t*a[i] + 3*u*t*t*b[i] + t*t*t*end[i]));
-                }
-                point = end;
-                heading = next;
-              }
-            };
-            arc(stemTurn, length);
-            if (hooked) arc(hookTurn, Math.abs(hookTurn * rad) * hookRadius);
-            const stroke = width * between(0.86, 1.12);
-            const xs = samples.map(p => p[0]), ys = samples.map(p => p[1]);
-            const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-            const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-            const local = p => [p[0] - cx, markSide * (p[1] - cy)];
-            const localSamples = samples.map(local);
-            const targetX = k * step + between(-7, 7);
-            const targetY = markSide * (nearCenter ? between(5, 14) : between(11, 30));
-            const fits = candidate => placed.every(other => {
-              const gap = (stroke + other.stroke) / 2 + 2;
-              return candidate.every(p => other.samples.every(q =>
-                (p[0]-q[0])**2 + (p[1]-q[1])**2 >= gap*gap));
+          // The four rotated sketch crops are composition anchors, not finished
+          // SVGs. Each list is a stroke's editable centerline knots, in the
+          // reference frame (screen up is outward). Preserve the relative
+          // placement and character of marks before introducing variation.
+          const layouts = [
+            [
+              [[70,167],[51,143],[32,130],[19,125],[15,130],[20,138]],
+              [[98,151],[99,119],[104,93],[109,68],[101,55],[96,53],[89,59]],
+              [[99,191],[108,177],[115,148],[125,120],[138,104],[145,102],[152,109],[151,117]],
+              [[137,63],[149,39],[159,24],[183,16],[198,20],[198,25],[187,36]],
+              [[128,198],[146,180],[160,175],[180,178],[187,182],[178,190]],
+            ],
+            [
+              [[117,51],[101,32],[88,19],[81,16],[78,20]],
+              [[130,81],[130,61],[138,35],[151,19],[163,24]],
+              [[120,140],[113,119],[108,94],[99,79],[91,72],[84,78]],
+              [[131,194],[129,169],[138,134],[145,115],[158,105],[166,109]],
+              [[103,168],[103,150],[95,138],[85,131],[82,134],[85,146]],
+              [[76,184],[61,172],[41,163],[16,161]],
+              [[155,201],[166,183],[185,165],[197,161],[209,169],[210,178]],
+            ],
+            [
+              [[69,66],[71,49],[74,32],[69,18],[60,16],[50,23],[49,29],[53,35]],
+              [[86,104],[89,85],[98,65],[111,51],[122,48],[128,54],[126,62]],
+              [[67,140],[64,119],[56,100],[50,97],[40,103],[40,108],[46,115]],
+              [[78,161],[84,142],[96,124],[111,116],[119,118],[124,126],[118,137]],
+              [[53,166],[48,156],[39,147],[31,146],[16,153]],
+              [[108,172],[122,158],[138,149],[146,150],[154,161],[156,166],[152,170]],
+            ],
+            [
+              [[110,62],[106,39],[95,21],[86,16],[79,22],[81,26]],
+              [[113,103],[122,84],[137,67],[148,66],[158,71],[157,76],[151,83]],
+              [[101,177],[95,153],[92,128],[83,106],[76,98],[69,104],[66,112]],
+              [[73,167],[60,147],[40,131],[31,128],[16,135],[18,141],[31,146]],
+              [[125,175],[136,151],[146,139],[157,138],[178,147],[185,154],[181,159],[175,162]],
+            ],
+          ];
+          const layout = layouts[integer(0, layouts.length - 1)];
+          const scale = 0.56, stroke = between(2.6, 3.25);
+          const all = layout.flat();
+          const mx = (Math.min(...all.map(p=>p[0])) + Math.max(...all.map(p=>p[0]))) / 2;
+          const my = (Math.min(...all.map(p=>p[1])) + Math.max(...all.map(p=>p[1]))) / 2;
+          const aspect = between(0.90, 1.10);
+          const base = layout.map(mark => mark.map(([x,y]) => [(my-y)*scale, (x-mx)*scale*aspect]));
+          const placed = [];
+          // Interpolate the irregular centerline with shared tangent vectors.
+          // A shorter handle at tightly spaced knots retains the small curl.
+          const geometry = knots => {
+            const tangent = knots.map((p,i) => {
+              const a = knots[Math.max(0,i-1)], b = knots[Math.min(knots.length-1,i+1)];
+              const dx = b[0]-a[0], dy = b[1]-a[1], n = Math.hypot(dx,dy);
+              return [dx/n,dy/n];
             });
-            let x, y, shifted;
-            for (let attempt = 0; attempt < 48; attempt++) {
-              const spread = 5 + attempt * 0.4;
-              x = targetX + (attempt ? between(-spread, spread) : 0);
-              y = targetY + (attempt ? between(-spread, spread) : 0);
-              shifted = localSamples.map(p => [p[0] + x, p[1] + y]);
-              if (fits(shifted)) break;
-              shifted = null;
+            const curves = [], samples = [knots[0]];
+            for (let i=0;i<knots.length-1;i++) {
+              const a=knots[i], b=knots[i+1], d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+              const h=d*0.30;
+              const c=a.map((v,j)=>v+tangent[i][j]*h);
+              const e=b.map((v,j)=>v-tangent[i+1][j]*h);
+              curves.push([c,e,b]);
+              const n=Math.max(4,Math.ceil(d*2));
+              for(let j=1;j<=n;j++){
+                const t=j/n,u=1-t;
+                samples.push(a.map((v,k)=>u*u*u*v+3*u*u*t*c[k]+3*u*t*t*e[k]+t*t*t*b[k]));
+              }
             }
-            if (!shifted) {
-              // Separate by outward bounds instead of dropping a mark.
-              const right = Math.max(...placed.flatMap(mark => mark.samples.map(p => p[0])));
-              x = right - Math.min(...localSamples.map(p => p[0])) + width * 1.2 + 3;
-              y = targetY;
-              shifted = localSamples.map(p => [p[0] + x, p[1] + y]);
+            return {knots,curves,samples};
+          };
+          const separated = (g, w) => placed.every(other => {
+            const gap=(w+other.width)/2+0.85;
+            return g.samples.every(p=>other.samples.every(q=>
+              (p[0]-q[0])**2+(p[1]-q[1])**2>gap*gap));
+          });
+          // Retry the whole composition, rather than pushing individual marks
+          // into a ladder when their variations collide.
+          for (let attempt=0;attempt<25;attempt++) {
+            placed.length=0;
+            const strength=attempt<16?1:attempt<24?0.40:0;
+            for(const mark of base){
+              const center=mark.reduce((a,p)=>[a[0]+p[0]/mark.length,a[1]+p[1]/mark.length],[0,0]);
+              const angle=between(-12,12)*strength*Math.PI/180;
+              const co=Math.cos(angle),si=Math.sin(angle);
+              const sx=1+between(-0.16,0.16)*strength,sy=1+between(-0.16,0.16)*strength;
+              const dx=between(-4,4)*strength,dy=between(-4,4)*strength;
+              const knots=mark.map((p,i)=>{
+                const x=(p[0]-center[0])*sx, y=(p[1]-center[1])*sy;
+                const jitter=i===0||i===mark.length-1?0.9:0.6;
+                return [center[0]+x*co-y*si+dx+between(-jitter,jitter)*strength,
+                  center[1]+x*si+y*co+dy+between(-jitter,jitter)*strength];
+              });
+              const g=geometry(knots), w=stroke*between(0.92,1.08);
+              if(!separated(g,w))break;
+              placed.push({...g,width:w});
             }
-            placed.push({curves, local, x, y, stroke, samples: shifted});
+            if(placed.length===base.length)break;
           }
-          const outward = placed.flatMap(mark => mark.samples.map(p => p[0]));
-          const center = (Math.min(...outward) + Math.max(...outward)) / 2;
-          for (const mark of placed) {
-            const p = point => {
-              const [x, y] = mark.local(point);
-              return fmt(x + mark.x - center) + ' ' + fmt(y + mark.y);
-            };
-            path('M' + p([0, 0]) + mark.curves.map(curve => 'C' + curve.map(p).join(' ')).join(''),
-              'none', 'currentColor', mark.stroke);
+          // The traced references are known to be detached. Keep every mark
+          // even if a densely sampled jitter attempt fails to fit.
+          if(placed.length!==base.length){
+            placed.length=0;
+            for(const mark of base)placed.push({...geometry(mark),width:stroke});
+          }
+          for(const g of placed){
+            const p=point=>point.map(fmt).join(' ');
+            path('M'+p(g.knots[0])+g.curves.map(c=>'C'+c.map(p).join(' ')).join(''),
+              'none','currentColor',g.width);
           }
           break;
         }

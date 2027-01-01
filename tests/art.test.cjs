@@ -1062,7 +1062,7 @@ test('weighted attachment profiles follow token probabilities and vary strength'
 
 test('Flitter varies curvature and arrangement without touching neighboring marks', () => {
   const counts = new Set(), turns = new Set();
-  let irregular = 0, sameSide = 0, curved = 0, marks = 0;
+  let irregular = 0, sameSide = 0, curved = 0, marks = 0; const compositions = new Set();
   for (let seed = 0; seed < 80; seed++) {
     const recipe = { ...base, family: 'Bloom', suffix: 'Flitter', seed: 'flitter-' + seed };
     const svg = render(recipe, catalog);
@@ -1094,7 +1094,7 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
           }
           last=end; previous=t1;
         }
-        assert.ok(totalTurn < Math.PI*1.4, 'open turn');
+        assert.ok(totalTurn < Math.PI*2, 'open turn');
         assert.ok(Math.hypot(last[0]-start[0],last[1]-start[1])>2, 'separate endpoints');
         if(totalTurn>1.2)curved++;
         marks++;
@@ -1103,6 +1103,10 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
           y:(Math.min(...ys)+Math.max(...ys))/2,angle:Math.atan2(Math.abs(last[1]-start[1]),last[0]-start[0])};
       });
       counts.add(strokes.length);
+      compositions.add(strokes.map(s=>s.points.length).join(','));
+      const pts=strokes.flatMap(s=>s.points), xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+      const ratio=(Math.max(...xs)-Math.min(...xs))/(Math.max(...ys)-Math.min(...ys));
+      assert.ok(ratio>0.65&&ratio<1.65,'compact reference composition');
       for(let i=0;i<strokes.length;i++)for(let j=0;j<i;j++){
         const a=strokes[i],b=strokes[j],gap=(a.width+b.width)/2;
         assert.ok(a.points.every(p=>b.points.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>gap)), 'stroke clearance');
@@ -1116,4 +1120,5 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
   assert.deepEqual([...turns].sort(),[-1,1]);
   assert.ok(irregular>0&&sameSide>0,'pose diversity');
   assert.ok(curved/marks>0.5&&curved/marks<1,'curvature diversity');
+  assert.ok(compositions.size>=4,'reference composition variety');
 });
