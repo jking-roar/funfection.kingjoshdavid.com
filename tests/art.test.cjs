@@ -954,7 +954,7 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             assert.ok(Math.min(...loop.map(([x]) => x)) > previousRight);
             previousRight = Math.max(...loop.map(([x]) => x));
             assert.ok(departure.at(-1)[0] > previousRight);
-            for (const join of [closure - 3, closure - 2, closure - 1, closure]) {
+            for (const join of [closure - 4, closure - 3, closure - 2, closure - 1, closure, closure + 2]) {
               const node = commands[join].slice(-2);
               const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
               const outgoing = commands[join + 1].slice(0, 2).map((value, i) => value - node[i]);

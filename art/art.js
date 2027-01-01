@@ -5356,8 +5356,8 @@
             const count = shapeRng() < 0.76 ? 2 : 1;
             let anchorX = count === 2 ? -39 : -19;
             let anchorY = side * between(-18, 3);
-            let cursorX = anchorX - between(15, 24), cursorY = anchorY + side * between(22, 37);
-            let slope = -side * between(0.32, 0.85);
+            let cursorX = anchorX - between(25, 36), cursorY = anchorY + side * between(18, 33);
+            let slope = -side * between(0.12, 0.48);
             d = 'M' + point(cursorX, cursorY);
             for (let k = 0; k < count; k++) {
               const loopSide = k === 0 || shapeRng() < 0.74 ? side : -side;
@@ -5372,16 +5372,18 @@
               const normal = pitch * returnDx - returnDy;
               const returnLength = Math.min(between(5.5, 8.5), Math.abs(loft * 0.62 / normal));
               const returnX = returnLength * returnDx, returnY = returnLength * normal;
-              const entry = 7.5;
-              const entryY = -loft * between(0.24, 0.40);
+              const entry = 10;
+              const entryY = -loft * between(0.16, 0.26);
               const cuspX = reach * between(0.53, 0.72);
               const cuspY = -loft * between(0.85, 1.08);
               const localY = (x, y) => anchorY + pitch * x + y;
               const local = (x, y) => point(anchorX + x, localY(x, y));
-              const approach = (anchorX - entry - cursorX) * 0.36;
+              const approach = (anchorX - entry - cursorX) / 3;
+              const entrySlope = -entryY * 1.25 / entry;
+              // Use long controls for the wobbles, then ease onto the loop tangent.
               d += 'C' + point(cursorX + approach, cursorY + slope * approach)
-                + ' ' + local(-entry - approach, entryY - loft * 0.24) + ' ' + local(-entry, entryY)
-                + 'C' + local(-entry * 2 / 3, entryY + loft * 0.24 * entry / (3 * approach))
+                + ' ' + local(-entry - approach, entryY - entrySlope * approach) + ' ' + local(-entry, entryY)
+                + 'C' + local(-entry * 2 / 3, entryY + entrySlope * entry / 3)
                 + ' ' + local(-entry / 3, 0) + ' ' + local(0, 0);
               // Keep the loop in one half-plane and route the continuing stroke
               // through the other one until it has passed the rounded far end.
@@ -5403,13 +5405,17 @@
               cursorX = anchorX + exitX;
               cursorY = localY(exitX, exitY);
               slope = pitch + (exitY - exitControlY) / exitHandle;
-              anchorX = cursorX + between(15, 20);
-              anchorY = cursorY + side * between(-2, 10);
+              anchorX = cursorX + between(24, 33);
+              anchorY = cursorY + side * between(3, 18);
             }
-            const tail = between(13, 24);
-            d += 'C' + point(cursorX + tail * 0.29, cursorY + slope * tail * 0.29)
-              + ' ' + point(cursorX + tail * between(0.82, 1.04), cursorY + side * between(18, 35))
-              + ' ' + point(cursorX + tail * between(0.35, 0.72), cursorY + side * between(25, 43));
+            const tail = between(24, 36);
+            const tailHandle = between(0.62, 0.78);
+            const tailBend = side * between(18, 32);
+            const tailEnd = cursorX + tail * between(0.90, 1.08);
+            const tailRise = side * between(14, 25);
+            d += 'C' + point(cursorX + tail / 3, cursorY + slope * tail / 3)
+              + ' ' + point(cursorX + tail * tailHandle, cursorY + tailRise + (tailBend - tailRise) * 0.35)
+              + ' ' + point(tailEnd, cursorY + tailRise);
           } else if (form < 0.72) {
             // Unequal outer lobes with deep, narrow folds in part of the rim.
             const count = integer(6, 9), step = between(255, 306) / count;
