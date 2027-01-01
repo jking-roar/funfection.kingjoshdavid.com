@@ -5660,14 +5660,27 @@
           // Sweep variable-width sides around a smooth, seeded centerline.
           const form=shapeRng(), sign=shapeRng()<0.5?-1:1;
           const h=between(34,44), reach=between(25,42);
-          // Single cubic centerline avoids concentrated curvature at a knot.
-          // Three control-point distributions cover the authored L, S and arc poses.
-          const pts=(form<0.34
-            ? [[-reach*0.65,-h],[-reach*0.35,-h*0.31],[-reach*0.99,h*0.64],[reach,h*0.64]]
-            : form<0.78
-              ? [[-reach*0.63,-h],[reach*1.24,-h*0.56],[-reach*1.22,h*0.54],[reach*0.64,h]]
-              : [[reach*0.55,-h],[-reach*1.30,-h*0.80],[-reach*0.98,h*0.42],[reach*0.38,h]])
-            .map(([x,y])=>[sign*(x+between(-3,3)),y+between(-2,2)]);
+          // Only L and S poses. In both cases the centerline moves
+          // monotonically along both axes, so it cannot curl back into a C.
+          const isL=form<0.48, span=reach*2;
+          const top=-h, bottom=isL?h*between(0.55,0.83):h*between(0.70,1.0);
+          let pts;
+          if(isL){
+            const x=-reach;
+            pts=[[x,top],
+              [x+span*between(0.00,0.055),top+(bottom-top)*between(0.57,0.80)],
+              [x+span*between(0.12,0.30),bottom-2],
+              [reach,bottom]];
+          }else{
+            // Parallel end tangents and a steeper middle create an S, with
+            // the paired control lengths bounding the minimum x derivative.
+            const advance=reach*between(1.42,1.74);
+            pts=[[-reach,top],
+              [-reach+advance,top+between(0,2.5)],
+              [reach-advance+reach*between(-0.035,0.035),bottom-between(0,2.5)],
+              [reach,bottom]];
+          }
+          pts=pts.map(([x,y])=>[sign*x,y]);
           const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
           const [a,b,c,d]=pts;
           const widths=[between(4,8),between(7,10),between(4,9)];
@@ -5807,7 +5820,7 @@
           const styles=['sharp','finger','blob','mixed'],style=styles[integer(0,3)];
           const others=styles.filter(s=>s!==style),topStyle=others[integer(0,others.length-1)];
           burst(-dx*0.45,-dy*0.45,baseRadius,integer(4,7),style,between(0,360),back);
-          if(shapeRng()<0.13)burst(dx*0.35,dy*0.35,baseRadius*0.64,integer(4,6),'blob',between(0,360),colors[1]||back);
+          // Exactly two burst silhouettes; detached marks are debris only.
           burst(dx*0.55,dy*0.55,topRadius,integer(4,7),topStyle,between(0,360),front);
           const clear=(x,y,r)=>outlines.every(o=>{
             let inside=false;
