@@ -529,3 +529,39 @@ test('Nuzzle, Puffin, Quibble and Razzle retain sketch geometry and orientation'
     else assert.ok(angles.every(a=>Math.abs(a)<=5),suffix+' rotation');
   }
 });
+
+test('Puffin interior geometry varies structurally, not just by affine scaling', () => {
+  const lobes=new Set(),styles=new Set(),stems=new Set(),counts=new Set();
+  let checked=0;
+  for(let i=0;i<160;i++){
+    const recipe={family:'Bramble',prefix:'Brisk',suffix:'Puffin',seed:String(i)};
+    const svg=art.render(recipe,catalog);
+    assert.equal(svg,art.render(recipe,catalog));
+    assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+    for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+      const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+      const interior=paths.slice(1);
+      const isScallop=d=>Number(d.match(/^M(-?[\d.]+)/)[1])>0;
+      const fan=interior.filter(d=>!isScallop(d));
+      counts.add(fan.length);
+      assert.ok(fan.length===2||fan.length===3);
+      for(const d of fan){
+        styles.add(d.replace(/[^MLQC]/g,''));
+        stems.add(d);
+      }
+      const scallops=interior.filter(isScallop);
+      assert.ok(scallops.length<=1);
+      if(scallops.length){
+        const d=scallops[0],segments=(d.match(/[QC]/g)||[]).length;
+        lobes.add(segments);
+        assert.ok(segments>=1&&segments<=4);
+      }
+      checked++;
+    }
+  }
+  assert.ok(checked>160);
+  assert.deepEqual([...counts].sort(),[2,3]);
+  assert.deepEqual([...lobes].sort(),[1,2,3,4]);
+  assert.ok(styles.has('MC')&&styles.has('MQQ')&&styles.has('MLLL')&&styles.has('MLML'));
+  assert.ok(stems.size>100);
+});
