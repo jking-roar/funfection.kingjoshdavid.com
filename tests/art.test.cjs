@@ -937,6 +937,23 @@ test('Jingle uses thin contrasting outlines and two dots per bell', () => {
     }
   }
 });
+test('Doodle retains thin open strokes in normal and thumbnail renders', () => {
+  for (const thumbnail of [false, true]) {
+    for (const family of ['Bloom', 'Tizzy', 'Skald']) {
+      for (let i = 0; i < 64; i++) {
+        const svg = render({ ...base, family, suffix: 'Doodle', seed: 'doodle-thin-' + i }, catalog, { thumbnail });
+        const marks = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+        assert.ok(marks.length > 0);
+        for (const [, glyph] of marks) {
+          const path = glyph.match(/<path\b[^>]*stroke-width="([\d.]+)"/);
+          assert.ok(path);
+          const width = Number(path[1]);
+          assert.ok(width >= (thumbnail ? 0.39 : 0.73) && width <= (thumbnail ? 0.74 : 1.38));
+        }
+      }
+    }
+  }
+});
 test('Doodle returns, Flitter detached strokes, and Hiccup dots survive seeded variation', () => {
   let loopedDoodles = 0, openDoodles = 0;
   for (const suffix of ['Doodle', 'Flitter', 'Hiccup']) {
