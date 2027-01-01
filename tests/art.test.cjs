@@ -935,8 +935,9 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             const controls = coords => coords.filter((_, i) => i % 2 === 0).map((x, i) => [x, coords[i * 2 + 1]]);
             const loop = commands.slice(closure - 2, closure + 1).flatMap(controls);
             const beforeCusp = controls(commands[closure + 1]);
-            const afterCusp = controls(commands[closure + 2]);
-            const departure = [...beforeCusp, ...afterCusp];
+            const turn = controls(commands[closure + 2]);
+            const afterCusp = controls(commands[closure + 3]);
+            const departure = [...beforeCusp, ...turn, ...afterCusp];
             const [exitDx, exitDy] = relative(beforeCusp[0]);
             const crossingCosine = (dx * exitDx + dy * exitDy) / (magnitude * Math.hypot(exitDx, exitDy));
             assert.ok(crossingCosine >= 0 && crossingCosine <= Math.SQRT1_2);
@@ -944,17 +945,12 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             // A Bézier stays inside the convex hull of its control points.
             assert.ok(loop.every(point => sign * distance(point) >= -0.03));
             assert.ok(departure.every(point => sign * distance(point) < 0));
-            const cusp = beforeCusp.at(-1);
-            const towardCusp = cusp.map((x, i) => x - beforeCusp[1][i]);
-            const awayFromCusp = afterCusp[0].map((x, i) => x - cusp[i]);
-            const cuspAlignment = (towardCusp[0] * awayFromCusp[0] + towardCusp[1] * awayFromCusp[1])
-              / (Math.hypot(...towardCusp) * Math.hypot(...awayFromCusp));
-            assert.ok(cuspAlignment < 0.45);
-            assert.ok(Math.abs(distance(cusp)) > Math.abs(crown) * 0.82);
+            assert.equal(turn.length, 2);
+            assert.ok(Math.abs(distance(turn[0])) > Math.abs(crown) * 0.82);
             assert.ok(Math.min(...loop.map(([x]) => x)) > previousRight);
             previousRight = Math.max(...loop.map(([x]) => x));
             assert.ok(departure.at(-1)[0] > previousRight);
-            for (const join of [closure - 4, closure - 3, closure - 2, closure - 1, closure, closure + 2]) {
+            for (const join of [closure - 3, closure - 2, closure - 1, closure, closure + 1, closure + 2, closure + 3]) {
               const node = commands[join].slice(-2);
               const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
               const outgoing = commands[join + 1].slice(0, 2).map((value, i) => value - node[i]);

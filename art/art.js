@@ -5372,19 +5372,15 @@
               const normal = pitch * returnDx - returnDy;
               const returnLength = Math.min(between(5.5, 8.5), Math.abs(loft * 0.62 / normal));
               const returnX = returnLength * returnDx, returnY = returnLength * normal;
-              const entry = 10;
-              const entryY = -loft * between(0.16, 0.26);
+              const landing = between(0.36, 0.47);
               const cuspX = reach * between(0.53, 0.72);
               const cuspY = -loft * between(0.85, 1.08);
               const localY = (x, y) => anchorY + pitch * x + y;
               const local = (x, y) => point(anchorX + x, localY(x, y));
-              const approach = (anchorX - entry - cursorX) / 3;
-              const entrySlope = -entryY * 1.25 / entry;
-              // Use long controls for the wobbles, then ease onto the loop tangent.
+              const approach = (anchorX - cursorX) / 3;
+              // One long curve to the loop avoids a short bend at the lead-in.
               d += 'C' + point(cursorX + approach, cursorY + slope * approach)
-                + ' ' + local(-entry - approach, entryY - entrySlope * approach) + ' ' + local(-entry, entryY)
-                + 'C' + local(-entry * 2 / 3, entryY + entrySlope * entry / 3)
-                + ' ' + local(-entry / 3, 0) + ' ' + local(0, 0);
+                + ' ' + local(-approach * 3 * landing, 0) + ' ' + local(0, 0);
               // Keep the loop in one half-plane and route the continuing stroke
               // through the other one until it has passed the rounded far end.
               d += 'C' + local(reach * 0.40, 0) + ' ' + local(reach * 0.95, loft * 0.04)
@@ -5397,10 +5393,15 @@
               const exitY = -loft * between(0.30, 0.55);
               const exitHandle = exitX * between(0.12, 0.18);
               const exitControlY = exitY - loft * between(0.09, 0.33);
-              // Keep the change of direction sharp at the cusp on the far side.
-              d += 'C' + local(returnX * 1.35, -returnY * 1.35)
-                + ' ' + local(cuspX - 3, cuspY + loft * 0.45) + ' ' + local(cuspX, cuspY)
-                + 'C' + local(cuspX + 3, cuspY + loft * 0.52)
+              // Round the opposite turn without moving the loop or its crossing.
+              const rounding = Math.min(reach * 0.22, (cuspX - returnX) * 0.48,
+                (exitX - exitHandle - cuspX) * 0.55);
+              const shoulder = loft * 0.38;
+              d += 'C' + local(returnX * 1.15, -returnY * 1.15)
+                + ' ' + local(cuspX - rounding * 1.55, cuspY + shoulder * 1.55)
+                + ' ' + local(cuspX - rounding, cuspY + shoulder)
+                + 'Q' + local(cuspX, cuspY) + ' ' + local(cuspX + rounding, cuspY + shoulder)
+                + 'C' + local(cuspX + rounding * 1.55, cuspY + shoulder * 1.55)
                 + ' ' + local(exitX - exitHandle, exitControlY) + ' ' + local(exitX, exitY);
               cursorX = anchorX + exitX;
               cursorY = localY(exitX, exitY);
@@ -5412,7 +5413,7 @@
             const tailHandle = between(0.62, 0.78);
             const tailBend = side * between(18, 32);
             const tailEnd = cursorX + tail * between(0.90, 1.08);
-            const tailRise = side * between(14, 25);
+            const tailRise = side * between(14, 25) + slope * tail * 0.28;
             d += 'C' + point(cursorX + tail / 3, cursorY + slope * tail / 3)
               + ' ' + point(cursorX + tail * tailHandle, cursorY + tailRise + (tailBend - tailRise) * 0.35)
               + ' ' + point(tailEnd, cursorY + tailRise);
