@@ -141,7 +141,7 @@
   const suffixReferenceRotation = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
   };
   function suffixAttachmentDistribution(suffix) {
     const primary = suffixAttachmentKinds[suffix] || 'neutral';
@@ -213,7 +213,7 @@
       strength: profile.strength,
       rotation: referenceRotation !== undefined
         ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
-        : suffix === 'Doodle' ? rng() * 360 - 180
+        : ['Doodle', 'Jingle', 'Kabloo', 'Lobber'].includes(suffix) ? rng() * 360 - 180
         : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
@@ -5657,19 +5657,150 @@
           break;
         }
         case 'bell': {
-          const w=between(16,23), h=between(13,22), flare=between(.55,.8);path(`M${-w} 15Q${-w*flare} 0 ${-w*flare} ${-h}Q0 ${-h-18} ${w*flare} ${-h}Q${w*flare} 0 ${w} 15ZM-8 22Q0 ${between(28,35)} 8 22`);for(const side of [-1,1])line(side*(w+5),-h,side*(w+13),-h-between(4,10));
+          // A swinging ribbon with notched ends and independent little faces.
+          const h=between(32,43), w=between(6,11), bend=between(11,22);
+          const lean=between(-9,9), sign=shapeRng()<0.5?-1:1;
+          const x0=sign*bend+lean, x1=-sign*bend*between(0.65,1.2), x2=sign*bend*between(0.62,1.15)-lean;
+          const p=(x,y)=>fmt(x)+' '+fmt(y);
+          const notchTop=between(2,8), notchBottom=between(2,8);
+          const d='M'+p(x0-w,-h)
+            +'Q'+p(x0-w*0.25,-h+notchTop)+' '+p(x0+w*0.75,-h-between(0,4))
+            +'C'+p(x0+w+sign*8,-h*0.51)+' '+p(x1+w,-h*0.48)+' '+p(x1+w,0)
+            +'C'+p(x1+w,h*0.45)+' '+p(x2+w+sign*5,h*0.43)+' '+p(x2+w,h)
+            +'L'+p(x2+w*0.16,h-notchBottom)+'L'+p(x2-w,h+between(0,4))
+            +'C'+p(x2-w-sign*5,h*0.46)+' '+p(x1-w,h*0.52)+' '+p(x1-w,0)
+            +'C'+p(x1-w,-h*0.48)+' '+p(x0-w+sign*8,-h*0.57)+' '+p(x0-w,-h)+'Z';
+          path(d,'none','currentColor',between(2.6,3.5));
+          const count=shapeRng()<0.35?3:2;
+          const positions=[[-sign, x0, -h*0.60],[sign,x1,h*0.08],[-sign,x2,h*0.68]];
+          for(let k=0;k<count;k++){
+            const [side,cx,cy]=positions[k], rx=between(7,11), ry=between(8,13);
+            const x=cx+side*(w+rx+between(5,9)), y=cy+between(-4,4);
+            const tilt=between(-35,35);
+            glyphBits.push(`<g transform="translate(${fmt(x)} ${fmt(y)}) rotate(${fmt(tilt)})">`);
+            const face='M'+p(-rx,0)+'C'+p(-rx,-ry*0.8)+' '+p(-rx*0.35,-ry)+' '+p(0,-ry*0.77)
+              +'Q'+p(rx*0.24,-ry*1.22)+' '+p(rx*0.63,-ry*0.78)
+              +'C'+p(rx*1.15,-ry*0.35)+' '+p(rx*1.12,ry*0.64)+' '+p(rx*0.35,ry*0.86)
+              +'C'+p(-rx*0.4,ry*1.05)+' '+p(-rx,ry*0.66)+' '+p(-rx,0)+'Z';
+            path(face,'none','currentColor',between(2.0,2.9));
+            if(shapeRng()<0.87){
+              const dots=shapeRng()<0.76?2:1;
+              for(let j=0;j<dots;j++)circle((j-(dots-1)/2)*rx*0.65,between(-2,2),between(1.1,1.65),'currentColor','none');
+            }
+            glyphBits.push('</g>');
+          }
           break;
         }
         case 'explosion': {
-          const r=between(35,43), points=integer(8,17), inner=between(.28,.58), rays=integer(3,7);star(r,points,inner);circle(0,0,between(9,17),palette[i%palette.length],'none');for(let k=0;k<rays;k++){const a=k*Math.PI*2/rays;line(Math.cos(a)*(r+5),Math.sin(a)*(r+5),Math.cos(a)*62,Math.sin(a)*62);}
+          // Offset silhouettes: the foreground is not a concentric star.
+          const baseRadius=between(34,42), topRadius=baseRadius*between(0.62,0.90);
+          const angle=between(0,360), offset=between(4,12), [dx,dy]=polar(angle,offset);
+          const colors=palette.filter(c=>c!==attachment.color);
+          const rgb=c=>c.slice(1).match(/../g).map(v=>parseInt(v,16));
+          const base=rgb(attachment.color);
+          const contrast=c=>rgb(c).reduce((sum,v,k)=>sum+(v-base[k])**2,0);
+          colors.sort((a,b)=>contrast(b)-contrast(a));
+          const back=colors[0]||palette[0], front='currentColor';
+          const burst=(cx,cy,r,count,round,phase,color)=>{
+            const weights=Array.from({length:count},()=>between(0.64,1.45));
+            const total=weights.reduce((a,b)=>a+b,0);
+            let a=phase;
+            const pt=(angle,radius)=>{const [x,y]=polar(angle,radius);return fmt(cx+x)+' '+fmt(cy+y);};
+            const valleys=weights.map(()=>r*between(0.32,0.57));
+            let d='M'+pt(a,valleys[0]);
+            for(let k=0;k<count;k++){
+              const step=360*weights[k]/total, peak=a+step*between(0.35,0.62);
+              const reach=r*between(0.66,1.20)*(k===0?between(1,1.21):1);
+              const next=valleys[(k+1)%count];
+              if(round){
+                d+='C'+pt(a+step*0.15,reach*0.61)+' '+pt(peak-step*0.20,reach)+' '+pt(peak,reach)
+                  +'C'+pt(peak+step*0.21,reach)+' '+pt(a+step*0.84,reach*0.59)+' '+pt(a+step,next);
+              }else{
+                d+='Q'+pt(peak-step*0.13,reach*0.47)+' '+pt(peak,reach)
+                  +'Q'+pt(peak+step*0.08,reach*0.48)+' '+pt(a+step,next);
+              }
+              a+=step;
+            }
+            path(d+'Z',color,'none');
+          };
+          const backRound=shapeRng()<0.48;
+          burst(-dx*0.45,-dy*0.45,baseRadius,integer(4,8),backRound,between(0,360),back);
+          if(shapeRng()<0.16)burst(dx*0.65,dy*0.65,baseRadius*0.65,integer(4,6),true,between(0,360),colors[1]||back);
+          burst(dx*0.55,dy*0.55,topRadius,integer(4,7),shapeRng()<(backRound?0.38:0.83),between(0,360),front);
+          const count=integer(3,7), phase=between(0,360);
+          for(let k=0;k<count;k++){
+            const [x,y]=polar(phase+360*k/count+between(-15,15),baseRadius*between(1.38,1.68));
+            circle(x,y,between(1.6,3.6),shapeRng()<0.8?front:back,'none');
+          }
           break;
         }
         case 'lob': {
-          const w=between(33,45), h=between(43,70), r=between(4,8);path(`M${-w} 25Q0 ${-h} ${w} 25`);circle(w,25,r,'currentColor','none');
+          // Hollow irregular projectile ahead of two or three curved trails.
+          const cx=between(27,37),cy=between(-16,0),rx=between(10,15),ry=rx*between(0.78,1.23);
+          const p=(x,y)=>fmt(x)+' '+fmt(y), points=[];
+          const phase=between(0,60);
+          for(let k=0;k<8;k++){
+            const a=phase+45*k+between(-6,6), [x,y]=polar(a,between(0.91,1.09));
+            points.push([cx+x*rx,cy+y*ry]);
+          }
+          const mid=(a,b)=>p((a[0]+b[0])/2,(a[1]+b[1])/2);
+          let ring='M'+mid(points[7],points[0]);
+          for(let k=0;k<8;k++)ring+='Q'+p(...points[k])+' '+mid(points[k],points[(k+1)%8]);
+          path(ring+'Z','none','currentColor',between(8.0,11.0));
+          const count=shapeRng()<0.48?2:3, bend=between(18,39), side=shapeRng()<0.5?-1:1;
+          const spacing=between(7,11);
+          for(let k=0;k<count;k++){
+            const y=cy+side*(k-(count-1)/2)*spacing;
+            const end=cx-rx-between(6,12)+(k===0&&shapeRng()<0.24?6:0);
+            const start=end-between(40,68), rise=side*bend;
+            path('M'+p(start,y+rise)+'C'+p(start+(end-start)*0.40,y+rise+side*between(0,8))
+              +' '+p(end-between(3,13),y+side*between(11,19))+' '+p(end,y),
+              'none','currentColor',between(2.5,3.4));
+          }
           break;
         }
         case 'mizzle': {
-          const count=integer(3,7), length=between(9,19), slant=between(-7,3);for(let k=0;k<count;k++){const x=-19+38*k/(count-1);line(x,-length/2,x+slant,length/2,.7);}
+          // In the local frame +x is outward. A common drifting centerline
+          // with lane offsets keeps the strokes separate by construction.
+          const count=shapeRng()<0.23?2:3, gap=between(11,17);
+          const length=between(65,83), bend=between(10,19)*(shapeRng()<0.5?-1:1);
+          const lean=between(-8,8), phase=between(0.24,0.40);
+          const p=(x,y)=>fmt(x)+' '+fmt(y);
+          const nodes=[[-length/2,-bend*0.65],[-length*phase,-bend*0.72],
+            [-length*0.12,-bend*0.22],[length*0.10,bend*0.25],
+            [length*0.29,bend*0.72],[length/2,bend*0.58]];
+          // Monotone x and shared y preserve clear lanes, including at hooks.
+          const yAt=x=>{
+            for(let j=0;j<nodes.length-1;j++){
+              const a=nodes[j],b=nodes[j+1];
+              if(x<=b[0]){const t=Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));return a[1]+(b[1]-a[1])*(t*t*(3-2*t))+lean*x/length;}
+            }
+            return nodes[nodes.length-1][1]+lean*x/length;
+          };
+          const width=between(3.0,4.3);
+          const lanes=[];
+          for(let k=0;k<count;k++){
+            const offset=(k-(count-1)/2)*gap, start=-length/2+between(0,k===1?6:23),end=length/2-between(0,k===1?6:23);
+            const xs=[start,...nodes.slice(1,-1).map(a=>a[0]).filter(x=>x>start+3&&x<end-3),end];
+            const drift=between(-1.3,1.3), ys=xs.map(x=>yAt(x)+offset+drift);
+            let d='M'+p(xs[0],ys[0]);
+            for(let j=1;j<xs.length;j++){
+              const step=(xs[j]-xs[j-1])/3;
+              d+='C'+p(xs[j-1]+step,ys[j-1])+' '+p(xs[j]-step,ys[j])+' '+p(xs[j],ys[j]);
+            }
+            path(d,'none','currentColor',width*between(0.87,1.10));
+            lanes.push({offset:offset+drift,start,end});
+          }
+          const dots=integer(6,12), placed=[];
+          // Sample between lanes and just outside them, not on the strokes.
+          for(let j=0;j<dots;j++){
+            const band=j%(count+1), x=-length/2+(j+0.5)*length/dots+between(-4,4);
+            const offset=band===0?lanes[0].offset-gap*0.72:band===count?lanes[count-1].offset+gap*0.72:(lanes[band-1].offset+lanes[band].offset)/2;
+            const y=yAt(x)+offset+between(-0.75,0.75),r=between(1.25,2.1);
+            if(placed.every(q=>Math.hypot(q[0]-x,q[1]-y)>q[2]+r+1)){
+              circle(x,y,r,'currentColor','none');placed.push([x,y,r]);
+            }
+          }
           break;
         }
         case 'nuzzle': {
@@ -6025,6 +6156,7 @@
     const fineSuffix = category === 'suffix' &&
       /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && /data-trait="(?:Bumble|Doodle)"/.test(svg);
+    const lobber = category === 'suffix' && svg.includes('data-trait="Lobber"');
     const doodleThumbnail = thumbnail && category === 'suffix' && svg.includes('data-trait="Doodle"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
@@ -6039,7 +6171,8 @@
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
         if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix) return '';
-        const weight = doodleThumbnail ? fmt(Math.min(1, width * 0.115))
+        const weight = lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
+          : doodleThumbnail ? fmt(Math.min(1, width * 0.115))
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
           : category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
