@@ -910,29 +910,45 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             .map(([, points]) => points.trim().split(/\s+/).map(Number));
           const ends = commands.map(points => points.slice(-2).join(' '));
           assert.ok(ends.length > 6);
-          const closure = ends.findIndex((end, i) => i > 2 && end === ends[i - 3]);
-          if (closure < 0) {
+          const closures = ends.map((end, i) => i > 2 && end === ends[i - 3] ? i : -1).filter(i => i >= 0);
+          if (closures.length === 0) {
             openDoodles++;
             continue;
           }
           loopedDoodles++;
-          const anchor = commands[closure].slice(-2);
-          const relative = point => point.map((value, i) => value - anchor[i]);
-          const loopStart = commands[closure - 2];
-          const direction = relative(loopStart.slice(0, 2));
-          const magnitude = Math.hypot(...direction);
-          const tip = relative(loopStart.slice(-2));
-          const crown = relative(commands[closure - 1].slice(-2));
-          const span = (tip[0] * direction[0] + tip[1] * direction[1]) / magnitude;
-          const depth = Math.abs(crown[0] * direction[1] - crown[1] * direction[0]) / magnitude;
-          assert.ok(depth / span >= 0.27 && depth / span <= 0.37);
-          for (const join of [closure - 3, closure - 2, closure - 1, closure]) {
-            const node = commands[join].slice(-2);
-            const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
-            const outgoing = commands[join + 1].slice(0, 2).map((value, i) => value - node[i]);
-            const alignment = (incoming[0] * outgoing[0] + incoming[1] * outgoing[1])
-              / (Math.hypot(...incoming) * Math.hypot(...outgoing));
-            assert.ok(alignment > 0.995);
+          let previousRight = -Infinity;
+          for (const closure of closures) {
+            const anchor = commands[closure].slice(-2);
+            const relative = point => point.map((value, i) => value - anchor[i]);
+            const loopStart = commands[closure - 2];
+            const [dx, dy] = relative(loopStart.slice(0, 2));
+            const magnitude = Math.hypot(dx, dy);
+            const distance = point => {
+              const [x, y] = relative(point);
+              return (dx * y - dy * x) / magnitude;
+            };
+            const tip = relative(loopStart.slice(-2));
+            const crown = distance(commands[closure - 1].slice(-2));
+            const span = (tip[0] * dx + tip[1] * dy) / magnitude;
+            assert.ok(Math.abs(crown) / span >= 0.20 && Math.abs(crown) / span <= 0.44);
+            const controls = coords => coords.filter((_, i) => i % 2 === 0).map((x, i) => [x, coords[i * 2 + 1]]);
+            const loop = commands.slice(closure - 2, closure + 1).flatMap(controls);
+            const departure = controls(commands[closure + 1]);
+            const sign = Math.sign(crown);
+            // A Bézier stays inside the convex hull of its control points.
+            assert.ok(loop.every(point => sign * distance(point) >= -0.03));
+            assert.ok(departure.every(point => sign * distance(point) < 0));
+            assert.ok(Math.min(...loop.map(([x]) => x)) > previousRight);
+            previousRight = Math.max(...loop.map(([x]) => x));
+            assert.ok(departure.at(-1)[0] > previousRight);
+            for (const join of [closure - 3, closure - 2, closure - 1, closure]) {
+              const node = commands[join].slice(-2);
+              const incoming = commands[join].slice(-4, -2).map((value, i) => node[i] - value);
+              const outgoing = commands[join + 1].slice(0, 2).map((value, i) => value - node[i]);
+              const alignment = (incoming[0] * outgoing[0] + incoming[1] * outgoing[1])
+                / (Math.hypot(...incoming) * Math.hypot(...outgoing));
+              assert.ok(alignment > 0.995);
+            }
           }
         } else if (suffix === 'Flitter') {
           assert.ok(paths.length >= 5);

@@ -5353,63 +5353,49 @@
           const side = shapeRng() < 0.5 ? -1 : 1;
           let d;
           if (form < 0.42) {
-            // Run the loops through one curved backbone, as folds in the main sweep.
-            const start = [-43, side * between(9, 27)];
-            const finish = [between(29, 42), side * between(12, 31)];
-            const a = [between(-51, -29), -side * between(36, 66)];
-            const b = [between(37, 62), -side * between(28, 64)];
-            const spine = t => {
-              const u = 1 - t;
-              return start.map((p, i) => u ** 3 * p + 3 * u * u * t * a[i]
-                + 3 * u * t * t * b[i] + t ** 3 * finish[i]);
-            };
-            const tangent = t => {
-              const u = 1 - t;
-              return start.map((p, i) => 3 * (u * u * (a[i] - p) + 2 * u * t * (b[i] - a[i])
-                + t * t * (finish[i] - b[i])));
-            };
             const count = shapeRng() < 0.76 ? 2 : 1;
-            const folds = count === 2 ? [between(0.17, 0.24), between(0.57, 0.66)] : [between(0.31, 0.58)];
-            const loopSide = shapeRng() < 0.80 ? side : -side;
-            d = 'M' + point(...start);
-            let previous = 0, departure = tangent(0);
-            for (const t of [...folds, 1]) {
-              const from = spine(previous), anchor = spine(t), incoming = tangent(t);
-              const heading = Math.atan2(incoming[1], incoming[0]) * 180 / Math.PI
-                + (t < 1 ? loopSide * between(12, 25) : 0);
-              const entry = polar(heading, Math.hypot(...incoming));
-              const handle = (t - previous) / 3;
-              d += 'C' + point(from[0] + departure[0] * handle, from[1] + departure[1] * handle)
-                + ' ' + point(anchor[0] - entry[0] * handle, anchor[1] - entry[1] * handle)
-                + ' ' + point(...anchor);
-              if (t < 1) {
-                const reach = between(34, 46), loft = loopSide * reach * between(0.29, 0.37);
-                const returnX = between(6, 10), returnY = loft * between(0.06, 0.16);
-                const local = (x, y) => {
-                  const [dx, dy] = rotatePoint(heading, x, y);
-                  return point(anchor[0] + dx, anchor[1] + dy);
-                };
-                // Keep the passes apart through the middle and round off the far end.
-                d += 'C' + local(reach * 0.40, 0) + ' ' + local(reach * 0.95, -loft * 0.05)
-                  + ' ' + local(reach, loft * 0.42)
-                  + 'C' + local(reach * 1.03, loft * 0.702) + ' ' + local(reach * 0.80, loft * 0.98)
-                  + ' ' + local(reach * 0.48, loft * 0.98)
-                  + 'C' + local(reach * 0.16, loft * 0.98) + ' ' + local(-returnX, returnY)
-                  + ' ' + point(...anchor);
-                const scale = Math.hypot(...incoming) / Math.hypot(returnX, returnY);
-                departure = rotatePoint(heading, returnX * scale, -returnY * scale);
-              }
-              previous = t;
+            let anchorX = count === 2 ? -39 : -19;
+            let anchorY = side * between(-18, 3);
+            let cursorX = anchorX - between(15, 24), cursorY = anchorY + side * between(22, 37);
+            let slope = -side * between(0.32, 0.85);
+            d = 'M' + point(cursorX, cursorY);
+            for (let k = 0; k < count; k++) {
+              const loopSide = k === 0 || shapeRng() < 0.74 ? side : -side;
+              const pitch = (k === 0 ? -side : side) * between(0.46, 0.94);
+              const reach = count === 2 ? between(25, 34) : between(31, 43);
+              const loft = loopSide * reach * between(0.29, 0.35) * (1 + pitch * pitch);
+              const returnX = between(5, 7), returnY = loopSide * between(1.2, 2.6);
+              const entry = 7.5;
+              const localY = (x, y) => anchorY + pitch * x + y;
+              const local = (x, y) => point(anchorX + x, localY(x, y));
+              const approach = (anchorX - entry - cursorX) * 0.36;
+              d += 'C' + point(cursorX + approach, cursorY + slope * approach)
+                + ' ' + local(-entry - approach, 0) + ' ' + local(-entry, 0)
+                + 'C' + local(-entry * 2 / 3, 0) + ' ' + local(-entry / 3, 0) + ' ' + local(0, 0);
+              // Keep the loop in one half-plane and route the continuing stroke
+              // through the other one until it has passed the rounded far end.
+              d += 'C' + local(reach * 0.40, 0) + ' ' + local(reach * 0.95, loft * 0.04)
+                + ' ' + local(reach, loft * 0.44)
+                + 'C' + local(reach * 1.03, loft * 0.68) + ' ' + local(reach * 0.80, loft * 0.98)
+                + ' ' + local(reach * 0.48, loft * 0.98)
+                + 'C' + local(reach * 0.16, loft * 0.98) + ' ' + local(-returnX, returnY)
+                + ' ' + local(0, 0);
+              const exitX = reach + between(5, 10);
+              const exitY = -loft * between(0.52, 0.81);
+              const exitHandle = exitX * between(0.12, 0.18);
+              const exitControlY = exitY - loft * between(0.09, 0.33);
+              d += 'C' + local(returnX * 1.45, -returnY * 1.45)
+                + ' ' + local(exitX - exitHandle, exitControlY) + ' ' + local(exitX, exitY);
+              cursorX = anchorX + exitX;
+              cursorY = localY(exitX, exitY);
+              slope = pitch + (exitY - exitControlY) / exitHandle;
+              anchorX = cursorX + between(15, 20);
+              anchorY = cursorY + side * between(-2, 10);
             }
-            const [x, y] = finish;
-            const [tx, ty] = tangent(1);
-            const heading = Math.atan2(ty, tx) * 180 / Math.PI;
-            const tip = (along, curl) => {
-              const [dx, dy] = rotatePoint(heading, along, curl * side);
-              return point(x + dx, y + dy);
-            };
-            d += 'C' + tip(between(6, 11), 0) + ' ' + tip(between(12, 21), between(7, 16))
-              + ' ' + tip(between(4, 14), between(13, 24));
+            const tail = between(13, 24);
+            d += 'C' + point(cursorX + tail * 0.29, cursorY + slope * tail * 0.29)
+              + ' ' + point(cursorX + tail * between(0.82, 1.04), cursorY + side * between(18, 35))
+              + ' ' + point(cursorX + tail * between(0.35, 0.72), cursorY + side * between(25, 43));
           } else if (form < 0.72) {
             // Unequal outer lobes with deep, narrow folds in part of the rim.
             const count = integer(6, 9), step = between(255, 306) / count;
