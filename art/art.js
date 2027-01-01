@@ -5586,20 +5586,28 @@
           const tilt = between(-4, 4), gap = between(7, 11), width = between(3.2, 4.3);
           const point = (along, outward) => fmt(outward) + ' ' + fmt(along);
           const lineLength = lineEnd - lineStart;
-          path('M' + point(lineStart, level) + 'L' + point(lineStart + lineLength * between(0.20, 0.39), level + between(-2, 2))
-            + 'L' + point(lineStart + lineLength * between(0.57, 0.81), level + tilt * 0.67 + between(-2, 1.8))
-            + 'L' + point(lineEnd, level + tilt), 'none', 'currentColor', width);
+          // A single cubic keeps the slight wobble without angular joins.
+          path('M' + point(lineStart, level) + 'C' + point(lineStart + lineLength * between(0.20, 0.39), level + between(-2, 2))
+            + ' ' + point(lineStart + lineLength * between(0.57, 0.81), level + tilt * 0.67 + between(-2, 1.8))
+            + ' ' + point(lineEnd, level + tilt), 'none', 'currentColor', width);
           const upper = level + gap + Math.max(0, tilt);
           const upperStart = lineStart + between(-2, 5), upperEnd = lineEnd + between(-6, 4);
           const eyebrow = (start, end, begin, finish, height, peak) => {
-            const along = t => start + (end - start) * t;
-            const shoulder = peak + between(0.08, 0.22);
+            const length = end - start;
+            const crest = start + length * peak;
+            const left = crest - start, right = end - crest;
+            // Keep a single outward crest even when endpoint heights differ.
+            const top = Math.max(begin + height, finish + height * 0.35);
+            // Equal tangent handles at the shared crest give C1 continuity.
+            const handle = Math.min(left, right) * between(0.22, 0.48);
+            const riseAlong = start + (left - handle) * between(0.22, 0.75);
+            const riseOut = begin + (top - begin) * between(0.28, 0.77);
+            const fallAlong = end - (right - handle) * between(0.22, 0.75);
+            const fallOut = finish + (top - finish) * between(0.28, 0.77);
             return 'M' + point(start, begin)
-              + 'L' + point(along(peak * between(0.38, 0.66)), begin + height * between(0.37, 0.74))
-              + 'Q' + point(along(peak * 0.94), begin + height * between(0.87, 1.19)) + ' '
-              + point(along(peak), begin + height)
-              + 'L' + point(along(shoulder), begin + height * between(0.73, 1.05))
-              + 'Q' + point(along(between(Math.max(0.82, shoulder), 0.96)), finish + height * between(0.43, 0.77))
+              + 'C' + point(riseAlong, riseOut) + ' ' + point(crest - handle, top)
+              + ' ' + point(crest, top)
+              + 'C' + point(crest + handle, top) + ' ' + point(fallAlong, fallOut)
               + ' ' + point(end, finish);
           };
           path(eyebrow(upperStart, upperEnd, upper, upper + between(-2, 4), between(10, 23), between(0.39, 0.64)),
