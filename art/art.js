@@ -5361,10 +5361,17 @@
             d = 'M' + point(cursorX, cursorY);
             for (let k = 0; k < count; k++) {
               const loopSide = k === 0 || shapeRng() < 0.74 ? side : -side;
-              const pitch = (k === 0 ? -side : side) * between(0.46, 0.94);
+              const crossing = between(47, 82);
+              const approachAngle = (k === 0 ? -side : side) * between(18, 38);
+              // Keep both passes moving along the meander even at steep crossings.
+              const heading = loopSide * Math.max(loopSide * approachAngle, crossing - 72);
+              const pitch = Math.tan(heading * Math.PI / 180);
               const reach = count === 2 ? between(25, 34) : between(31, 43);
               const loft = loopSide * reach * between(0.29, 0.35) * (1 + pitch * pitch);
-              const returnX = between(5, 7), returnY = loopSide * between(1.2, 2.6);
+              const [returnDx, returnDy] = polar(heading - loopSide * crossing, 1);
+              const normal = pitch * returnDx - returnDy;
+              const returnLength = Math.min(between(5.5, 8.5), Math.abs(loft * 0.62 / normal));
+              const returnX = returnLength * returnDx, returnY = returnLength * normal;
               const entry = 7.5;
               const entryY = -loft * between(0.24, 0.40);
               const cuspX = reach * between(0.53, 0.72);
@@ -5935,6 +5942,7 @@
     const fineSuffix = category === 'suffix' &&
       /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && /data-trait="(?:Bumble|Doodle)"/.test(svg);
+    const doodleThumbnail = thumbnail && category === 'suffix' && svg.includes('data-trait="Doodle"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -5948,7 +5956,8 @@
         // Fine crosshatching is part of Aether's silhouette even in icons.
         const hairline = category === 'family' && width === 0.8 && svg.includes('data-trait="Aether"');
         if (thumbnail && !filled && width < 2 && !hairline && !fineSuffix) return '';
-        const weight = boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
+        const weight = doodleThumbnail ? fmt(Math.min(1, width * 0.115))
+          : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
           : category === 'family' && svg.includes('data-trait="Cinder"') ? (thumbnail ? width * 0.8 : width) : hairline ? (thumbnail ? 0.55 : 0.9) : finalFamily
           ? (thumbnail ? 0.92 : weightedStroke ? Math.min(3, width * 0.65) : width >= 4 ? 2.2 : 1.75)

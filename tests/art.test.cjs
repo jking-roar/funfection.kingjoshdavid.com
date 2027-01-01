@@ -906,6 +906,7 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
         const paths = [...glyph.matchAll(/<path d="([^"]+)"/g)].map(([, path]) => path);
         if (suffix === 'Doodle') {
           assert.equal(paths.length, 1);
+          assert.ok(Number(glyph.match(/stroke-width="([^"]+)"/)[1]) <= 1);
           const commands = [...paths[0].matchAll(/[MCQL]([^MCQL]+)/g)]
             .map(([, points]) => points.trim().split(/\s+/).map(Number));
           const ends = commands.map(points => points.slice(-2).join(' '));
@@ -936,6 +937,9 @@ test('Doodle returns, Flitter alternation, and Hiccup dots survive seeded variat
             const beforeCusp = controls(commands[closure + 1]);
             const afterCusp = controls(commands[closure + 2]);
             const departure = [...beforeCusp, ...afterCusp];
+            const [exitDx, exitDy] = relative(beforeCusp[0]);
+            const crossingCosine = (dx * exitDx + dy * exitDy) / (magnitude * Math.hypot(exitDx, exitDy));
+            assert.ok(crossingCosine >= 0 && crossingCosine <= Math.SQRT1_2);
             const sign = Math.sign(crown);
             // A Bézier stays inside the convex hull of its control points.
             assert.ok(loop.every(point => sign * distance(point) >= -0.03));
