@@ -418,3 +418,26 @@ test('Krait retains its original postures and joins the dense coil head seamless
     ['extended','wave','coil','tight-coil'].flatMap(p=>[0,1,2].map(n=>p+'-'+n))
   ));
 });
+
+
+test('Jingle, Kabloo, Lobber and Mizzle render deterministically with their orientation rules', () => {
+  for (const suffix of ['Jingle','Kabloo','Lobber','Mizzle']) {
+    const angles=[];
+    for (const family of catalog.family) {
+      for (const seed of ['11','58','190','632','orbit','haze']) {
+        const recipe={family,prefix:'Brisk',suffix,seed};
+        for (const thumbnail of [false,true]) {
+          const svg=art.render(recipe,catalog,{thumbnail});
+          assert.equal(svg,art.render(recipe,catalog,{thumbnail}));
+          assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+          assert.match(svg,/data-family-part=/);
+          const suffixMarkup=[...svg.matchAll(/data-rotation="([^"]+)"/g)];
+          angles.push(...suffixMarkup.map(m=>+m[1]));
+        }
+      }
+    }
+    assert.ok(angles.length);
+    if(suffix==='Mizzle')assert.ok(angles.every(a=>Math.abs(a)<=5));
+    else assert.ok(angles.some(a=>a>150)&&angles.some(a=>a< -150));
+  }
+});
