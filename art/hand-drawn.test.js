@@ -441,3 +441,38 @@ test('Jingle, Kabloo, Lobber and Mizzle render deterministically with their orie
     else assert.ok(angles.some(a=>a>150)&&angles.some(a=>a< -150));
   }
 });
+
+
+test('Kabloo has exactly two burst overlays and Jingle does not curl back', () => {
+  for (const suffix of ['Kabloo','Jingle']) {
+    let checked=0;
+    for (let i=0;i<120;i++) {
+      const svg=art.render({family:'Bramble',prefix:'Brisk',suffix,seed:String(i)},catalog);
+      for (const match of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)) {
+        const marks=[...match[1].matchAll(/<path d="([^"]+)"/g)];
+        if (suffix==='Kabloo') {
+          assert.equal(marks.length,2);
+          assert.ok((match[1].match(/<circle\b/g)||[]).length>=3);
+        } else {
+          // First path is the ribbon. Its two sampled offset edges have
+          // corresponding points; their midpoints recover its centerline.
+          const ops=[...marks[0][1].matchAll(/([MQL])([^MQLZ]+)/g)].map(m=>[
+            m[1],m[2].trim().split(/\s+/).map(Number)
+          ]);
+          const first=[ops[0][1],...ops.slice(1,32).map(op=>op[1].slice(0,2)),ops[32][1]];
+          const second=[ops[35][1],...ops.slice(36,67).map(op=>op[1].slice(0,2)),ops[67][1]].reverse();
+          assert.equal(first.length,33);
+          assert.equal(second.length,33);
+          const center=first.map((q,k)=>q.map((v,j)=>(v+second[k][j])/2));
+          const sign=Math.sign(center.at(-1)[0]-center[0][0]);
+          for (let k=1;k<center.length;k++) {
+            assert.ok(sign*(center[k][0]-center[k-1][0])>=-0.03);
+            assert.ok(center[k][1]-center[k-1][1]>=-0.03);
+          }
+        }
+        checked++;
+      }
+    }
+    assert.ok(checked>0);
+  }
+});
