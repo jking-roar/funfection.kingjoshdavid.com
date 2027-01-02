@@ -10,14 +10,14 @@
     <script src="config.js?v=10" defer></script>
     <script src="art.js?v=114" defer></script>
     <script src="plate.js?v=13" defer></script>
-    <script src="app.js?v=24" defer></script>
+    <script src="app.js?v=25" defer></script>
     <style>
       #sketch-dialog { box-sizing: border-box; max-width: 94vw; max-height: 94dvh; padding: 1rem; border: 1px solid #777; border-radius: 8px; background: #fff; color: #222; }
       #sketch-dialog::backdrop { background: rgb(0 0 0 / 75%); }
       #sketch-dialog .sketch-heading { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
       #sketch-dialog img { display: block; max-width: 100%; max-height: 75dvh; width: auto; height: auto; object-fit: contain; margin: 1rem auto 0; }
-      #sketch-link { display: inline-block; margin-top: .5rem; text-decoration: underline; }
-      #sketch-link[hidden] { display: none; }
+      #sketch-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .5rem; }
+      #sketch-links a { text-decoration: underline; }
     </style>
   </head>
   <body>
@@ -41,7 +41,10 @@
                 <h2 id="name"></h2>
                 <span id="edition"></span>
                 <p id="traits-info" class="trait-description"></p>
-                <a id="sketch-link" hidden>View original sketch</a>
+                <div id="sketch-links">
+                  <a id="sketch-link" hidden>View family sketch</a>
+                  <a id="suffix-sketch-link" hidden>View suffix sketch</a>
+                </div>
               </div>
               <div class="image-actions" aria-label="Generate artwork">
                 <button class="primary" type="button" id="random">
