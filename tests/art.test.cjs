@@ -964,10 +964,10 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
   const referenceLimits = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Lobber: 5, Mizzle: 5,
     Nuzzle: 5, Puffin: 5, Razzle: 5,
   };
-  const free = ['Doodle', 'Jingle', 'Kabloo', 'Lobber', 'Quibble'];
+  const free = ['Doodle', 'Jingle', 'Kabloo', 'Quibble'];
   const quadrants = new Map(free.map(name => [name, new Set()]));
   for (const suffix of catalog.suffix) {
     for (let i = 0; i < 20; i++) {
@@ -1298,4 +1298,22 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
   assert.ok(irregular>0&&sameSide>0,'pose diversity');
   assert.ok(curved/marks>0.5&&curved/marks<1,'curvature diversity');
   assert.ok(compositions.size>=4,'reference composition variety');
+});
+
+test('Lobber trails approach the ball from the outward side', () => {
+  for (let i = 0; i < 32; i++) {
+    const svg = render({ ...base, suffix: 'Lobber', seed: 'lobber-' + i }, catalog);
+    const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+    assert.ok(glyphs.length > 0);
+    for (const [, glyph] of glyphs) {
+      const paths = [...glyph.matchAll(/<path d="([^"]+)"/g)].map(([, d]) => d);
+      const ballX = [...paths.pop().matchAll(/Z?M(-?[\d.]+)/g)].map(([, x]) => Number(x));
+      assert.equal(ballX.length, 2);
+      for (const trail of paths) {
+        const coords = trail.slice(1).split(/[ C]+/).map(Number);
+        assert.ok(coords[0] > coords.at(-2), 'trail heads toward the body');
+        assert.ok(coords[0] > Math.max(...ballX), 'trail starts beyond the ball');
+      }
+    }
+  }
 });

@@ -141,7 +141,7 @@
   const suffixReferenceRotation = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Lobber: 5, Mizzle: 5,
     Nuzzle: 5, Puffin: 5, Razzle: 5,
     Snicker: 5, Tizzy: 5, Uproar: 5, Vizzle: 5, Wobble: 5,
   };
@@ -215,7 +215,7 @@
       strength: profile.strength,
       rotation: referenceRotation !== undefined
         ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
-        : ['Doodle', 'Jingle', 'Kabloo', 'Lobber', 'Quibble'].includes(suffix) ? rng() * 360 - 180
+        : ['Doodle', 'Jingle', 'Kabloo', 'Quibble'].includes(suffix) ? rng() * 360 - 180
         : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
@@ -5883,7 +5883,9 @@
         case 'lob': {
           // A transparent hole is formed by an oppositely wound inner contour.
           const cx=between(23,34),cy=between(-17,-3),rx=between(15,22),ry=rx*between(0.76,1.24);
-          const p=q=>q.map(fmt).join(' '),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
+          // Attachment-local positive X is outward. Put the ball on the
+          // inward end of its trajectory, with the trails above it.
+          const p=([x,y])=>fmt(-x)+' '+fmt(y),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
           const outer=[],inner=[],phase=between(0,45),bias=between(0,360);
           for(let k=0;k<9;k++){
             const a=phase+k*40+between(-5,5),r=between(0.86,1.16),[x,y]=polar(a,r);
