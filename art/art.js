@@ -5104,16 +5104,16 @@
           // pockets between adjacent trails instead of filling the whole fan.
           const dotLed = shapeRng() < 0.48;
           const count = dotLed ? integer(4, 5) : integer(4, 6);
-          const spread = dotLed ? between(0.002, 0.004) : between(0.0005, 0.0025);
+          const spread = dotLed ? between(0.010, 0.013) : between(0.008, 0.011);
           const drift = between(-0.30, 0.30), bend = between(-0.006, 0.006);
           const flare = between(0.000045, 0.00009);
           const offsets = [0];
           for (let k = 1; k < count; k++) offsets.push(offsets[k - 1] + between(12, 17));
           const center = offsets.at(-1) / 2;
           const lanes = offsets.map(offset => offset - center);
-          // Open the fan progressively and let outer strokes swing farther
-          // than inner ones. Interpolating a lane still places dots between trails.
-          const y = (x, lane) => drift * x + bend * x * x + lane * (1 + spread * x + flare * (x + 44) ** 2);
+          // Roots occupy a narrow band by the attachment. The outward
+          // trajectories open from that band into a spray.
+          const y = (x, lane) => drift * x + bend * x * x + lane * (0.70 + spread * (x + 44) + flare * (x + 44) ** 2);
           const slope = (x, lane) => drift + 2 * bend * x + lane * (spread + 2 * flare * (x + 44));
 
           const pockets = integer(2, 3), first = integer(0, count - 1 - pockets);
@@ -5122,9 +5122,9 @@
           let front = -Infinity;
           for (let k = first; k < first + pockets; k++) {
             const particles = integer(2, 3);
-            let x = pocketStart + (k - first - (pockets - 1) / 2) * stagger + between(-7, 7);
+            let x = Math.max(-18, pocketStart + (k - first - (pockets - 1) / 2) * stagger + between(-7, 7));
             for (let n = 0; n < particles; n++) {
-              const lane = lanes[k] + (lanes[k + 1] - lanes[k]) * between(0.43, 0.57);
+              const lane = lanes[k] + (lanes[k + 1] - lanes[k]) * between(0.46, 0.54);
               const radius = between(1.7, 3.4);
               circle(x, y(x, lane), radius, 'currentColor', 'none');
               front = Math.max(front, x + radius);
@@ -5137,7 +5137,7 @@
           const long = integer(first, first + pockets);
           const paired = shapeRng() < 0.45;
           for (const [k, lane] of lanes.entries()) {
-            const start = between(-44, -13);
+            const start = between(-44, -32);
             const end = k === long || (paired && k === long + 1)
               ? front + between(5, 12)
               : dotLed ? between(-5, 10) : start + between(18, 49);
@@ -6156,7 +6156,7 @@
           const len=between(51,65),bend=between(-13,13),y=t=>bend*t*t;
           const q=t=>fmt(-7-len*t)+' '+fmt(y(t));
           path('M'+q(0)+'Q'+fmt(-7-len/2)+' 0 '+q(1),'none',accent,between(3.8,5));
-          const gap=between(6,8),dotStep=between(6,8);
+          const gap=between(9,11),dotStep=between(9,12);
           for(let k=0;k<2;k++){
             const t=1+(gap+k*dotStep)/len;
             circle(-7-len*t,y(t),between(1.9,2.8),accent,'none');
