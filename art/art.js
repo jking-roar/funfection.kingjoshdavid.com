@@ -5233,13 +5233,17 @@
           const steps=integer(3,6),span=between(34,57),amp=between(4,12),drift=between(-.38,.38);
           const widths=Array.from({length:steps},()=>between(.45,1.6)),total=widths.reduce((a,b)=>a+b,0);
           let x=-span/2,y=between(-4,4),d=`M${x} ${y}`;
-          const accentLimit = x + 25, baseEnvelope = [y];
-          let tipDx, tipDy;
+          const accentLimit = x + 28, baseEnvelope = [y];
+          let tipDx, tipDy, riseX, riseY;
           for(let k=0;k<steps;k++){
             const dx=span*widths[k]/total,ny=drift*(x+dx)+between(-amp*.4,amp*.4),side=k%2?1:-1;
             const bend=side*amp*between(.45,1.4),corner=between(.12,.48);
             tipDx = dx * corner;
             tipDy = -bend;
+            if(k===0){
+              const length=Math.hypot(tipDx,bend);
+              riseX=tipDx/length;riseY=bend/length;
+            }
             if(x<=accentLimit)baseEnvelope.push(y+bend,ny+bend,ny);
             d+=`C${x+dx*corner} ${y+bend} ${x+dx*(1-corner)} ${ny+bend} ${x+dx} ${ny}`;
             x+=dx;y=ny;
@@ -5248,16 +5252,18 @@
           const hookSide = shapeRng() < .5 ? -1 : 1;
           for (const side of [-1, 1]) {
             const edge = side < 0 ? Math.min(...baseEnvelope) : Math.max(...baseEnvelope);
-            const ay = edge + side * between(7, 10), ax = -span / 2 + between(-6, 2);
             const hook = side === hookSide;
             const len = hook ? between(8, 13) : between(16, 22);
-            const rise = hook ? between(6, 11) : between(2, 5);
-            const p = (along, away) => `${fmt(ax + along)} ${fmt(ay + side * away)}`;
-            const reverseHook = hook && shapeRng() < .5;
-            const start = reverseHook ? rise : 0, end = reverseHook ? 0 : rise;
-            path('M'+p(0,start)+'C'+p(len*(hook ? .55 : .28),start)
-              +' '+p(len*(hook ? .88 : .62),hook ? end*.30+start*.70 : end+2)
-              +' '+p(len,end),'none','currentColor',between(2.4,3.6));
+            const curl = side * (hook ? between(4, 7) : between(1, 3));
+            // Both strokes start parallel to the main rise. Their different
+            // lengths and turns keep the hook and sweep distinct.
+            const offsets = [[0,0], [len*.32,0], [len*.72,0], [len,curl]]
+              .map(([along,across]) => [along*riseX-across*riseY, along*riseY+across*riseX]);
+            const limit = side < 0 ? Math.max : Math.min;
+            const ay = edge + side*between(6,9) - limit(...offsets.map(([,y])=>y));
+            const ax = -span/2 + between(-5,0);
+            const points = offsets.map(([x,y]) => `${fmt(ax+x)} ${fmt(ay+y)}`);
+            path('M'+points[0]+'C'+points.slice(1).join(' '),'none','currentColor',between(2.4,3.6));
           }
           // Follow the final cubic's exit tangent in the same frame as the contour.
           const tipLength = Math.hypot(tipDx, tipDy);
