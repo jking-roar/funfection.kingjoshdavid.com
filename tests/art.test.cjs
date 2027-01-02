@@ -985,7 +985,7 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
           assert.ok(p.rotation >= -180 && p.rotation < 180);
           quadrants.get(suffix).add(Math.floor((p.rotation + 180) / 90));
         } else if (suffix === 'Lobber') {
-          assert.ok(Math.abs(p.rotation) <= 85);
+          assert.ok(Math.abs(p.rotation) >= 42 && Math.abs(p.rotation) <= 85);
           assert.equal(p.mirror, 'outward');
         } else if (limit === undefined) {
           assert.ok(Math.abs(p.rotation - profile.orientation) <= a.rotationRange * profile.rotation + 1e-9);
@@ -1307,7 +1307,7 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
   assert.ok(compositions.size>=4,'reference composition variety');
 });
 
-test('Lobber aims outward or sideways while its trails bow toward the body', () => {
+test('Lobber rises from the body and turns back toward it at the ball', () => {
   for (let i = 0; i < 64; i++) {
     const svg = render({ ...base, suffix: 'Lobber', seed: 'lobber-' + i }, catalog);
     const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+" data-rotation="([^"]+)"[^>]*scale\(1 (-?1)\)"[^>]*>([^]*?)<\/g>/g)];
@@ -1321,8 +1321,9 @@ test('Lobber aims outward or sideways while its trails bow toward the body', () 
       for (const trail of paths) {
         const [x0, y0, cx, cy, x1, y1] = trail.slice(1).split(/[ Q]+/).map(Number);
         const from = radial(x0, y0), to = radial(x1, y1);
-        assert.ok(to > from, 'trail heads outward or sideways');
-        assert.ok(radial(cx, cy) < (from + to) / 2, 'trail bows toward the body');
+        const control = radial(cx, cy);
+        assert.ok(control > from && control > to, 'each trail rises and descends');
+        assert.ok(x1 > x0, 'the ball leads the trail along its flight direction');
       }
     }
   }

@@ -209,20 +209,23 @@
       chosen.push(slots.shift());
     }
     const referenceRotation = suffixReferenceRotation[suffix];
-    return chosen.map((attachment) => ({
-      attachment,
-      profile: profile.name,
-      strength: profile.strength,
-      rotation: suffix === 'Lobber' ? rng() * 170 - 85
-        : referenceRotation !== undefined
-        ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
-        : ['Doodle', 'Jingle', 'Kabloo', 'Quibble'].includes(suffix) ? rng() * 360 - 180
-        : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
-      outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
-      tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
-      scale: 0.92 + rng() * 0.16,
-      mirror: referenceRotation !== undefined || suffix === 'Lobber' ? 'outward' : profile.mirror,
-    }));
+    return chosen.map((attachment) => {
+      const turn = rng() * 2 - 1;
+      return {
+        attachment,
+        profile: profile.name,
+        strength: profile.strength,
+        rotation: suffix === 'Lobber' ? (turn < 0 ? -1 : 1) * (42 + Math.abs(turn) * 43)
+          : referenceRotation !== undefined
+          ? turn * Math.min(referenceRotation, attachment.rotationRange)
+          : ['Doodle', 'Jingle', 'Kabloo', 'Quibble'].includes(suffix) ? turn * 180
+          : profile.orientation + turn * attachment.rotationRange * profile.rotation,
+        outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
+        tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
+        scale: 0.92 + rng() * 0.16,
+        mirror: referenceRotation !== undefined || suffix === 'Lobber' ? 'outward' : profile.mirror,
+      };
+    });
   }
   // Mirroring uses a separate stream: it cannot perturb placement, scale, or crop.
   function mirroringParameters(seed) {
@@ -5938,19 +5941,19 @@
           };
           const count=shapeRng()<0.49?2:3,gap=between(8,12);
           const touch=shapeRng()<0.25,contact=outer.reduce((a,b)=>b[0]<a[0]?b:a);
-          const span=between(48,70),bend=span*between(.60,.90);
-          // Convert the direction toward the body into the rotated, mirrored
-          // glyph frame. The entire arc bows inward from its flight chord.
+          const span=between(48,70),lift=span*between(1.02,1.14);
+          // Lift the middle of the trajectory away from the attachment.
+          // This makes the final tangent turn back toward the body.
           const mirrorY=mirrorFor(seed,'suffix',name,i).y;
-          const [inwardX,inwardY]=polar(-rotation,-1);
+          const [outwardX,outwardY]=polar(-rotation,1);
           for(let k=0;k<count;k++){
             const touches=k===0&&touch;
             const target=touches?contact[0]+1:cx-rx;
             const offset=touches?contact[1]:cy+(k-(count-1)/2)*gap;
             const a=k===0?between(0,0.13):between(0.04,0.46);
-            const b=touches?1:between(0.72,0.96);
-            const point=t=>[target-span*(1-t)+inwardX*bend*t*(1-t),
-              offset+inwardY*mirrorY*bend*t*(1-t)];
+            const b=touches?1:between(0.89,0.98);
+            const point=t=>[target-span*(1-t)+outwardX*lift*t*(1-t),
+              offset+outwardY*mirrorY*lift*t*(1-t)];
             const q0=point(a),q1=point(b),half=point((a+b)/2);
             const control=half.map((v,j)=>2*v-(q0[j]+q1[j])/2);
             path('M'+p(q0)+'Q'+p(control)+' '+p(q1),'none','currentColor',between(2.3,3.4));
