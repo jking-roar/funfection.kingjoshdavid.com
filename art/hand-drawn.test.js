@@ -639,3 +639,41 @@ test('Snicker arms, Tizzy radial taper and Uproar outward-only bolts',()=>{
     }
   }
 });
+
+test('Uproar bolts cross the actual filled silhouette on every seed',()=>{
+  const numbers=d=>d.match(/-?\d+(?:\.\d+)?/g).map(Number);
+  const inside=(q,poly)=>{
+    let hit=false;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const [x,y]=poly[i],[u,v]=poly[j];
+      if((y>q[1])!==(v>q[1])&&q[0]<(u-x)*(q[1]-y)/(v-y)+x)hit=!hit;
+    }
+    return hit;
+  };
+  for(const family of ['Bramble','Bloom','Fable','Tizzy','Wobble'])for(let i=0;i<120;i++){
+    const svg=art.render({family,prefix:'Brisk',suffix:'Uproar',seed:String(i)},catalog);
+    for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+      const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+      const poly=[];
+      let a;
+      for(const [,cmd,args] of paths[0].matchAll(/([MC])([^MCZ]+)/g)){
+        const n=numbers(args);
+        if(cmd==='M'){a=n;poly.push(a);continue;}
+        const b=n.slice(0,2),c=n.slice(2,4),d=n.slice(4,6);
+        for(let j=1;j<=100;j++){
+          const t=j/100,u=1-t;
+          poly.push(a.map((x,k)=>u*u*u*x+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]));
+        }
+        a=d;
+      }
+      for(const bolt of paths.slice(1)){
+        const n=numbers(bolt),start=n.slice(0,2),end=n.slice(-2),label=family+' '+i+' '+bolt;
+        assert.ok(inside(start,poly),label+' root inside');
+        assert.ok(!inside(end,poly),label+' end outside');
+        assert.ok(start[0]>0&&end[0]>start[0],label+' outward');
+        const second=n.slice(2,4);
+        assert.ok(inside(start.map((v,k)=>(v+second[k])/2),poly),label+' interior segment');
+      }
+    }
+  }
+});

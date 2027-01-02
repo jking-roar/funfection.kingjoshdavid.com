@@ -6167,15 +6167,44 @@
             const [x,y]=pt(angles[k]+between(-9,9),radii[k]*between(.37,.76));
             circle(x,y,between(4.2,8.5),accent,'none');
           }
+          // Sample the actual emitted cubic silhouette (including rounding),
+          // so bolt roots follow the edge of each individual organic shape.
+          const outline=[];
+          let previous;
+          for(const [,command,args] of d.matchAll(/([MC])([^MC]+)/g)){
+            const n=args.trim().split(/\s+/).map(Number);
+            if(command==='M'){previous=n;outline.push(n);continue;}
+            const [b,c,e]=[n.slice(0,2),n.slice(2,4),n.slice(4,6)];
+            for(let i=1;i<=48;i++){
+              const t=i/48,u=1-t;
+              outline.push(previous.map((x,j)=>u*u*u*x+3*u*u*t*b[j]+3*u*t*t*c[j]+t*t*t*e[j]));
+            }
+            previous=e;
+          }
           const count=integer(3,4),spread=between(44,66);
           for(let k=0;k<count;k++){
             // All bolts occupy the +x hemisphere and advance outward.
             const a=-spread+2*spread*k/(count-1)+between(-5,5);
-            const r=between(23,39),[x,y]=pt(a,r);
-            const len=between(20,34),j=between(3.5,7),side=shapeRng()<.5?-1:1;
-            const drift=Math.sin(a*Math.PI/180)*between(.28,.65);
-            const q=(u,v)=>p([x+u,y+u*drift+v]);
-            path('M'+q(0,0)+'L'+q(len*.30,side*j)+'L'+q(len*.49,-side*j*.55)+'L'+q(len,side*j*.35),'none',accent,between(2.5,4));
+            const [dx,dy]=pt(a,1);
+            // Intersect the ray with the rounded silhouette. Angularly
+            // ordered lobes give one outward exit on each ray.
+            const cross=(x,y)=>x[0]*y[1]-x[1]*y[0];
+            let edge=Infinity;
+            for(let i=0;i<outline.length;i++){
+              const p=outline[i],q=outline[(i+1)%outline.length],seg=q.map((x,j)=>x-p[j]);
+              const det=cross([dx,dy],seg);
+              if(Math.abs(det)<1e-9)continue;
+              const r=cross(p,seg)/det,t=cross(p,[dx,dy])/det;
+              if(r>0&&t>=0&&t<=1)edge=Math.min(edge,r);
+            }
+            if(!Number.isFinite(edge))throw Error('Uproar ray misses silhouette');
+            const inside=edge*between(.48,.65),outside=edge+between(17,26);
+            const j=between(3.5,7),side=shapeRng()<.5?-1:1;
+            // Keep x strictly increasing; the start and end lie on the
+            // same ray, on opposite sides of the filled boundary.
+            const q=(r,k)=>p([dx*r,dy*r+k]);
+            path('M'+q(inside,0)+'L'+q(inside+(edge-inside)*.30,side*j*.35)
+              +'L'+q(edge+3,-side*j)+'L'+q(outside,0),'none',accent,between(2.5,4));
           }
           break;
         }
