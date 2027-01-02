@@ -6569,7 +6569,8 @@
     const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
     const doodle = category === 'suffix' && svg.includes('data-trait="Doodle"');
     const puffin = category === 'suffix' && svg.includes('data-trait="Puffin"');
-    const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Tizzy|Uproar|Vizzle|Wobble)"/.test(svg);
+    const thinDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Uproar)"/.test(svg);
+    const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Tizzy|Vizzle|Wobble)"/.test(svg);
     const nuzzle = category === 'suffix' && svg.includes('data-trait="Nuzzle"');
     const razzle = category === 'suffix' && svg.includes('data-trait="Razzle"');
     const quibble = category === 'suffix' && svg.includes('data-trait="Quibble"');
@@ -6589,6 +6590,7 @@
         const weight = jingle ? (thumbnail ? 0.72 : 1.05)
           : lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
           : puffin ? fmt(thumbnail ? 0.65 : width * 0.62)
+          : thinDrawnSuffix ? fmt(thumbnail ? Math.max(0.38, width * 0.16) : width * 0.32)
           : finalDrawnSuffix ? fmt(thumbnail ? Math.max(.7,width*.24) : width*.52)
           : nuzzle ? fmt(width * (thumbnail ? 0.14 : 0.30))
           : razzle ? fmt(thumbnail ? Math.max(0.48, width * 0.18) : width * 0.32)
