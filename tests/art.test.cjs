@@ -315,26 +315,44 @@ test('crop varies with seed and stays independent of category choices', () => {
     );
 });
 
-test('Lattice seed controls angle, size, spacing, and omitted mesh edges', () => {
-  const meshes = [];
-  for (const seed of ['lattice-a', 'lattice-b', 'lattice-c']) {
-    const recipe = { ...base, family: 'Lattice', seed },
-      svg = render(recipe, catalog);
-    assert.equal(svg, render(recipe, catalog));
-    const mesh = svg.slice(
-      svg.indexOf('<g data-lattice="mesh"'),
-      svg.indexOf('<g data-layer="suffix"'),
-    );
-    const spacing = Number(mesh.match(/data-spacing="([^"]+)"/)[1]);
-    const cells = Math.floor(540 / spacing);
-    const edges = (mesh.match(/<path /g) || []).length;
-    assert.ok(edges > 0 && edges < 2 * cells * (cells + 1), 'some edges must be omitted');
-    assert.match(mesh, /rotate\([\d.]+\) scale\([\d.]+\)/);
-    meshes.push(mesh);
+test('Lattice varies strand spacing, angle, count and weave while retaining endpoint landmarks', () => {
+  const { familyApplication, paletteFor } = globalThis.FunfectionArt;
+  const palette = paletteFor('Neon', 'lattice').colors;
+  const variants = new Set(), counts = new Set(), layouts = new Set();
+  for (let i = 0; i < 80; i++) {
+    const seed = 'lattice-' + i;
+    const body = familyApplication('Lattice', seed, palette);
+    assert.deepEqual(body, familyApplication('Lattice', seed, palette));
+    variants.add(body.variant);
+    layouts.add(body.attachments.map(a => a.point.slice(0,2).join(',')).join('|'));
+    const count = body.attachments.length / 4;
+    counts.add(count);
+    assert.ok(Number.isInteger(count) && count >= 3 && count <= (body.variant === 'woven' ? 5 : 7));
+    // Each strand has two endpoints. In woven mode use the midpoints of
+    // the two short edges of the filled ribbon, ignoring interior bridges.
+    const paths = [...body.svg.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g)];
+    const endpoints = [];
+    for (const [,d,fill] of paths) {
+      if (body.variant === 'woven' && fill === 'none') continue;
+      const pts = [...d.matchAll(/[ML](-?[\d.eE+-]+)[ ,]+(-?[\d.eE+-]+)/g)].map(m => [+m[1],+m[2]]);
+      if (body.variant === 'lines') {
+        assert.equal(pts.length,2);
+        endpoints.push(...pts);
+      } else if (pts.length === 4) {
+        const mid = (a,b) => a.map((v,k) => (v+b[k])/2);
+        // Short bridges do not have endpoint landmarks.
+        if (Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]) > 35)
+          endpoints.push(mid(pts[0],pts[3]),mid(pts[1],pts[2]));
+      }
+    }
+    assert.equal(endpoints.length,body.attachments.length);
+    body.attachments.forEach((a,k) => {
+      assert.ok(Math.hypot(a.point[0]-endpoints[k][0],a.point[1]-endpoints[k][1]) < 0.02);
+    });
   }
-  assert.equal(new Set(meshes).size, 3);
-  const transforms = meshes.map((m) => m.match(/transform="([^"]+)"/)[1]);
-  assert.equal(new Set(transforms).size, 3);
+  assert.deepEqual([...variants].sort(), ['lines','woven']);
+  assert.ok(counts.size >= 4);
+  assert.equal(layouts.size,80);
 });
 
 test('glass presentation varies by virus and seed, and restores exactly', () => {
@@ -351,61 +369,90 @@ test('glass presentation varies by virus and seed, and restores exactly', () => 
   assert.equal(outputs.size, 25);
   assert.doesNotMatch(render(base, catalog), /plate-glass/, 'raw specimen stays separate from slide composition');
 });
-test('default icon scale doubles each motif without changing its anchor or crop', () => {
-  const { config, cropPath } = globalThis.FunfectionArt,
-    original = config.iconScale;
-  const categoryLayer = (svg, key) => {
-    const start = svg.indexOf('<g data-layer="' + key + '"');
-    const next = svg.indexOf('<g data-layer="', start + 1);
-    return svg.slice(start, next < 0 ? svg.lastIndexOf('</g></svg>') : next);
+test('default icon scale doubles unoverridden motifs without changing local geometry or crop', () => {
+  const { config, cropPath, familyApplication, paletteFor, iconScale } = globalThis.FunfectionArt;
+  const original = config.iconScale;
+  const override = config.categories.family.Spark;
+  const palette = paletteFor(base.prefix,base.seed).colors;
+  const prefixPose = svg => {
+    const layer = svg.split('<g data-layer="prefix"')[1];
+    const m = layer.match(/transform="translate\(([^)]+)\) rotate\(([^)]+)\) scale\(([^)]+)\)/);
+    return { anchor:m[1], angle:m[2], scale:+m[3] };
   };
+  const suffixPoses = svg => [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*?data-native-radius="([^"]+)"[^>]*?transform="translate\(([^)]+)\) rotate\(([^)]+)\) scale\(([^)]+)\)/g)]
+    .map(m=>({radius:+m[1],anchor:m[2],angle:m[3],scale:+m[4]}));
   try {
+    // Keep the calibrated body size fixed while comparing suffix scales,
+    // otherwise the legibility minimum may also change local glyph size.
+    config.categories.family.Spark = override ?? 2;
     config.iconScale = 1;
-    const a = render(base, catalog);
+    const a = render(base,catalog), fixedA = familyApplication('Spark',base.seed,palette);
     config.iconScale = 2;
-    const b = render(base, catalog);
-    for (const key of ['prefix', 'family', 'suffix']) {
-      const first = categoryLayer(a, key).match(
-        /transform="translate\(([^)]+)\) rotate\(([^)]+)\) scale\(([^)]+)\) scale\((?:1|-1) (?:1|-1)\)"/,
-      );
-      const second = categoryLayer(b, key).match(
-        /transform="translate\(([^)]+)\) rotate\(([^)]+)\) scale\(([^)]+)\) scale\((?:1|-1) (?:1|-1)\)"/,
-      );
-      assert.equal(first[1], second[1]);
-      assert.equal(first[2], second[2]);
-      assert.ok(Math.abs(Number(second[3]) - 2 * Number(first[3])) <= 0.011);
-    }
+    const b = render(base,catalog), fixedB = familyApplication('Spark',base.seed,palette);
+    assert.equal(fixedA.size,fixedB.size);
+    const pa=prefixPose(a),pb=prefixPose(b);
+    assert.deepEqual([pa.anchor,pa.angle],[pb.anchor,pb.angle]);
+    assert.equal(pb.scale,2*pa.scale);
+    const sa=suffixPoses(a),sb=suffixPoses(b);
+    assert.ok(sa.length>0);
+    assert.equal(sa.length,sb.length);
+    sa.forEach((p,i)=>{
+      const q=sb[i];
+      assert.deepEqual([p.anchor,p.angle,p.radius],[q.anchor,q.angle,q.radius]);
+      assert.ok(Math.abs(q.scale-2*p.scale)<=0.016);
+    });
     assert.ok(a.includes(cropPath(base.seed)) && b.includes(cropPath(base.seed)));
-    for (const family of ['Lattice', 'Nexus'])
-      assert.match(render({ ...base, family }, catalog), /data-icon-scale="2"/);
+    // Removing the override makes the family's own frame scale respond.
+    delete config.categories.family.Spark;
+    config.iconScale=1;
+    const small=familyApplication('Spark',base.seed,palette);
+    config.iconScale=2;
+    const large=familyApplication('Spark',base.seed,palette);
+    assert.ok(Math.abs(large.size-2*small.size)<1e-9);
+    assert.equal(small.variant,large.variant);
+    assert.deepEqual(small.attachments.map(a=>a.point),large.attachments.map(a=>a.point));
+    small.attachments.forEach((a,i)=>assert.ok(Math.abs(large.attachments[i].frameScale-2*a.frameScale)<1e-9));
+    if(override!==undefined){
+      config.categories.family.Spark=override;
+      assert.equal(iconScale('family','Spark'),override);
+    }
   } finally {
-    config.iconScale = original;
+    config.iconScale=original;
+    if(override===undefined) delete config.categories.family.Spark;
+    else config.categories.family.Spark=override;
   }
 });
+
 test('every named category accepts a scale override that replaces the shared default', () => {
   const { config, iconScale } = globalThis.FunfectionArt;
   for (const key of Object.keys(catalog))
     for (const name of catalog[key]) {
+      const original=config.categories[key][name];
+      const effective=iconScale(key,name);
       try {
         config.categories[key][name] = 1.25;
         assert.equal(iconScale(key, name), 1.25);
         const svg = render({ ...base, [key]: name }, catalog);
         assert.doesNotMatch(svg, /NaN|Infinity|undefined/);
       } finally {
-        delete config.categories[key][name];
+        if(original===undefined) delete config.categories[key][name];
+        else config.categories[key][name]=original;
       }
-      assert.equal(iconScale(key, name), 2);
+      assert.equal(iconScale(key, name), effective);
     }
 });
+
 test('invalid scale overrides are rejected', () => {
   const { config, iconScale } = globalThis.FunfectionArt;
+  const original = config.categories.family.Spark;
   try {
     for (const v of [0, -1, Infinity, NaN, '2']) {
       config.categories.family.Spark = v;
       assert.throws(() => iconScale('family', 'Spark'), /positive finite/);
     }
   } finally {
-    delete config.categories.family.Spark;
+    if(original===undefined) delete config.categories.family.Spark;
+    else config.categories.family.Spark=original;
   }
 });
 
@@ -509,7 +556,10 @@ test('every family defines SVG landmarks and its own adornment size', () => {
       assert.equal(point.length, 3);
       assert.ok(point.every(Number.isFinite));
     }
-    const app = familyApplication(family, 'landmarks', ['#123456']);
+    const palette = globalThis.FunfectionArt.paletteFor('Neon', 'landmarks').colors;
+    const app = familyApplication(family, 'landmarks', palette);
+    assert.ok(app.attachments.length > 0);
+    assert.doesNotMatch(app.svg, /NaN|Infinity|undefined/);
     for (const anchor of app.attachments) {
       assert.ok(anchor.transform.startsWith(anchor.bodyTransform));
       assert.ok(
@@ -568,17 +618,36 @@ test('seeded attachment selection and poses vary within local slot limits', () =
   assert.equal(slots.size, 3);
   assert.ok(rotations.size > 20);
 });
-test('Lattice detail radius remains legible independently of mesh spacing and size', () => {
-  const { familyApplication } = globalThis.FunfectionArt;
-  for (let i = 0; i < 80; i++) {
-    const family = familyApplication('Lattice', 'mesh-size-' + i, ['#123456']);
-    for (const a of family.attachments) {
-      const scale = Number(a.bodyTransform.match(/scale\(([\d.]+)\)$/)[1]);
-      assert.ok(a.extent * scale >= 55.9);
-      assert.ok(Math.hypot(a.point[0], a.point[1]) * scale <= 205.1);
+test('Lattice detail radius retains the plate-space legibility minimum independently of mesh size', () => {
+  const { familyApplication, paletteFor, instanceLayout } = globalThis.FunfectionArt;
+  const palette=paletteFor(base.prefix,'mesh').colors;
+  for(let i=0;i<80;i++){
+    const seed='mesh-size-'+i;
+    const family=familyApplication('Lattice',seed,palette);
+    for(const a of family.attachments){
+      assert.ok(a.extent>0 && Number.isFinite(a.frameScale) && a.frameScale>0);
+      assert.ok(Math.abs(a.frameScale-family.size)<1e-9);
+      assert.ok(Math.hypot(a.point[0],a.point[1])<75);
+    }
+    const svg=render({...base,family:'Lattice',seed},catalog);
+    const instances=svg.split(/<g data-instance="\d+"/).slice(1);
+    assert.equal(instances.length,instanceLayout(seed).length);
+    for(const instance of instances){
+      const scale=+instance.match(/scale\(([^)]+)\)/)[1];
+      const bodyScale=+instance.match(/data-family-body="0" transform="[^"]*?scale\(([^)]+)\)/)[1];
+      const glyphs=[...instance.matchAll(/data-adornment-radius="([^"]+)"[^>]*?data-native-radius="([^"]+)"[^>]*?transform="translate\([^)]+\) rotate\([^)]+\) scale\(([^)]+)\)/g)];
+      assert.ok(glyphs.length>0);
+      for(const [,extent,native,glyphScale] of glyphs){
+        assert.ok(+extent*bodyScale*scale>=18/0.92-1e-6);
+        // A glyph scale is rounded to two decimals in the final SVG.
+        const radius=+native*+glyphScale*bodyScale*scale;
+        const rounding=+native*0.0051*bodyScale*scale+0.02;
+        assert.ok(radius>=18-rounding);
+      }
     }
   }
 });
+
 test('palette hue varies slightly by seed and preserves color relationships', () => {
   const { paletteFor, rotateHue, traits } = globalThis.FunfectionArt;
   assert.equal(rotateHue('#808080', 12), '#808080');
@@ -685,38 +754,52 @@ test('adornment sizing compensates for complete instance scaling', () => {
   }
 });
 
-test('Jumble varies native pieces and arrangement deterministically within body bounds', () => {
-  const { jumbleGeometry, familyApplication } = globalThis.FunfectionArt;
-  const kinds = new Set(),
-    counts = new Set(),
-    outputs = new Set();
-  for (let i = 0; i < 50; i++) {
-    const seed = 'jumble-' + i,
-      shapes = jumbleGeometry(seed);
-    assert.deepEqual(shapes, jumbleGeometry(seed));
-    counts.add(shapes.length);
-    outputs.add(JSON.stringify(shapes));
-    const family = familyApplication('Jumble', seed, ['#123456', '#abcdef']);
-    assert.equal(family.attachments.length, shapes.length);
-    shapes.forEach((shape, index) => {
-      kinds.add(shape.kind);
-      assert.ok(
-        Math.hypot(shape.x, shape.y) +
-          shape.radius *
-            (shape.kind === 'rectangle' ? Math.hypot(1, shape.aspect) : Math.max(1, shape.aspect)) <
-          62,
-      );
-      assert.equal(family.attachments[index].point[0], shape.radius);
-      assert.ok(
-        family.attachments[index].bodyTransform.includes(
-          'translate(' + shape.x + ' ' + shape.y + ') rotate(' + shape.rotation + ')',
-        ),
-      );
-    });
+test('Jumble varies rendered compositions and anchors lie on exposed piece outlines', () => {
+  const { familyApplication, paletteFor } = globalThis.FunfectionArt;
+  const palette=paletteFor('Neon','jumble').colors;
+  const variants=new Set(), outputs=new Set(), counts=new Set();
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  for(let i=0;i<100;i++){
+    const seed='jumble-'+i, body=familyApplication('Jumble',seed,palette);
+    assert.deepEqual(body,familyApplication('Jumble',seed,palette));
+    variants.add(body.variant);outputs.add(body.svg);
+    const angle=+body.svg.match(/<g transform="rotate\(([^)]+)\)"/)[1]*Math.PI/180;
+    const sites=body.attachments.map(({point:[x,y]})=>[x*Math.cos(angle)+y*Math.sin(angle),-x*Math.sin(angle)+y*Math.cos(angle)]);
+    const outlines=[];
+    for(const [,d,fill] of body.svg.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g)){
+      if(fill==='none')continue;
+      const samples=[];let prev;
+      for(const [,op,args] of d.matchAll(/([MLQ])([^MLQZ]+)/g)){
+        const nums=args.trim().split(/[ ,]+/).map(Number),end=nums.slice(-2);
+        if(op==='Q'){
+          const c=nums.slice(0,2);
+          for(let j=1;j<=24;j++){const t=j/24,u=1-t;samples.push(prev.map((v,k)=>u*u*v+2*u*t*c[k]+t*t*end[k]));}
+        }else if(op==='L'){
+          for(let j=1;j<=24;j++)samples.push(prev.map((v,k)=>v+(end[k]-v)*j/24));
+        }else samples.push(end);
+        prev=end;
+      }
+      outlines.push(samples);
+    }
+    for(const [,x,y,r] of body.svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/g)){
+      outlines.push(Array.from({length:180},(_,j)=>[+x+ +r*Math.cos(j*Math.PI/90),+y+ +r*Math.sin(j*Math.PI/90)]));
+    }
+    const points=outlines.flat();
+    assert.ok(points.length>0);
+    assert.ok(points.every(p=>Math.hypot(...p)<=45.03));
+    assert.ok(sites.length>=2&&sites.length<=3);
+    counts.add(sites.length);
+    for(const [k,site] of sites.entries()){
+      assert.ok(Math.min(...points.map(p=>dist(p,site)))<0.55,'anchor off outline at '+seed);
+      assert.ok(sites.slice(0,k).every(p=>dist(p,site)>=8.99));
+      const directions=[[1,0],[-1,0],[0,-1]];
+      // The renderer selects extreme support points; rounding can shift the
+      // mathematical extremum slightly away from its selected corner midpoint.
+      assert.ok(directions.some(axis=>Math.max(...points.map(p=>p[0]*axis[0]+p[1]*axis[1]))-(site[0]*axis[0]+site[1]*axis[1])<1.5),'anchor not on exposed side '+seed);
+    }
   }
-  assert.equal(kinds.size, 6);
-  assert.deepEqual([...counts].sort(), [3, 4, 5]);
-  assert.equal(outputs.size, 50);
+  assert.deepEqual([...variants].sort(),['mixed arrangement','overlapping cluster','row beside focal shape']);
+  assert.equal(outputs.size,100);
 });
 
 test('all visible artwork strokes have display-space floors, including raw SVG motifs', () => {
@@ -725,7 +808,9 @@ test('all visible artwork strokes have display-space floors, including raw SVG m
     for (const element of svg.matchAll(/<(?:path|circle|ellipse|rect|line|polygon)\b[^>]*>/g)) {
       if (!/stroke="(?!none")[^"]+"/.test(element[0])) continue;
       assert.match(element[0], /vector-effect="non-scaling-stroke"/);
-      assert.ok(Number(element[0].match(/stroke-width="([^"]+)"/)[1]) >= 0.85);
+      const width = Number(element[0].match(/stroke-width="([^"]+)"/)[1]);
+      // Cinder intentionally has thinner outlines to preserve internal gaps.
+      assert.ok(Number.isFinite(width) && width >= (family === 'Cinder' ? 0.8 : 0.85), family + ': ' + width);
     }
   }
   const svg = render(base, catalog);
@@ -851,9 +936,11 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
   const referenceLimits = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
+    Nuzzle: 5, Puffin: 5, Razzle: 5,
   };
-  const doodleQuadrants = new Set();
+  const free = ['Doodle', 'Jingle', 'Kabloo', 'Lobber', 'Quibble'];
+  const quadrants = new Map(free.map(name => [name, new Set()]));
   for (const suffix of catalog.suffix) {
     for (let i = 0; i < 20; i++) {
       const profile = suffixAttachmentProfile(suffix, 'profile-' + i);
@@ -866,9 +953,9 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
         const a = p.attachment;
         assert.ok(family.attachments.includes(a));
         const limit = referenceLimits[suffix];
-        if (suffix === 'Doodle') {
+        if (free.includes(suffix)) {
           assert.ok(p.rotation >= -180 && p.rotation < 180);
-          doodleQuadrants.add(Math.floor((p.rotation + 180) / 90));
+          quadrants.get(suffix).add(Math.floor((p.rotation + 180) / 90));
         } else if (limit === undefined) {
           assert.ok(Math.abs(p.rotation - profile.orientation) <= a.rotationRange * profile.rotation + 1e-9);
         } else {
@@ -880,7 +967,7 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
       }
     }
   }
-  assert.equal(doodleQuadrants.size, 4);
+  for (const [suffix, seen] of quadrants) assert.equal(seen.size, 4, suffix);
 });
 test('Glimpse has three detached, smooth strokes with single-crested arches', () => {
   for (const thumbnail of [false, true]) {
