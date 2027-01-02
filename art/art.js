@@ -5212,10 +5212,12 @@
               };
               const a = mouthPoint(start, leftControls, center, between(.53, .74));
               const b = mouthPoint(center, rightControls, end, between(.20, .42));
-              const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - between(5, 9)];
+              const depth = between(5, 9);
+              const tipY = mood === 2 ? cy + depth : Math.min(a[1], b[1]) - depth;
+              const mid = [(a[0] + b[0]) / 2, tipY];
               const handle = (b[0] - a[0]) * .18;
               // Both ends meet the actual mouth curve. Shared horizontal
-              // tangents round the top of the tongue without a cusp.
+              // tangents round the tongue tip in either direction.
               path('M' + p(a) + 'C' + p([a[0] + handle * .2, mid[1]]) + ' ' + p([mid[0] - handle, mid[1]])
                 + ' ' + p(mid) + 'C' + p([mid[0] + handle, mid[1]]) + ' ' + p([b[0] - handle * .2, mid[1]])
                 + ' ' + p(b), 'none', 'currentColor', 2.05);
