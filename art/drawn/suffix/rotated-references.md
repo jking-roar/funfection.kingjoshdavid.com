@@ -6,7 +6,7 @@ The PNG crops show each suffix above the virus body. Up in a reference means out
 
 | Orientation | Suffixes | Placement rule |
 | --- | --- | --- |
-| Free | Doodle, Jingle, Kabloo, Lobber, Quibble | Any angle around the chosen attachment point. Jingle ribbons are vertical in the reference images for comparison. |
-| Fixed | Bouncer, Bumble, Crackle, Fizzle, Flitter, Giggle, Glimpse, Hiccup, Mizzle, Nuzzle, Puffin, Razzle, Sneezle, Snicker, Tizzy, Uproar, Vizzle, Whisper, Wiggle, Wobble | Keep the motif aligned with its reference relative to the virus surface. Use up to 5° of total placement variation in either direction. |
+| Free | Doodle, Jingle, Kabloo, Quibble | Any angle around the chosen attachment point. Jingle ribbons are vertical in the reference images for comparison. |
+| Fixed | Bouncer, Bumble, Crackle, Fizzle, Flitter, Giggle, Glimpse, Hiccup, Lobber, Mizzle, Nuzzle, Puffin, Razzle, Sneezle, Snicker, Tizzy, Uproar, Vizzle, Whisper, Wiggle, Wobble | Keep the motif aligned with its reference relative to the virus surface. Use up to 5° of total placement variation in either direction. |
 
-The 5° limit is the working interpretation of “a few degrees.” Attachment points can vary around the body in both modes. In fixed mode, the motif rotates with the local surface. Keep outward-facing details outward and tangential marks roughly parallel to the surface. Shape variations can retain the natural lean of the drawn stroke. Avoid stacking whole-motif and internal pose rotations beyond the fixed-mode limit.
+The 5° limit is the working interpretation of “a few degrees.” Attachment points can vary around the body in both modes. In fixed mode, the motif rotates with the local surface. For Lobber, the ball faces toward the body and the trails extend outward. Keep outward-facing details outward and tangential marks roughly parallel to the surface. Shape variations can retain the natural lean of the drawn stroke. Avoid stacking whole-motif and internal pose rotations beyond the fixed-mode limit.

@@ -6,10 +6,9 @@ Catalog position: 1/50
 
 ## Design specification
 
-- Scattered clusters of dots accompanied by short, irregular motion strokes.
-- Strokes generally share a direction within each cluster, but may diverge.
-- Vary dot sizes, stroke lengths, density, and spacing.
-- Avoid rigid alignment or uniformly spaced particles.
+- Short, detached motion strokes share a broad sweep. They can run loosely parallel or fan apart, with staggered starts and ends.
+- Small dots collect in uneven pockets in and around the sweep. Some sketches put a compact droplet group ahead of most strokes. Others scatter droplets farther back among the strokes.
+- Let one or two longer strokes extend beyond the farthest droplets. Vary dot sizes, stroke lengths, curvature, density, and spacing.
 
 ## Orientation and placement
 

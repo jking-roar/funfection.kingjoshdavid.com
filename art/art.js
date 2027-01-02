@@ -141,7 +141,7 @@
   const suffixReferenceRotation = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Lobber: 5, Mizzle: 5,
     Nuzzle: 5, Puffin: 5, Razzle: 5,
     Snicker: 5, Tizzy: 5, Uproar: 5, Vizzle: 5, Wobble: 5,
   };
@@ -215,7 +215,7 @@
       strength: profile.strength,
       rotation: referenceRotation !== undefined
         ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
-        : ['Doodle', 'Jingle', 'Kabloo', 'Lobber', 'Quibble'].includes(suffix) ? rng() * 360 - 180
+        : ['Doodle', 'Jingle', 'Kabloo', 'Quibble'].includes(suffix) ? rng() * 360 - 180
         : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
@@ -5099,34 +5099,48 @@
       const integer = (min, max) => Math.floor(between(min, max + 1));
       switch (kind) {
         case 'sneeze': {
-          const count=integer(4,10), strokes=integer(4,8), spread=between(17,34);
-          const drift=between(-.45,.45), scattered=shapeRng()<.4;
-          const dots=[];
-          for(let k=0;k<count;k++){
-            let x,y,r;
-            for(let attempt=0;attempt<20;attempt++){
-              x=between(scattered?-19:0,38);y=between(-spread,spread)+drift*x;r=between(1.8,4);
-              if(dots.every(p=>Math.hypot(x-p.x,y-p.y)>r+p.r+1))break;
+          // Draw the lines along one swept fan. Particles occupy irregular
+          // pockets between adjacent trails instead of filling the whole fan.
+          const dotLed = shapeRng() < 0.48;
+          const count = dotLed ? integer(4, 5) : integer(4, 6);
+          const spread = dotLed ? between(0.002, 0.004) : between(0.0005, 0.0025);
+          const drift = between(-0.30, 0.30), bend = between(-0.006, 0.006);
+          const offsets = [0];
+          for (let k = 1; k < count; k++) offsets.push(offsets[k - 1] + between(12, 17));
+          const center = offsets.at(-1) / 2;
+          const lanes = offsets.map(offset => offset - center);
+          const y = (x, lane) => drift * x + bend * x * x + lane * (1 + spread * x);
+          const slope = (x, lane) => drift + 2 * bend * x + lane * spread;
+
+          const pockets = integer(2, 3), first = integer(0, count - 1 - pockets);
+          const pocketStart = dotLed ? between(8, 21) : between(-17, 1);
+          const stagger = between(-5, 5);
+          let front = -Infinity;
+          for (let k = first; k < first + pockets; k++) {
+            const particles = integer(2, 3);
+            let x = pocketStart + (k - first - (pockets - 1) / 2) * stagger + between(-7, 7);
+            for (let n = 0; n < particles; n++) {
+              const lane = lanes[k] + (lanes[k + 1] - lanes[k]) * between(0.43, 0.57);
+              const radius = between(1.7, 3.4);
+              circle(x, y(x, lane), radius, 'currentColor', 'none');
+              front = Math.max(front, x + radius);
+              x += dotLed ? between(8, 11) : between(10, 15);
             }
-            if(dots.some(p=>Math.hypot(x-p.x,y-p.y)<=r+p.r+1))continue;
-            dots.push({x,y,r});circle(x,y,r,'currentColor','none');
           }
-          const outermost=Math.max(0,...dots.map(p=>p.x+p.r));
-          const longCount=integer(1,3);
-          for(let k=0;k<strokes;k++){
-            for(let attempt=0;attempt<30;attempt++){
-              const x=between(-39,scattered?20:-3),y=between(-spread,spread);
-              const a=drift+y*between(.005,.025)+between(-.4,.4);
-              const dx=k<longCount?outermost+between(2,12)-x:between(8,30)*Math.cos(a);
-              const dy=dx*Math.tan(a), cx=x+dx*.5,cy=y+dy*.5+between(-3,3);
-              // Sample the actual quadratic rather than its chord so dots remain detached.
-              if(dots.some(p=>Array.from({length:25},(_,j)=>j/24).some(t=>{
-                const u=1-t,px=u*u*x+2*u*t*cx+t*t*(x+dx),py=u*u*y+2*u*t*cy+t*t*(y+dy);
-                return Math.hypot(p.x-px,p.y-py)<p.r+3;
-              })))continue;
-              path(`M${x} ${y}Q${cx} ${cy} ${x+dx} ${y+dy}`,'none','currentColor',between(1.5,3));
-              break;
-            }
+
+          // One or two longer strokes reach beyond the outward particles.
+          // Shorter, staggered traces keep the spray from reading as a grid.
+          const long = integer(first, first + pockets);
+          const paired = shapeRng() < 0.45;
+          for (const [k, lane] of lanes.entries()) {
+            const start = between(-44, -13);
+            const end = k === long || (paired && k === long + 1)
+              ? front + between(5, 12)
+              : dotLed ? between(-5, 10) : start + between(18, 49);
+            const middle = (start + end) / 2;
+            const controlY = y(start, lane) + slope(start, lane) * (middle - start);
+            path(`M${fmt(start)} ${fmt(y(start, lane))}Q${fmt(middle)} ${fmt(controlY)} ${fmt(end)} ${fmt(y(end, lane))}`,
+              'none', 'currentColor', between(1.5, 3));
           }
           break;
         }
@@ -5177,15 +5191,15 @@
               circle(x,ey,between(1.8,3.5),'currentColor','none');
               if(brows&&(bothBrows||side===browSide)){
                 const bw=between(3,7),by=ey-between(7,13);
-                path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(2.5,4));
+                path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(1.05,1.55));
               }
             }
             const cx=bend,cy=mouthY+depth;
             // Two cubics give the broad, nearly upright arms of the drawn U.
-            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(3,4.8));
+            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(2.2,3.3));
             if(mood>=2){
               const side=shapeRng()<.5?-1:1,tx=cx+side*w*.28,tw=between(5,9);
-              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',3);
+              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',2.05);
             }
             glyphBits.push('</g>');
           }
@@ -5245,14 +5259,14 @@
           const base = between(-13, 13), bend = between(10, 23) * (shapeRng() < 0.5 ? -1 : 1);
           const tailGap = shapeRng() < 0.25 ? between(4, 8) : 0;
           const tip = sparkX - tailGap, tipY = sparkY + tailGap * 0.18;
-          const form = shapeRng(), width = between(1.7, 2.6);
+          const form = shapeRng(), width = between(1.35, 1.85);
           const mid = origin + (tip - origin) * between(0.41, 0.56), midY = base + bend;
           let trail = `M${fmt(origin)} ${fmt(base)}`;
           if (form < 0.24) {
             // The return crosses the first pass at (mid, midY). Split that
             // return into two subpaths so the underpass shows the background.
             const direction = Math.sign(bend);
-            const gap = between(4.5, 5.8) * direction;
+            const gap = between(5.5, 6.8) * direction;
             const loopHeight = (Math.abs(bend) + between(7, 12)) * direction;
             const loopWidth = between(9, 14);
             const overX = mid + loopWidth * 0.62;
@@ -5526,6 +5540,10 @@
           const my = (Math.min(...all.map(p=>p[1])) + Math.max(...all.map(p=>p[1]))) / 2;
           const aspect = between(0.90, 1.10);
           const base = layout.map(mark => mark.map(([x,y]) => [(my-y)*scale, (x-mx)*scale*aspect]));
+          // The outermost hook sets the silhouette. Keep its pose closer to
+          // the traced reference while the inner strokes vary more freely.
+          const reach = mark => Math.max(...mark.map(([x]) => x));
+          const outermost = base.reduce((outer, mark) => reach(mark) > reach(outer) ? mark : outer);
           const placed = [];
           // Interpolate the irregular centerline with shared tangent vectors.
           // A shorter handle at tightly spaced knots retains the small curl.
@@ -5562,15 +5580,16 @@
             const strength=attempt<16?1:attempt<24?0.40:0;
             for(const mark of base){
               const center=mark.reduce((a,p)=>[a[0]+p[0]/mark.length,a[1]+p[1]/mark.length],[0,0]);
-              const angle=between(-12,12)*strength*Math.PI/180;
+              const variation = mark === outermost ? strength * 0.4 : strength;
+              const angle=between(-12,12)*variation*Math.PI/180;
               const co=Math.cos(angle),si=Math.sin(angle);
-              const sx=1+between(-0.16,0.16)*strength,sy=1+between(-0.16,0.16)*strength;
-              const dx=between(-4,4)*strength,dy=between(-4,4)*strength;
+              const sx=1+between(-0.16,0.16)*variation,sy=1+between(-0.16,0.16)*variation;
+              const dx=between(-4,4)*variation,dy=between(-4,4)*variation;
               const knots=mark.map((p,i)=>{
                 const x=(p[0]-center[0])*sx, y=(p[1]-center[1])*sy;
                 const jitter=i===0||i===mark.length-1?0.9:0.6;
-                return [center[0]+x*co-y*si+dx+between(-jitter,jitter)*strength,
-                  center[1]+x*si+y*co+dy+between(-jitter,jitter)*strength];
+                return [center[0]+x*co-y*si+dx+between(-jitter,jitter)*variation,
+                  center[1]+x*si+y*co+dy+between(-jitter,jitter)*variation];
               });
               const g=geometry(knots), w=stroke*between(0.92,1.08);
               if(!separated(g,w))break;
@@ -5878,7 +5897,9 @@
         case 'lob': {
           // A transparent hole is formed by an oppositely wound inner contour.
           const cx=between(23,34),cy=between(-17,-3),rx=between(15,22),ry=rx*between(0.76,1.24);
-          const p=q=>q.map(fmt).join(' '),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
+          // Attachment-local positive X is outward. Put the ball on the
+          // inward end of its trajectory, with the trails above it.
+          const p=([x,y])=>fmt(-x)+' '+fmt(y),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
           const outer=[],inner=[],phase=between(0,45),bias=between(0,360);
           for(let k=0;k<9;k++){
             const a=phase+k*40+between(-5,5),r=between(0.86,1.16),[x,y]=polar(a,r);
@@ -6096,7 +6117,7 @@
           const gap=between(6,8),dotStep=between(6,8);
           for(let k=0;k<2;k++){
             const t=1+(gap+k*dotStep)/len;
-            circle(-7-len*t,y(t),between(1.4,2.1),accent,'none');
+            circle(-7-len*t,y(t),between(1.9,2.8),accent,'none');
           }
           break;
         }
@@ -6538,15 +6559,21 @@
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
+    // Preserve proportional clearance in fine motifs as they scale,
+    // including the space between Giggle's eyebrows and eyes.
+    if (category === 'suffix' && /data-trait="(?:Fizzle|Flitter|Giggle)"/.test(svg)) return svg;
     const fineSuffix = category === 'suffix' &&
-      /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
+      /data-trait="(?:Bouncer|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && svg.includes('data-trait="Bumble"');
     const lobber = category === 'suffix' && svg.includes('data-trait="Lobber"');
     const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
     const doodle = category === 'suffix' && svg.includes('data-trait="Doodle"');
     const puffin = category === 'suffix' && svg.includes('data-trait="Puffin"');
-    const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Tizzy|Uproar|Vizzle|Wobble)"/.test(svg);
-    const loopOrV = category === 'suffix' && /data-trait="(?:Nuzzle|Quibble|Razzle)"/.test(svg);
+    const thinDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Uproar|Vizzle|Whisper)"/.test(svg);
+    const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Tizzy|Wobble)"/.test(svg);
+    const nuzzle = category === 'suffix' && svg.includes('data-trait="Nuzzle"');
+    const razzle = category === 'suffix' && svg.includes('data-trait="Razzle"');
+    const quibble = category === 'suffix' && svg.includes('data-trait="Quibble"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -6563,8 +6590,11 @@
         const weight = jingle ? (thumbnail ? 0.72 : 1.05)
           : lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
           : puffin ? fmt(thumbnail ? 0.65 : width * 0.62)
+          : thinDrawnSuffix ? fmt(thumbnail ? Math.max(0.38, width * 0.16) : width * 0.32)
           : finalDrawnSuffix ? fmt(thumbnail ? Math.max(.7,width*.24) : width*.52)
-          : loopOrV ? fmt(thumbnail ? Math.max(0.75, width * 0.23) : width * 0.48)
+          : nuzzle ? fmt(width * (thumbnail ? 0.14 : 0.30))
+          : razzle ? fmt(thumbnail ? Math.max(0.48, width * 0.18) : width * 0.32)
+          : quibble ? fmt(thumbnail ? Math.max(0.75, width * 0.23) : width * 0.48)
           : doodle ? fmt(thumbnail ? width * 0.075 : width * 0.14)
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))

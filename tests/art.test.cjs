@@ -964,10 +964,10 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
   const referenceLimits = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Lobber: 5, Mizzle: 5,
     Nuzzle: 5, Puffin: 5, Razzle: 5,
   };
-  const free = ['Doodle', 'Jingle', 'Kabloo', 'Lobber', 'Quibble'];
+  const free = ['Doodle', 'Jingle', 'Kabloo', 'Quibble'];
   const quadrants = new Map(free.map(name => [name, new Set()]));
   for (const suffix of catalog.suffix) {
     for (let i = 0; i < 20; i++) {
@@ -1161,11 +1161,12 @@ test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () =>
 test('Fizzle loop breaks its underpass on both sides of the crossing', () => {
   const recipe = { ...base, family: 'Bloom', suffix: 'Fizzle', seed: 'orbit' };
   const svg = render(recipe, catalog);
-  const trails = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"/g)]
-    .map(([, path]) => path);
-  const loops = trails.filter((path) => path.includes(' M'));
+  const trails = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"[^>]*stroke-width="([\d.]+)"([^>]*)>/g)];
+  const loops = trails.filter(([, path]) => path.includes(' M'));
   assert.ok(loops.length > 0);
-  for (const loop of loops) {
+  for (const [, loop, weight, attributes] of loops) {
+    assert.doesNotMatch(attributes, /vector-effect/);
+    assert.ok(Number(weight) <= 1.85);
     const commands = [...loop.matchAll(/([MC])([^MC]+)/g)]
       .map(([, command, coords]) => [command, ...coords.trim().split(/\s+/).map(Number)]);
     const crossing = commands[1].slice(-2);
@@ -1175,7 +1176,7 @@ test('Fizzle loop breaks its underpass on both sides of the crossing', () => {
     assert.equal(before[0], crossing[0]);
     assert.equal(after[0], crossing[0]);
     assert.ok((before[1] - crossing[1]) * (after[1] - crossing[1]) < 0);
-    assert.ok(Math.abs(before[1] - after[1]) >= 8.98);
+    assert.ok(Math.min(Math.abs(before[1] - crossing[1]), Math.abs(after[1] - crossing[1])) > 2 * Number(weight));
   }
 });
 test('weighted attachment profiles follow token probabilities and vary strength', () => {
@@ -1246,6 +1247,7 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
     const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
     assert.ok(glyphs.length);
     for (const [, glyph] of glyphs) {
+      assert.doesNotMatch(glyph, /vector-effect="non-scaling-stroke"/);
       const strokes = [...glyph.matchAll(/<path d="([^"]+)"[^>]*stroke-width="([^"]+)"/g)].map(([, d, w]) => {
         const commands = [...d.matchAll(/([MC])([^MC]+)/g)].map(([, c, p]) =>
           [c, p.trim().split(/\s+/).map(Number)]);
@@ -1296,4 +1298,22 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
   assert.ok(irregular>0&&sameSide>0,'pose diversity');
   assert.ok(curved/marks>0.5&&curved/marks<1,'curvature diversity');
   assert.ok(compositions.size>=4,'reference composition variety');
+});
+
+test('Lobber trails approach the ball from the outward side', () => {
+  for (let i = 0; i < 32; i++) {
+    const svg = render({ ...base, suffix: 'Lobber', seed: 'lobber-' + i }, catalog);
+    const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+    assert.ok(glyphs.length > 0);
+    for (const [, glyph] of glyphs) {
+      const paths = [...glyph.matchAll(/<path d="([^"]+)"/g)].map(([, d]) => d);
+      const ballX = [...paths.pop().matchAll(/Z?M(-?[\d.]+)/g)].map(([, x]) => Number(x));
+      assert.equal(ballX.length, 2);
+      for (const trail of paths) {
+        const coords = trail.slice(1).split(/[ C]+/).map(Number);
+        assert.ok(coords[0] > coords.at(-2), 'trail heads toward the body');
+        assert.ok(coords[0] > Math.max(...ballX), 'trail starts beyond the ball');
+      }
+    }
+  }
 });
