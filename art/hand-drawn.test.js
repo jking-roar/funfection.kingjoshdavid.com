@@ -614,3 +614,28 @@ test('final five drawn suffixes preserve sketch structure and orientation', () =
     if(suffix==='Vizzle'||suffix==='Wobble')assert.equal(counts.size,3);
   }
 });
+
+test('Snicker arms, Tizzy radial taper and Uproar outward-only bolts',()=>{
+  for(const suffix of ['Snicker','Tizzy','Uproar'])for(const family of ['Bramble','Bloom','Fable','Tizzy','Wobble'])for(let i=0;i<80;i++){
+    const svg=art.render({family,prefix:'Brisk',suffix,seed:String(i)},catalog);
+    for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+      const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+      const points=d=>{const a=d.match(/-?\d+(?:\.\d+)?/g).map(Number);return Array.from({length:a.length/2},(_,j)=>a.slice(j*2,j*2+2));};
+      const p=points(paths[0]),label=suffix+' '+family+' '+i;
+      if(suffix==='Snicker'){
+        assert.ok(p[0][0]>p[1][0]&&p.at(-1)[0]>p.at(-2)[0],label+' arms');
+        const bends=[...paths[0].matchAll(/Q(-?[\d.]+) /g)].map(m=>+m[1]);
+        assert.ok(Math.min(p[0][0],p.at(-1)[0])>=Math.max(...bends)+7.9,label+' height');
+      }else if(suffix==='Tizzy'){
+        assert.ok(p[0][0]<0&&p.at(-1)[0]>0,label+' axis');
+        assert.ok(p.every((q,k)=>!k||q[0]>=p[k-1][0]),label+' progression '+paths[0]);
+        assert.ok(Math.abs(p.at(-1)[1])>Math.abs(p[0][1])+7,label+' taper');
+      }else{
+        for(const d of paths.slice(1)){
+          const q=points(d);
+          assert.ok(q.every((v,k)=>v[0]>0&&(!k||v[0]>q[k-1][0])),label+' bolt');
+        }
+      }
+    }
+  }
+});

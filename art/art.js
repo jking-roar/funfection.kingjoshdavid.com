@@ -6094,8 +6094,8 @@
         }
         case 'snicker': {
           // +x is outward, y is tangential. The eyes stay clear of the mouth.
-          const count=integer(3,7),span=between(37,63),amp=between(4,9);
-          const phase=shapeRng()<.5?-1:1,lean=between(-.38,.38),bow=between(-9,6);
+          const count=integer(4,8),span=between(37,63),amp=between(4,9);
+          const phase=shapeRng()<.5?-1:1,lean=between(-.22,.22),bow=between(-8,2);
           const weights=Array.from({length:count},()=>between(.65,1.45)),total=weights.reduce((a,b)=>a+b,0);
           let t=0;
           const pts=Array.from({length:count+1},(_,k)=>{
@@ -6103,6 +6103,10 @@
             const y=span*(t-.5);
             return [-10+lean*y+bow*(1-4*(t-.5)**2)+phase*(k%2?1:-1)*amp*between(.45,1),y];
           });
+          const peak=Math.max(...pts.slice(1,-1).map(q=>q[0]));
+          // Both arms turn outward above the interior bends.
+          pts[0][0]=peak+between(8,14);
+          pts[count][0]=peak+between(8,14);
           const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
           let d='M'+p(pts[0]);
           for(let k=1;k<count;k++){
@@ -6115,16 +6119,16 @@
           break;
         }
         case 'tizzy': {
-          // Strictly ordered tangential points make loops impossible.
-          const count=integer(5,12),span=between(63,100),lean=between(-.52,.52),bow=between(-18,18);
-          const big=integer(1,count-1),phase=shapeRng()<.5?-1:1;
+          // Radial progression; narrow inward end, expanding outward excursions.
+          const count=integer(5,12),span=between(63,100),lean=between(-.08,.08),bow=between(-3,3);
+          const big=integer(Math.ceil(count*.55),count-1),phase=shapeRng()<.5?-1:1;
           const weights=Array.from({length:count},(_,k)=>k===big?between(1.5,3.1):between(.28,1.5));
           const sum=weights.reduce((a,b)=>a+b,0),amp=between(20,39);
           let t=0;
           const pts=Array.from({length:count+1},(_,k)=>{
             if(k)t+=weights[k-1]/sum;
-            const y=span*(t-.5),envelope=k===big||k===big+1?between(.75,1):between(.12,.62);
-            return [lean*y+bow*Math.sin(t*Math.PI)+phase*(k%2?1:-1)*amp*envelope,y];
+            const x=span*(t-.5),envelope=(.075+.925*t)*(k===big||k===big+1||k===count?between(.85,1):between(.48,.83));
+            return [x,lean*x+bow*Math.sin(t*Math.PI)+phase*(k%2?1:-1)*amp*envelope];
           });
           const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
           let d='M'+p(pts[0]);
@@ -6141,7 +6145,7 @@
           break;
         }
         case 'uproar': {
-          // Three organic lobes, contrasting dots and perimeter zigzags.
+          // Three organic lobes, contrasting dots and outward-only zigzags.
           const phase=between(-24,24),angles=[phase,phase+between(92,145),phase+between(212,266)];
           const radii=angles.map(()=>between(30,48)),valleys=angles.map(()=>between(11,23));
           const p=q=>q.map(fmt).join(' '),pt=(a,r)=>polar(a,r);
@@ -6163,13 +6167,15 @@
             const [x,y]=pt(angles[k]+between(-9,9),radii[k]*between(.37,.76));
             circle(x,y,between(4.2,8.5),accent,'none');
           }
-          const count=integer(3,4),offset=between(0,360);
+          const count=integer(3,4),spread=between(44,66);
           for(let k=0;k<count;k++){
-            const a=offset+k*360/count+between(-13,13),r=between(23,39);
-            const [x,y]=pt(a,r),[dx,dy]=pt(a+between(-15,15),1),tx=-dy,ty=dx;
-            const len=between(15,28),j=between(4,9),side=shapeRng()<.5?-1:1;
-            const q=(u,v)=>p([x+dx*u+tx*v,y+dy*u+ty*v]);
-            path('M'+q(-5,0)+'L'+q(len*.30,side*j)+'L'+q(len*.45,-side*j*.4)+'L'+q(len,side*j*.7),'none',accent,between(2.5,4));
+            // All bolts occupy the +x hemisphere and advance outward.
+            const a=-spread+2*spread*k/(count-1)+between(-5,5);
+            const r=between(23,39),[x,y]=pt(a,r);
+            const len=between(20,34),j=between(3.5,7),side=shapeRng()<.5?-1:1;
+            const drift=Math.sin(a*Math.PI/180)*between(.28,.65);
+            const q=(u,v)=>p([x+u,y+u*drift+v]);
+            path('M'+q(0,0)+'L'+q(len*.30,side*j)+'L'+q(len*.49,-side*j*.55)+'L'+q(len,side*j*.35),'none',accent,between(2.5,4));
           }
           break;
         }
