@@ -5101,7 +5101,9 @@
         case 'sneeze': {
           // Draw the lines along one swept fan. Particles occupy irregular
           // pockets between adjacent trails instead of filling the whole fan.
-          const count = integer(4, 6), spread = between(0.001, 0.004);
+          const dotLed = shapeRng() < 0.48;
+          const count = dotLed ? integer(4, 5) : integer(4, 6);
+          const spread = dotLed ? between(0.002, 0.004) : between(0.0005, 0.0025);
           const drift = between(-0.30, 0.30), bend = between(-0.006, 0.006);
           const offsets = [0];
           for (let k = 1; k < count; k++) offsets.push(offsets[k - 1] + between(12, 17));
@@ -5111,17 +5113,18 @@
           const slope = (x, lane) => drift + 2 * bend * x + lane * spread;
 
           const pockets = integer(2, 3), first = integer(0, count - 1 - pockets);
-          const pocketStart = between(-4, 17);
+          const pocketStart = dotLed ? between(8, 21) : between(-17, 1);
+          const stagger = between(-5, 5);
           let front = -Infinity;
           for (let k = first; k < first + pockets; k++) {
             const particles = integer(2, 3);
-            let x = pocketStart + between(-10, 8);
+            let x = pocketStart + (k - first - (pockets - 1) / 2) * stagger + between(-7, 7);
             for (let n = 0; n < particles; n++) {
               const lane = lanes[k] + (lanes[k + 1] - lanes[k]) * between(0.43, 0.57);
               const radius = between(1.7, 3.4);
               circle(x, y(x, lane), radius, 'currentColor', 'none');
               front = Math.max(front, x + radius);
-              x += between(9, 14);
+              x += dotLed ? between(8, 11) : between(10, 15);
             }
           }
 
@@ -5133,7 +5136,7 @@
             const start = between(-44, -13);
             const end = k === long || (paired && k === long + 1)
               ? front + between(5, 12)
-              : start + between(14, 40);
+              : dotLed ? between(-5, 10) : start + between(18, 49);
             const middle = (start + end) / 2;
             const controlY = y(start, lane) + slope(start, lane) * (middle - start);
             path(`M${fmt(start)} ${fmt(y(start, lane))}Q${fmt(middle)} ${fmt(controlY)} ${fmt(end)} ${fmt(y(end, lane))}`,
