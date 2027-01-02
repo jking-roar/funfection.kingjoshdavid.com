@@ -6103,7 +6103,7 @@
           const gap=between(6,8),dotStep=between(6,8);
           for(let k=0;k<2;k++){
             const t=1+(gap+k*dotStep)/len;
-            circle(-7-len*t,y(t),between(1.4,2.1),accent,'none');
+            circle(-7-len*t,y(t),between(1.9,2.8),accent,'none');
           }
           break;
         }
@@ -6557,7 +6557,8 @@
     const puffin = category === 'suffix' && svg.includes('data-trait="Puffin"');
     const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Tizzy|Uproar|Vizzle|Wobble)"/.test(svg);
     const nuzzle = category === 'suffix' && svg.includes('data-trait="Nuzzle"');
-    const loopOrV = category === 'suffix' && /data-trait="(?:Quibble|Razzle)"/.test(svg);
+    const razzle = category === 'suffix' && svg.includes('data-trait="Razzle"');
+    const quibble = category === 'suffix' && svg.includes('data-trait="Quibble"');
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -6576,7 +6577,8 @@
           : puffin ? fmt(thumbnail ? 0.65 : width * 0.62)
           : finalDrawnSuffix ? fmt(thumbnail ? Math.max(.7,width*.24) : width*.52)
           : nuzzle ? fmt(width * (thumbnail ? 0.14 : 0.30))
-          : loopOrV ? fmt(thumbnail ? Math.max(0.75, width * 0.23) : width * 0.48)
+          : razzle ? fmt(thumbnail ? Math.max(0.48, width * 0.18) : width * 0.32)
+          : quibble ? fmt(thumbnail ? Math.max(0.75, width * 0.23) : width * 0.48)
           : doodle ? fmt(thumbnail ? width * 0.075 : width * 0.14)
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
           : fineSuffix ? fmt(thumbnail ? Math.max(0.65, width * 0.41) : Math.max(1, width * 0.65))
