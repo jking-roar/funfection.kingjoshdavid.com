@@ -5526,6 +5526,10 @@
           const my = (Math.min(...all.map(p=>p[1])) + Math.max(...all.map(p=>p[1]))) / 2;
           const aspect = between(0.90, 1.10);
           const base = layout.map(mark => mark.map(([x,y]) => [(my-y)*scale, (x-mx)*scale*aspect]));
+          // The outermost hook sets the silhouette. Keep its pose closer to
+          // the traced reference while the inner strokes vary more freely.
+          const reach = mark => Math.max(...mark.map(([x]) => x));
+          const outermost = base.reduce((outer, mark) => reach(mark) > reach(outer) ? mark : outer);
           const placed = [];
           // Interpolate the irregular centerline with shared tangent vectors.
           // A shorter handle at tightly spaced knots retains the small curl.
@@ -5562,15 +5566,16 @@
             const strength=attempt<16?1:attempt<24?0.40:0;
             for(const mark of base){
               const center=mark.reduce((a,p)=>[a[0]+p[0]/mark.length,a[1]+p[1]/mark.length],[0,0]);
-              const angle=between(-12,12)*strength*Math.PI/180;
+              const variation = mark === outermost ? strength * 0.4 : strength;
+              const angle=between(-12,12)*variation*Math.PI/180;
               const co=Math.cos(angle),si=Math.sin(angle);
-              const sx=1+between(-0.16,0.16)*strength,sy=1+between(-0.16,0.16)*strength;
-              const dx=between(-4,4)*strength,dy=between(-4,4)*strength;
+              const sx=1+between(-0.16,0.16)*variation,sy=1+between(-0.16,0.16)*variation;
+              const dx=between(-4,4)*variation,dy=between(-4,4)*variation;
               const knots=mark.map((p,i)=>{
                 const x=(p[0]-center[0])*sx, y=(p[1]-center[1])*sy;
                 const jitter=i===0||i===mark.length-1?0.9:0.6;
-                return [center[0]+x*co-y*si+dx+between(-jitter,jitter)*strength,
-                  center[1]+x*si+y*co+dy+between(-jitter,jitter)*strength];
+                return [center[0]+x*co-y*si+dx+between(-jitter,jitter)*variation,
+                  center[1]+x*si+y*co+dy+between(-jitter,jitter)*variation];
               });
               const g=geometry(knots), w=stroke*between(0.92,1.08);
               if(!separated(g,w))break;
@@ -6538,9 +6543,9 @@
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
-    // Scale Fizzle's fine lines with the motif so the round caps cannot
-    // close the underpass when the plate or thumbnail shrinks.
-    if (category === 'suffix' && svg.includes('data-trait="Fizzle"')) return svg;
+    // Keep the clearance in Fizzle's underpass and between Flitter's
+    // detached hooks proportional to the stroke at every display size.
+    if (category === 'suffix' && /data-trait="(?:Fizzle|Flitter)"/.test(svg)) return svg;
     const fineSuffix = category === 'suffix' &&
       /data-trait="(?:Bouncer|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && svg.includes('data-trait="Bumble"');
