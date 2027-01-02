@@ -6556,7 +6556,8 @@
     const doodle = category === 'suffix' && svg.includes('data-trait="Doodle"');
     const puffin = category === 'suffix' && svg.includes('data-trait="Puffin"');
     const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Tizzy|Uproar|Vizzle|Wobble)"/.test(svg);
-    const loopOrV = category === 'suffix' && /data-trait="(?:Nuzzle|Quibble|Razzle)"/.test(svg);
+    const nuzzle = category === 'suffix' && svg.includes('data-trait="Nuzzle"');
+    const loopOrV = category === 'suffix' && /data-trait="(?:Quibble|Razzle)"/.test(svg);
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
     const weightedStroke = finalFamily && !/data-trait="(?:Hollow|Umber|Wrack)"/.test(svg);
@@ -6574,6 +6575,7 @@
           : lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
           : puffin ? fmt(thumbnail ? 0.65 : width * 0.62)
           : finalDrawnSuffix ? fmt(thumbnail ? Math.max(.7,width*.24) : width*.52)
+          : nuzzle ? fmt(width * (thumbnail ? 0.14 : 0.30))
           : loopOrV ? fmt(thumbnail ? Math.max(0.75, width * 0.23) : width * 0.48)
           : doodle ? fmt(thumbnail ? width * 0.075 : width * 0.14)
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)
