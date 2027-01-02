@@ -5177,15 +5177,15 @@
               circle(x,ey,between(1.8,3.5),'currentColor','none');
               if(brows&&(bothBrows||side===browSide)){
                 const bw=between(3,7),by=ey-between(7,13);
-                path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(2.5,4));
+                path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(1.05,1.55));
               }
             }
             const cx=bend,cy=mouthY+depth;
             // Two cubics give the broad, nearly upright arms of the drawn U.
-            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(3,4.8));
+            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(2.2,3.3));
             if(mood>=2){
               const side=shapeRng()<.5?-1:1,tx=cx+side*w*.28,tw=between(5,9);
-              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',3);
+              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',2.05);
             }
             glyphBits.push('</g>');
           }
@@ -6543,9 +6543,9 @@
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
-    // Keep the clearance in Fizzle's underpass and between Flitter's
-    // detached hooks proportional to the stroke at every display size.
-    if (category === 'suffix' && /data-trait="(?:Fizzle|Flitter)"/.test(svg)) return svg;
+    // Preserve proportional clearance in fine motifs as they scale,
+    // including the space between Giggle's eyebrows and eyes.
+    if (category === 'suffix' && /data-trait="(?:Fizzle|Flitter|Giggle)"/.test(svg)) return svg;
     const fineSuffix = category === 'suffix' &&
       /data-trait="(?:Bouncer|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && svg.includes('data-trait="Bumble"');
