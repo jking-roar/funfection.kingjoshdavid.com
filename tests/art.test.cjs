@@ -1161,11 +1161,12 @@ test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () =>
 test('Fizzle loop breaks its underpass on both sides of the crossing', () => {
   const recipe = { ...base, family: 'Bloom', suffix: 'Fizzle', seed: 'orbit' };
   const svg = render(recipe, catalog);
-  const trails = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"/g)]
-    .map(([, path]) => path);
-  const loops = trails.filter((path) => path.includes(' M'));
+  const trails = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"[^>]*stroke-width="([\d.]+)"([^>]*)>/g)];
+  const loops = trails.filter(([, path]) => path.includes(' M'));
   assert.ok(loops.length > 0);
-  for (const loop of loops) {
+  for (const [, loop, weight, attributes] of loops) {
+    assert.doesNotMatch(attributes, /vector-effect/);
+    assert.ok(Number(weight) <= 1.85);
     const commands = [...loop.matchAll(/([MC])([^MC]+)/g)]
       .map(([, command, coords]) => [command, ...coords.trim().split(/\s+/).map(Number)]);
     const crossing = commands[1].slice(-2);
@@ -1175,7 +1176,7 @@ test('Fizzle loop breaks its underpass on both sides of the crossing', () => {
     assert.equal(before[0], crossing[0]);
     assert.equal(after[0], crossing[0]);
     assert.ok((before[1] - crossing[1]) * (after[1] - crossing[1]) < 0);
-    assert.ok(Math.abs(before[1] - after[1]) >= 8.98);
+    assert.ok(Math.min(Math.abs(before[1] - crossing[1]), Math.abs(after[1] - crossing[1])) > 2 * Number(weight));
   }
 });
 test('weighted attachment profiles follow token probabilities and vary strength', () => {

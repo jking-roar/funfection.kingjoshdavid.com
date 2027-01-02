@@ -5245,14 +5245,14 @@
           const base = between(-13, 13), bend = between(10, 23) * (shapeRng() < 0.5 ? -1 : 1);
           const tailGap = shapeRng() < 0.25 ? between(4, 8) : 0;
           const tip = sparkX - tailGap, tipY = sparkY + tailGap * 0.18;
-          const form = shapeRng(), width = between(1.7, 2.6);
+          const form = shapeRng(), width = between(1.35, 1.85);
           const mid = origin + (tip - origin) * between(0.41, 0.56), midY = base + bend;
           let trail = `M${fmt(origin)} ${fmt(base)}`;
           if (form < 0.24) {
             // The return crosses the first pass at (mid, midY). Split that
             // return into two subpaths so the underpass shows the background.
             const direction = Math.sign(bend);
-            const gap = between(4.5, 5.8) * direction;
+            const gap = between(5.5, 6.8) * direction;
             const loopHeight = (Math.abs(bend) + between(7, 12)) * direction;
             const loopWidth = between(9, 14);
             const overX = mid + loopWidth * 0.62;
@@ -6538,8 +6538,11 @@
   // viewBox, body, mesh, and instance transforms. Apply to raw SVG primitives
   // as well as helper-generated paths so no motif bypasses the floor.
   function readableStrokes(svg, category, thumbnail = false) {
+    // Scale Fizzle's fine lines with the motif so the round caps cannot
+    // close the underpass when the plate or thumbnail shrinks.
+    if (category === 'suffix' && svg.includes('data-trait="Fizzle"')) return svg;
     const fineSuffix = category === 'suffix' &&
-      /data-trait="(?:Bouncer|Fizzle|Crackle|Hiccup)"/.test(svg);
+      /data-trait="(?:Bouncer|Crackle|Hiccup)"/.test(svg);
     const boldSuffix = category === 'suffix' && svg.includes('data-trait="Bumble"');
     const lobber = category === 'suffix' && svg.includes('data-trait="Lobber"');
     const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
