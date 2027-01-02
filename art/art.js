@@ -5276,35 +5276,62 @@
           break;
         }
         case 'fizzle': {
-          const origin = between(-43, -31), sparkX = between(24, 36), sparkY = between(-12, 12);
-          const base = between(-13, 13), bend = between(10, 23) * (shapeRng() < 0.5 ? -1 : 1);
-          const tailGap = shapeRng() < 0.25 ? between(4, 8) : 0;
+          const origin = between(-48, -26), sparkX = between(23, 39), sparkY = between(-15, 15);
+          const base = between(-15, 15), side = shapeRng() < 0.5 ? -1 : 1;
+          const tailGap = shapeRng() < 0.25 ? between(4, 9) : 0;
           const tip = sparkX - tailGap, tipY = sparkY + tailGap * 0.18;
-          const form = shapeRng(), width = between(1.35, 1.85);
-          const mid = origin + (tip - origin) * between(0.41, 0.56), midY = base + bend;
-          let trail = `M${fmt(origin)} ${fmt(base)}`;
-          if (form < 0.24) {
-            // The return crosses the first pass at (mid, midY). Split that
-            // return into two subpaths so the underpass shows the background.
-            const direction = Math.sign(bend);
-            const gap = between(5.5, 6.8) * direction;
-            const loopHeight = (Math.abs(bend) + between(7, 12)) * direction;
-            const loopWidth = between(9, 14);
-            const overX = mid + loopWidth * 0.62;
-            trail += `C${fmt(origin + 13)} ${fmt(base - bend * 0.3)} ${fmt(mid - 7)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)}`;
-            trail += `C${fmt(mid + 4)} ${fmt(midY)} ${fmt(overX)} ${fmt(midY)} ${fmt(overX)} ${fmt(midY + loopHeight * 0.45)}`;
-            trail += `C${fmt(overX)} ${fmt(midY + loopHeight)} ${fmt(mid - loopWidth)} ${fmt(midY + loopHeight)} ${fmt(mid - loopWidth * 0.63)} ${fmt(midY + loopHeight * 0.73)}`;
-            const lead = direction * 5;
-            const onReturn = offset => `${fmt(mid)} ${fmt(midY + offset)}`;
-            trail += `C${fmt(mid - loopWidth * 0.22)} ${fmt(midY + loopHeight * 0.58)} ${onReturn(gap + lead * 1.45)} ${onReturn(gap + lead)}`;
-            // Straight, collinear stubs make the interrupted stroke read
-            // as one continuous underpass on both sides of the crossing.
-            trail += `L${onReturn(gap)} M${onReturn(-gap)} L${onReturn(-gap - lead)}`;
-            trail += `C${onReturn(-gap - lead * 1.8)} ${fmt(tip - 12)} ${fmt(tipY - bend * 0.18)} ${fmt(tip)} ${fmt(tipY)}`;
-          } else if (form < 0.42) {
-            trail += `Q${fmt(origin + 13)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)} Q${fmt(tip - 13)} ${fmt(sparkY - bend * 0.28)} ${fmt(tip)} ${fmt(tipY)}`;
+          const looped = shapeRng() < 0.27, width = between(1.35, 1.85);
+          const mid = origin + (tip - origin) * between(0.36, 0.62);
+          const lift = between(3, 18);
+          const sweptY = base + (tipY - base) * (mid - origin) / (tip - origin) + side * lift;
+          const midY = looped ? tipY + side * Math.max(7, side * (sweptY - tipY)) : sweptY;
+          const p = point => point.map(fmt).join(' ');
+          const cubic = points => 'C' + points.slice(1).map(p).join(' ');
+          const from = [origin, base], crossing = [mid, midY], to = [tip, tipY];
+          const lead = [origin + (mid - origin) * between(.27,.49), base + between(-12,12)];
+          const finish = [tip - (tip - mid) * between(.23,.43), tipY + between(-8,8)];
+          let trail = 'M' + p(from);
+          if (looped) {
+            // A compact lobe with shared tangents through its crown, its
+            // shoulders, and the crossing. Trim the real curves at the gap.
+            const w = between(9,16), h = side * between(11,19);
+            const local = (x,y) => [mid+x,midY+y];
+            const [tx, ty] = polar(-side * between(58,82), 1);
+            const approach = [crossing, local(-tx*w*.5,-ty*w*.5)];
+            const departure = [crossing, local(tx*w*.65,ty*w*.65)];
+            const shoulder = local(w,h*.53), top = local(w*.15,h);
+            const returnCurve = [top,local(-w*.25,h),approach[1],crossing];
+            const exitCurve = [...departure,[finish[0],midY - side * Math.max(6, side * (midY - finish[1]))],to];
+            const mix = (a,b,t) => a.map((v,k)=>v+(b[k]-v)*t);
+            const split = ([a,b,c,d],t) => {
+              const ab=mix(a,b,t),bc=mix(b,c,t),cd=mix(c,d,t);
+              const abc=mix(ab,bc,t),bcd=mix(bc,cd,t),at=mix(abc,bcd,t);
+              return [[a,ab,abc,at],[at,bcd,cd,d]];
+            };
+            const atDistance = (curve, returning) => {
+              const clearance = gap;
+              let lo=0,hi=1;
+              for(let k=0;k<12;k++){
+                const t=(lo+hi)/2;
+                const [,y]=split(curve,t)[0][3];
+                if((Math.abs(y-midY)<clearance) === returning) hi=t;
+                else lo=t;
+              }
+              return split(curve,(lo+hi)/2)[returning ? 0 : 1];
+            };
+            const gap = between(3.2,4.1);
+            const before = atDistance(returnCurve,true), after = atDistance(exitCurve,false);
+            trail += cubic([from,lead,local(-Math.min(8,(mid-origin)*.36),0),crossing])
+              + cubic([crossing,local(w*.43,0),local(w,h*.20),shoulder])
+              + cubic([shoulder,local(w,h*.86),local(w*.55,h),top])
+              + cubic(before) + ' M' + p(after[0]) + cubic(after);
           } else {
-            trail += `C${fmt(origin + 16)} ${fmt(base + bend)} ${fmt(tip - 17)} ${fmt(sparkY - bend * between(-0.20, 0.38))} ${fmt(tip)} ${fmt(tipY)}`;
+            // Continuous parameters produce sweeps, S bends, and nearly
+            // straight trails along the same smooth two-segment contour.
+            const slope = between(-.62,.62);
+            const left = (mid-origin)*between(.22,.37), right=(tip-mid)*between(.24,.38);
+            trail += cubic([from,lead,[mid-left,midY-left*slope],crossing])
+              + cubic([crossing,[mid+right,midY+right*slope],finish,to]);
           }
           path(trail, 'none', 'currentColor', width);
           const count = integer(4, 7), step = between(2.9, 3.6) / (count - 1), skew = between(-0.19, 0.19);
