@@ -984,6 +984,9 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
         if (free.includes(suffix)) {
           assert.ok(p.rotation >= -180 && p.rotation < 180);
           quadrants.get(suffix).add(Math.floor((p.rotation + 180) / 90));
+        } else if (suffix === 'Lobber') {
+          assert.ok(Math.abs(p.rotation) <= 85);
+          assert.equal(p.mirror, 'outward');
         } else if (limit === undefined) {
           assert.ok(Math.abs(p.rotation - profile.orientation) <= a.rotationRange * profile.rotation + 1e-9);
         } else {
@@ -1167,12 +1170,16 @@ test('Fizzle loop breaks its underpass on both sides of the crossing', () => {
   for (const [, loop, weight, attributes] of loops) {
     assert.doesNotMatch(attributes, /vector-effect/);
     assert.ok(Number(weight) <= 1.85);
-    const commands = [...loop.matchAll(/([MC])([^MC]+)/g)]
+    const commands = [...loop.matchAll(/([MCL])([^MCL]+)/g)]
       .map(([, command, coords]) => [command, ...coords.trim().split(/\s+/).map(Number)]);
     const crossing = commands[1].slice(-2);
     const restart = commands.findIndex(([command], i) => i > 0 && command === 'M');
     const before = commands[restart - 1].slice(-2);
     const after = commands[restart].slice(-2);
+    const leadIn = commands[restart - 2].slice(-2);
+    const leadOut = commands[restart + 1].slice(-2);
+    assert.ok([leadIn, before, after, leadOut].every(point => point[0] === crossing[0]));
+    assert.ok(Math.sign(before[1] - leadIn[1]) === Math.sign(leadOut[1] - after[1]));
     assert.equal(before[0], crossing[0]);
     assert.equal(after[0], crossing[0]);
     assert.ok((before[1] - crossing[1]) * (after[1] - crossing[1]) < 0);
@@ -1300,19 +1307,22 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
   assert.ok(compositions.size>=4,'reference composition variety');
 });
 
-test('Lobber trails approach the ball from the outward side', () => {
-  for (let i = 0; i < 32; i++) {
+test('Lobber aims outward or sideways while its trails bow toward the body', () => {
+  for (let i = 0; i < 64; i++) {
     const svg = render({ ...base, suffix: 'Lobber', seed: 'lobber-' + i }, catalog);
-    const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
+    const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+" data-rotation="([^"]+)"[^>]*scale\(1 (-?1)\)"[^>]*>([^]*?)<\/g>/g)];
     assert.ok(glyphs.length > 0);
-    for (const [, glyph] of glyphs) {
+    for (const [, rotation, mirrorY, glyph] of glyphs) {
       const paths = [...glyph.matchAll(/<path d="([^"]+)"/g)].map(([, d]) => d);
-      const ballX = [...paths.pop().matchAll(/Z?M(-?[\d.]+)/g)].map(([, x]) => Number(x));
-      assert.equal(ballX.length, 2);
+      const ball = paths.pop();
+      assert.equal([...ball.matchAll(/M/g)].length, 2);
+      const angle = Number(rotation) * Math.PI / 180;
+      const radial = (x, y) => Math.cos(angle) * x - Math.sin(angle) * Number(mirrorY) * y;
       for (const trail of paths) {
-        const coords = trail.slice(1).split(/[ C]+/).map(Number);
-        assert.ok(coords[0] > coords.at(-2), 'trail heads toward the body');
-        assert.ok(coords[0] > Math.max(...ballX), 'trail starts beyond the ball');
+        const [x0, y0, cx, cy, x1, y1] = trail.slice(1).split(/[ Q]+/).map(Number);
+        const from = radial(x0, y0), to = radial(x1, y1);
+        assert.ok(to > from, 'trail heads outward or sideways');
+        assert.ok(radial(cx, cy) < (from + to) / 2, 'trail bows toward the body');
       }
     }
   }

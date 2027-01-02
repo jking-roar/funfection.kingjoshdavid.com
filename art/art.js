@@ -141,7 +141,7 @@
   const suffixReferenceRotation = {
     Sneezle: 12, Wiggle: 12, Giggle: 12, Whisper: 12,
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
-    Flitter: 5, Glimpse: 5, Hiccup: 5, Lobber: 5, Mizzle: 5,
+    Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
     Nuzzle: 5, Puffin: 5, Razzle: 5,
     Snicker: 5, Tizzy: 5, Uproar: 5, Vizzle: 5, Wobble: 5,
   };
@@ -213,14 +213,15 @@
       attachment,
       profile: profile.name,
       strength: profile.strength,
-      rotation: referenceRotation !== undefined
+      rotation: suffix === 'Lobber' ? rng() * 170 - 85
+        : referenceRotation !== undefined
         ? (rng() * 2 - 1) * Math.min(referenceRotation, attachment.rotationRange)
         : ['Doodle', 'Jingle', 'Kabloo', 'Quibble'].includes(suffix) ? rng() * 360 - 180
         : profile.orientation + (rng() * 2 - 1) * attachment.rotationRange * profile.rotation,
       outward: attachment.extent * (profile.outward + (rng() * 2 - 1) * attachment.jitter),
       tangent: attachment.extent * (rng() * 2 - 1) * attachment.jitter * profile.tangent,
       scale: 0.92 + rng() * 0.16,
-      mirror: referenceRotation !== undefined ? 'outward' : profile.mirror,
+      mirror: referenceRotation !== undefined || suffix === 'Lobber' ? 'outward' : profile.mirror,
     }));
   }
   // Mirroring uses a separate stream: it cannot perturb placement, scale, or crop.
@@ -5105,12 +5106,15 @@
           const count = dotLed ? integer(4, 5) : integer(4, 6);
           const spread = dotLed ? between(0.002, 0.004) : between(0.0005, 0.0025);
           const drift = between(-0.30, 0.30), bend = between(-0.006, 0.006);
+          const flare = between(0.000045, 0.00009);
           const offsets = [0];
           for (let k = 1; k < count; k++) offsets.push(offsets[k - 1] + between(12, 17));
           const center = offsets.at(-1) / 2;
           const lanes = offsets.map(offset => offset - center);
-          const y = (x, lane) => drift * x + bend * x * x + lane * (1 + spread * x);
-          const slope = (x, lane) => drift + 2 * bend * x + lane * spread;
+          // Open the fan progressively and let outer strokes swing farther
+          // than inner ones. Interpolating a lane still places dots between trails.
+          const y = (x, lane) => drift * x + bend * x * x + lane * (1 + spread * x + flare * (x + 44) ** 2);
+          const slope = (x, lane) => drift + 2 * bend * x + lane * (spread + 2 * flare * (x + 44));
 
           const pockets = integer(2, 3), first = integer(0, count - 1 - pockets);
           const pocketStart = dotLed ? between(8, 21) : between(-17, 1);
@@ -5194,12 +5198,27 @@
                 path(`M${x-bw} ${by+between(-3,3)}Q${x} ${by-between(2,6)} ${x+bw} ${by+between(-3,3)}`,'none','currentColor',between(1.05,1.55));
               }
             }
-            const cx=bend,cy=mouthY+depth;
-            // Two cubics give the broad, nearly upright arms of the drawn U.
-            path(`M${-w} ${left}C${-w+between(-3,4)} ${cy-2} ${cx-w*.5} ${cy} ${cx} ${cy}C${cx+w*.65} ${cy} ${w+between(-2,4)} ${cy-3} ${w} ${right}`,'none','currentColor',between(2.2,3.3));
-            if(mood>=2){
-              const side=shapeRng()<.5?-1:1,tx=cx+side*w*.28,tw=between(5,9);
-              path(`M${tx-tw} ${cy-1}Q${tx-tw} ${cy+(mood===2?between(9,14):-between(9,14))} ${tx} ${cy+(mood===2?10:-10)}Q${tx+tw} ${cy+(mood===2?12:-12)} ${tx+tw} ${cy-1}`,'none','currentColor',2.05);
+            const cx = bend, cy = mouthY + depth;
+            const start = [-w, left], center = [cx, cy], end = [w, right];
+            const leftControls = [[-w + between(-3, 4), cy - 2], [cx - w * .5, cy]];
+            const rightControls = [[cx + w * .65, cy], [w + between(-2, 4), cy - 3]];
+            const p = point => point.map(fmt).join(' ');
+            path('M' + p(start) + 'C' + [...leftControls, center].map(p).join(' ')
+              + 'C' + [...rightControls, end].map(p).join(' '), 'none', 'currentColor', between(3, 4.8));
+            if (mood >= 2) {
+              const mouthPoint = (a, [b, c], d, t) => {
+                const u = 1 - t;
+                return a.map((v, i) => u ** 3 * v + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * d[i]);
+              };
+              const a = mouthPoint(start, leftControls, center, between(.53, .74));
+              const b = mouthPoint(center, rightControls, end, between(.20, .42));
+              const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - between(5, 9)];
+              const handle = (b[0] - a[0]) * .18;
+              // Both ends meet the actual mouth curve. Shared horizontal
+              // tangents round the top of the tongue without a cusp.
+              path('M' + p(a) + 'C' + p([a[0] + handle * .2, mid[1]]) + ' ' + p([mid[0] - handle, mid[1]])
+                + ' ' + p(mid) + 'C' + p([mid[0] + handle, mid[1]]) + ' ' + p([b[0] - handle * .2, mid[1]])
+                + ' ' + p(b), 'none', 'currentColor', 2.05);
             }
             glyphBits.push('</g>');
           }
@@ -5208,18 +5227,20 @@
         case 'whisper': {
           const steps=integer(3,6),span=between(34,57),amp=between(4,12),drift=between(-.38,.38);
           const widths=Array.from({length:steps},()=>between(.45,1.6)),total=widths.reduce((a,b)=>a+b,0);
-          let x=-span/2,y=between(-4,4),startY=y,d=`M${x} ${y}`;
+          let x=-span/2,y=between(-4,4),d=`M${x} ${y}`;
+          const accentLimit = x + 25, baseEnvelope = [y];
           for(let k=0;k<steps;k++){
             const dx=span*widths[k]/total,ny=drift*(x+dx)+between(-amp*.4,amp*.4),side=k%2?1:-1;
             const bend=side*amp*between(.45,1.4),corner=between(.12,.48);
+            if(x<=accentLimit)baseEnvelope.push(y+bend,ny+bend,ny);
             d+=`C${x+dx*corner} ${y+bend} ${x+dx*(1-corner)} ${ny+bend} ${x+dx} ${ny}`;
             x+=dx;y=ny;
           }
           path(d,'none','currentColor',between(2.5,4));
-          const accents=integer(1,2),firstSide=shapeRng()<.5?-1:1;
-          for(let k=0;k<accents;k++){
-            const side=k===0?firstSide:-firstSide,ay=startY+side*between(9,17),ax=-span/2+between(-13,3),len=between(10,23);
-            path(`M${ax} ${ay+side*between(3,12)}Q${ax+len*between(.2,.65)} ${ay+side*between(-5,5)} ${ax+len} ${ay+between(-3,3)}`,'none','currentColor',between(2.4,3.6));
+          for(const side of [-1,1]){
+            const edge=side<0?Math.min(...baseEnvelope):Math.max(...baseEnvelope);
+            const ay=edge+side*between(7,10),ax=-span/2+between(-6,2),len=between(13,22);
+            path(`M${ax} ${ay}Q${ax+len*between(.25,.65)} ${ay+side*between(3,8)} ${ax+len} ${ay+side*between(1,4)}`,'none','currentColor',between(2.4,3.6));
           }
           // Continue the outer end of the primary contour with detached breath dots.
           const count=integer(1,3), dotGap=between(5,8), firstGap=between(5,8);
@@ -5273,8 +5294,13 @@
             trail += `C${fmt(origin + 13)} ${fmt(base - bend * 0.3)} ${fmt(mid - 7)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)}`;
             trail += `C${fmt(mid + 4)} ${fmt(midY)} ${fmt(overX)} ${fmt(midY)} ${fmt(overX)} ${fmt(midY + loopHeight * 0.45)}`;
             trail += `C${fmt(overX)} ${fmt(midY + loopHeight)} ${fmt(mid - loopWidth)} ${fmt(midY + loopHeight)} ${fmt(mid - loopWidth * 0.63)} ${fmt(midY + loopHeight * 0.73)}`;
-            trail += `C${fmt(mid - loopWidth * 0.22)} ${fmt(midY + loopHeight * 0.47)} ${fmt(mid)} ${fmt(midY + gap * 1.6)} ${fmt(mid)} ${fmt(midY + gap)}`;
-            trail += ` M${fmt(mid)} ${fmt(midY - gap)} C${fmt(mid)} ${fmt(midY - gap * 2)} ${fmt(tip - 12)} ${fmt(tipY - bend * 0.18)} ${fmt(tip)} ${fmt(tipY)}`;
+            const lead = direction * 5;
+            const onReturn = offset => `${fmt(mid)} ${fmt(midY + offset)}`;
+            trail += `C${fmt(mid - loopWidth * 0.22)} ${fmt(midY + loopHeight * 0.58)} ${onReturn(gap + lead * 1.45)} ${onReturn(gap + lead)}`;
+            // Straight, collinear stubs make the interrupted stroke read
+            // as one continuous underpass on both sides of the crossing.
+            trail += `L${onReturn(gap)} M${onReturn(-gap)} L${onReturn(-gap - lead)}`;
+            trail += `C${onReturn(-gap - lead * 1.8)} ${fmt(tip - 12)} ${fmt(tipY - bend * 0.18)} ${fmt(tip)} ${fmt(tipY)}`;
           } else if (form < 0.42) {
             trail += `Q${fmt(origin + 13)} ${fmt(midY)} ${fmt(mid)} ${fmt(midY)} Q${fmt(tip - 13)} ${fmt(sparkY - bend * 0.28)} ${fmt(tip)} ${fmt(tipY)}`;
           } else {
@@ -5897,9 +5923,7 @@
         case 'lob': {
           // A transparent hole is formed by an oppositely wound inner contour.
           const cx=between(23,34),cy=between(-17,-3),rx=between(15,22),ry=rx*between(0.76,1.24);
-          // Attachment-local positive X is outward. Put the ball on the
-          // inward end of its trajectory, with the trails above it.
-          const p=([x,y])=>fmt(-x)+' '+fmt(y),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
+          const p=q=>q.map(fmt).join(' '),mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
           const outer=[],inner=[],phase=between(0,45),bias=between(0,360);
           for(let k=0;k<9;k++){
             const a=phase+k*40+between(-5,5),r=between(0.86,1.16),[x,y]=polar(a,r);
@@ -5912,22 +5936,24 @@
             for(let k=0;k<pts.length;k++)d+='Q'+p(pts[k])+' '+p(mid(pts[k],pts[(k+1)%pts.length]));
             return d+'Z';
           };
-          const count=shapeRng()<0.49?2:3,side=shapeRng()<0.5?-1:1,bend=between(27,51),gap=between(8,12);
-          const touch=shapeRng()<0.25,contact=mid(outer.reduce((a,b)=>b[0]<a[0]?b:a),outer.reduce((a,b)=>b[0]<a[0]?b:a));
-          // Shared swept trajectory, independently cropped and offset.
-          const target=cx-rx,span=between(48,70);
+          const count=shapeRng()<0.49?2:3,gap=between(8,12);
+          const touch=shapeRng()<0.25,contact=outer.reduce((a,b)=>b[0]<a[0]?b:a);
+          const span=between(48,70),bend=span*between(.60,.90);
+          // Convert the direction toward the body into the rotated, mirrored
+          // glyph frame. The entire arc bows inward from its flight chord.
+          const mirrorY=mirrorFor(seed,'suffix',name,i).y;
+          const [inwardX,inwardY]=polar(-rotation,-1);
           for(let k=0;k<count;k++){
-            const offset=(k-(count-1)/2)*gap;
+            const touches=k===0&&touch;
+            const target=touches?contact[0]+1:cx-rx;
+            const offset=touches?contact[1]:cy+(k-(count-1)/2)*gap;
             const a=k===0?between(0,0.13):between(0.04,0.46);
-            const b=k===0&&touch?1:between(0.72,0.96);
-            const y=t=>cy+side*bend*(1-t)*(1-t)+offset;
-            const x=t=>target-span*(1-t);
-            const dy=t=>-2*side*bend*(1-t);
-            const q0=[x(a),y(a)],q1=[x(b),y(b)],dt=b-a;
-            if(k===0&&touch){q1[0]=contact[0]+1;q1[1]=contact[1];}
-            const c0=[q0[0]+span*dt/3,q0[1]+dy(a)*dt/3];
-            const c1=[q1[0]-span*dt/3,q1[1]-dy(b)*dt/3];
-            path('M'+p(q0)+'C'+p(c0)+' '+p(c1)+' '+p(q1),'none','currentColor',between(2.3,3.4));
+            const b=touches?1:between(0.72,0.96);
+            const point=t=>[target-span*(1-t)+inwardX*bend*t*(1-t),
+              offset+inwardY*mirrorY*bend*t*(1-t)];
+            const q0=point(a),q1=point(b),half=point((a+b)/2);
+            const control=half.map((v,j)=>2*v-(q0[j]+q1[j])/2);
+            path('M'+p(q0)+'Q'+p(control)+' '+p(q1),'none','currentColor',between(2.3,3.4));
           }
           path(contour(outer)+contour(inner.slice().reverse()),'currentColor','none');
           break;
@@ -6262,7 +6288,7 @@
             const end=[x+len,y+dy],stroke=between(2.1,3.4);
             if(shapeRng()<.55)path('M'+p([x,y])+'Q'+p([x+len*.45,y+dy*between(.1,.8)])+' '+p(end),'none','currentColor',stroke);
             else path('M'+p([x,y])+'L'+p(end),'none','currentColor',stroke);
-            circle(end[0]+between(6,10),end[1]+dy*.18,between(1.1,2.3),'currentColor','none');
+            circle(end[0]+between(12,17),end[1]+dy*.30+y*.12,between(1.1,2.3),'currentColor','none');
           }
           break;
         }

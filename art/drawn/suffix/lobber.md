@@ -14,4 +14,4 @@ Catalog position: 15/50
 
 ## Orientation and placement
 
-Fixed inward trajectory. Place the ball toward the family body and leave the motion trails extending outward behind it. Follow the local attachment direction with up to 5° of variation. See the [rotated references and orientation rules](rotated-references.md).
+Aim the projectile outward or sideways within 85° of the local outward axis. The motion trails bow toward the family body relative to their flight chord. See the [rotated references and orientation rules](rotated-references.md).
