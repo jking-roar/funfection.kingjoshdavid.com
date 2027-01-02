@@ -985,7 +985,7 @@ test('semantic attachment profiles preserve landmarks and deterministic pose lim
           assert.ok(p.rotation >= -180 && p.rotation < 180);
           quadrants.get(suffix).add(Math.floor((p.rotation + 180) / 90));
         } else if (suffix === 'Lobber') {
-          assert.ok(Math.abs(p.rotation) <= 85);
+          assert.ok(Math.abs(p.rotation) >= 42 && Math.abs(p.rotation) <= 85);
           assert.equal(p.mirror, 'outward');
         } else if (limit === undefined) {
           assert.ok(Math.abs(p.rotation - profile.orientation) <= a.rotationRange * profile.rotation + 1e-9);
@@ -1161,30 +1161,35 @@ test('Fizzle sparks and Crackle forks survive thumbnail stroke filtering', () =>
     }
   }
 });
-test('Fizzle loop breaks its underpass on both sides of the crossing', () => {
-  const recipe = { ...base, family: 'Bloom', suffix: 'Fizzle', seed: 'orbit' };
-  const svg = render(recipe, catalog);
-  const trails = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"[^>]*stroke-width="([\d.]+)"([^>]*)>/g)];
-  const loops = trails.filter(([, path]) => path.includes(' M'));
-  assert.ok(loops.length > 0);
-  for (const [, loop, weight, attributes] of loops) {
-    assert.doesNotMatch(attributes, /vector-effect/);
-    assert.ok(Number(weight) <= 1.85);
-    const commands = [...loop.matchAll(/([MCL])([^MCL]+)/g)]
-      .map(([, command, coords]) => [command, ...coords.trim().split(/\s+/).map(Number)]);
-    const crossing = commands[1].slice(-2);
-    const restart = commands.findIndex(([command], i) => i > 0 && command === 'M');
-    const before = commands[restart - 1].slice(-2);
-    const after = commands[restart].slice(-2);
-    const leadIn = commands[restart - 2].slice(-2);
-    const leadOut = commands[restart + 1].slice(-2);
-    assert.ok([leadIn, before, after, leadOut].every(point => point[0] === crossing[0]));
-    assert.ok(Math.sign(before[1] - leadIn[1]) === Math.sign(leadOut[1] - after[1]));
-    assert.equal(before[0], crossing[0]);
-    assert.equal(after[0], crossing[0]);
-    assert.ok((before[1] - crossing[1]) * (after[1] - crossing[1]) < 0);
-    assert.ok(Math.min(Math.abs(before[1] - crossing[1]), Math.abs(after[1] - crossing[1])) > 2 * Number(weight));
+test('Fizzle trims rounded loops across a visible underpass and varies trail geometry', () => {
+  const trails = new Set();
+  let loops = 0, open = 0;
+  for (let i = 0; i < 64; i++) {
+    const recipe = { ...base, family: 'Bloom', suffix: 'Fizzle', seed: 'fizzle-' + i };
+    const svg = render(recipe, catalog);
+    for (const [,d,weight,attributes] of svg.matchAll(/data-adornment-radius="[^"]+"[^>]*><path d="([^"]+)"[^>]*stroke-width="([\d.]+)"([^>]*)>/g)) {
+      assert.doesNotMatch(attributes, /vector-effect/);
+      assert.ok(Number(weight) <= 1.85);
+      trails.add(d);
+      const commands = [...d.matchAll(/([MC])([^MC]+)/g)]
+        .map(([, command, coords]) => [command, ...coords.trim().split(/\s+/).map(Number)]);
+      const restart = commands.findIndex(([command], k) => k > 0 && command === 'M');
+      if (restart < 0) { open++; continue; }
+      loops++;
+      const crossing = commands[1].slice(-2), before = commands[restart - 1].slice(-2), after = commands[restart].slice(-2);
+      assert.ok((before[1] - crossing[1]) * (after[1] - crossing[1]) < 0);
+      assert.ok([before,after].every(point => Math.abs(point[1] - crossing[1]) >= 3.18));
+      assert.ok(Math.abs((before[1]+after[1])/2-crossing[1])<.03);
+      for (let k=1;k<restart-1;k++) {
+        const [x,y] = commands[k].slice(-2);
+        const [a,b] = commands[k].slice(-4,-2), [u,v] = commands[k+1].slice(1,3);
+        const dot=(x-a)*(u-x)+(y-b)*(v-y);
+        assert.ok(dot / (Math.hypot(x-a,y-b)*Math.hypot(u-x,v-y)) > .998, 'smooth join');
+      }
+    }
   }
+  assert.ok(loops > 20 && open > 20);
+  assert.ok(trails.size > 100);
 });
 test('weighted attachment profiles follow token probabilities and vary strength', () => {
   const { suffixAttachmentProfile, suffixAttachmentDistribution } = globalThis.FunfectionArt;
@@ -1307,7 +1312,7 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
   assert.ok(compositions.size>=4,'reference composition variety');
 });
 
-test('Lobber aims outward or sideways while its trails bow toward the body', () => {
+test('Lobber rises from the body and turns back toward it at the ball', () => {
   for (let i = 0; i < 64; i++) {
     const svg = render({ ...base, suffix: 'Lobber', seed: 'lobber-' + i }, catalog);
     const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+" data-rotation="([^"]+)"[^>]*scale\(1 (-?1)\)"[^>]*>([^]*?)<\/g>/g)];
@@ -1321,8 +1326,9 @@ test('Lobber aims outward or sideways while its trails bow toward the body', () 
       for (const trail of paths) {
         const [x0, y0, cx, cy, x1, y1] = trail.slice(1).split(/[ Q]+/).map(Number);
         const from = radial(x0, y0), to = radial(x1, y1);
-        assert.ok(to > from, 'trail heads outward or sideways');
-        assert.ok(radial(cx, cy) < (from + to) / 2, 'trail bows toward the body');
+        const control = radial(cx, cy);
+        assert.ok(control > from && control > to, 'each trail rises and descends');
+        assert.ok(x1 > x0, 'the ball leads the trail along its flight direction');
       }
     }
   }

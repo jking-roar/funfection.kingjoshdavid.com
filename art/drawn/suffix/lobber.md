@@ -14,4 +14,4 @@ Catalog position: 15/50
 
 ## Orientation and placement
 
-Aim the projectile outward or sideways within 85° of the local outward axis. The motion trails bow toward the family body relative to their flight chord. See the [rotated references and orientation rules](rotated-references.md).
+Aim the projectile diagonally outward or sideways. The trails rise away from the family body, then turn back toward it at the ball. See the [rotated references and orientation rules](rotated-references.md).
