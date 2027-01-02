@@ -143,6 +143,7 @@
     Bouncer: 5, Fizzle: 5, Bumble: 5, Crackle: 5,
     Flitter: 5, Glimpse: 5, Hiccup: 5, Mizzle: 5,
     Nuzzle: 5, Puffin: 5, Razzle: 5,
+    Snicker: 5, Tizzy: 5, Uproar: 5, Vizzle: 5, Wobble: 5,
   };
   function suffixAttachmentDistribution(suffix) {
     const primary = suffixAttachmentKinds[suffix] || 'neutral';
@@ -6092,37 +6093,169 @@
           break;
         }
         case 'snicker': {
-          const skew=between(-7,7), depth=between(20,34), slant=between(2,7);path(`M-25 5Q${skew} ${depth} 28 ${skew}M-20 -9l11 ${-slant}M12 -13l8 ${slant/2}`,'none','currentColor',3);
+          // +x is outward, y is tangential. The eyes stay clear of the mouth.
+          const count=integer(4,8),span=between(37,63),amp=between(4,9);
+          const phase=shapeRng()<.5?-1:1,lean=between(-.22,.22),bow=between(-8,2);
+          const weights=Array.from({length:count},()=>between(.65,1.45)),total=weights.reduce((a,b)=>a+b,0);
+          let t=0;
+          const pts=Array.from({length:count+1},(_,k)=>{
+            if(k)t+=weights[k-1]/total;
+            const y=span*(t-.5);
+            return [-10+lean*y+bow*(1-4*(t-.5)**2)+phase*(k%2?1:-1)*amp*between(.45,1),y];
+          });
+          const peak=Math.max(...pts.slice(1,-1).map(q=>q[0]));
+          // Both arms turn outward above the interior bends.
+          pts[0][0]=peak+between(8,14);
+          pts[count][0]=peak+between(8,14);
+          const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+          let d='M'+p(pts[0]);
+          for(let k=1;k<count;k++){
+            const r=between(.08,.24);
+            d+='L'+p(mix(pts[k-1],pts[k],1-r))+'Q'+p(pts[k])+' '+p(mix(pts[k],pts[k+1],r));
+          }
+          path(d+'L'+p(pts.at(-1)),'none','currentColor',between(3.7,5.5));
+          const outer=Math.max(...pts.map(q=>q[0]));
+          for(const side of [-1,1])circle(outer+between(8,14),side*span*between(.15,.30),between(2,3.1),'currentColor','none');
           break;
         }
-        case 'tizzy':
+        case 'tizzy': {
+          // Radial progression; narrow inward end, expanding outward excursions.
+          const count=integer(5,12),span=between(63,100),lean=between(-.08,.08),bow=between(-3,3);
+          const big=integer(Math.ceil(count*.55),count-1),phase=shapeRng()<.5?-1:1;
+          const weights=Array.from({length:count},(_,k)=>k===big?between(1.5,3.1):between(.28,1.5));
+          const sum=weights.reduce((a,b)=>a+b,0),amp=between(20,39);
+          let t=0;
+          const pts=Array.from({length:count+1},(_,k)=>{
+            if(k)t+=weights[k-1]/sum;
+            const x=span*(t-.5),envelope=(.075+.925*t)*(k===big||k===big+1||k===count?between(.85,1):between(.48,.83));
+            return [x,lean*x+bow*Math.sin(t*Math.PI)+phase*(k%2?1:-1)*amp*envelope];
+          });
+          const p=q=>q.map(fmt).join(' '),mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+          let d='M'+p(pts[0]);
+          for(let k=1;k<count;k++){
+            const round=shapeRng()<.32?0:between(.10,.42);
+            if(!round)d+='L'+p(pts[k]);
+            else d+='L'+p(mix(pts[k-1],pts[k],1-round))+'Q'+p(pts[k])+' '+p(mix(pts[k],pts[k+1],round));
+          }
+          path(d+'L'+p(pts.at(-1)),'none','currentColor',between(2.4,4.4));
+          break;
+        }
         case 'rumpus': {
-          const count=integer(3,6), spread=between(18,30), reach=between(32,60);for(let k=0;k<(crowded?Math.min(count,4):count);k++){const x=between(-spread,spread),y=between(-spread,spread),a=between(-reach,reach),b=between(-reach,reach),c=between(-spread,spread),d=between(-spread,spread);path(`M${x+n(-2,2)} ${y+n(-2,2)}q${a} ${b} ${c} ${d}`);}if(kind==='rumpus')star(between(14,20),integer(5,9),between(.35,.55));
+          const count=integer(3,6), spread=between(18,30), reach=between(32,60);for(let k=0;k<(crowded?Math.min(count,4):count);k++){const x=between(-spread,spread),y=between(-spread,spread),a=between(-reach,reach),b=between(-reach,reach),c=between(-spread,spread),d=between(-spread,spread);path(`M${x+n(-2,2)} ${y+n(-2,2)}q${a} ${b} ${c} ${d}`);}star(between(14,20),integer(5,9),between(.35,.55));
           break;
         }
         case 'uproar': {
-          sound(between(17,25),integer(2,4),between(7,12));const h=between(15,24);path(`M-15 -10L0 ${-h}V${h}L-15 10Z`,'currentColor');
+          // Three organic lobes, contrasting dots and outward-only zigzags.
+          const phase=between(-24,24),angles=[phase,phase+between(92,145),phase+between(212,266)];
+          const radii=angles.map(()=>between(30,48)),valleys=angles.map(()=>between(11,23));
+          const p=q=>q.map(fmt).join(' '),pt=(a,r)=>polar(a,r);
+          const rgb=c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)),base=rgb(attachment.color);
+          const contrast=c=>rgb(c).reduce((sum,v,i)=>sum+(v-base[i])**2,0);
+          const accent=palette.filter(c=>c!==attachment.color).sort((a,b)=>contrast(b)-contrast(a))[0]||palette[0];
+          const bounds=angles.map((a,k)=>(a+(angles[(k+1)%3]+(k===2?360:0)))/2);
+          let d='M'+p(pt(bounds[2]-360,valleys[2]));
+          for(let k=0;k<3;k++){
+            const a=angles[k],r=radii[k],lo=k?bounds[k-1]:bounds[2]-360,hi=bounds[k];
+            const half=between(.28,.53),left=a-(a-lo)*half,right=a+(hi-a)*half;
+            const before=pt(left,r*between(.84,1.03)),after=pt(right,r*between(.84,1.03));
+            d+='C'+p(pt(lo+(a-lo)*.28,valleys[(k+2)%3]))+' '+p(pt(left-(left-lo)*.30,r*.87))+' '+p(before);
+            d+='C'+p(pt(a-(a-left)*.42,r*between(1.12,1.25)))+' '+p(pt(a+(right-a)*.43,r*between(1.12,1.25)))+' '+p(after);
+            d+='C'+p(pt(right+(hi-right)*.30,r*.83))+' '+p(pt(hi-(hi-a)*.28,valleys[k]))+' '+p(pt(hi,valleys[k]));
+          }
+          path(d+'Z','currentColor','none');
+          for(let k=0;k<3;k++){
+            const [x,y]=pt(angles[k]+between(-9,9),radii[k]*between(.37,.76));
+            circle(x,y,between(4.2,8.5),accent,'none');
+          }
+          // Sample the actual emitted cubic silhouette (including rounding),
+          // so bolt roots follow the edge of each individual organic shape.
+          const outline=[];
+          let previous;
+          for(const [,command,args] of d.matchAll(/([MC])([^MC]+)/g)){
+            const n=args.trim().split(/\s+/).map(Number);
+            if(command==='M'){previous=n;outline.push(n);continue;}
+            const [b,c,e]=[n.slice(0,2),n.slice(2,4),n.slice(4,6)];
+            for(let i=1;i<=48;i++){
+              const t=i/48,u=1-t;
+              outline.push(previous.map((x,j)=>u*u*u*x+3*u*u*t*b[j]+3*u*t*t*c[j]+t*t*t*e[j]));
+            }
+            previous=e;
+          }
+          const count=integer(3,4),spread=between(44,66);
+          for(let k=0;k<count;k++){
+            // All bolts occupy the +x hemisphere and advance outward.
+            const a=-spread+2*spread*k/(count-1)+between(-5,5);
+            const [dx,dy]=pt(a,1);
+            // Intersect the ray with the rounded silhouette. Angularly
+            // ordered lobes give one outward exit on each ray.
+            const cross=(x,y)=>x[0]*y[1]-x[1]*y[0];
+            let edge=Infinity;
+            for(let i=0;i<outline.length;i++){
+              const p=outline[i],q=outline[(i+1)%outline.length],seg=q.map((x,j)=>x-p[j]);
+              const det=cross([dx,dy],seg);
+              if(Math.abs(det)<1e-9)continue;
+              const r=cross(p,seg)/det,t=cross(p,[dx,dy])/det;
+              if(r>0&&t>=0&&t<=1)edge=Math.min(edge,r);
+            }
+            if(!Number.isFinite(edge))throw Error('Uproar ray misses silhouette');
+            const inside=edge*between(.48,.65),outside=edge+between(17,26);
+            const j=between(3.5,7),side=shapeRng()<.5?-1:1;
+            // Keep x strictly increasing; the start and end lie on the
+            // same ray, on opposite sides of the filled boundary.
+            const q=(r,k)=>p([dx*r,dy*r+k]);
+            path('M'+q(inside,0)+'L'+q(inside+(edge-inside)*.30,side*j*.35)
+              +'L'+q(edge+3,-side*j)+'L'+q(outside,0),'none',accent,between(2.5,4));
+          }
           break;
         }
         case 'vizzle': {
-          const count=integer(2,4), h=between(13,23), w=between(14,21);for(let k=0;k<count;k++){const x=-35+48*k/(count-1);path(`M${x} ${-h}l${w} ${2*h} ${w} ${-2*h}`);}
+          // The oscillating boundary is tangential; emissions travel +x.
+          const span=between(65,98),count=integer(7,13),bow=between(5,21),lean=between(-.12,.12);
+          const amp=between(2.1,5.4),width=between(2.8,6.1);
+          const baseline=y=>-19+bow*(1-(2*y/span)**2)+lean*y;
+          const p=q=>q.map(fmt).join(' '),weights=Array.from({length:count},()=>between(.60,1.45)),total=weights.reduce((a,b)=>a+b,0);
+          let t=0;
+          const pts=Array.from({length:count+1},(_,k)=>{
+            if(k)t+=weights[k-1]/total;
+            const y=span*(t-.5);
+            return [baseline(y)+(k%2?1:-1)*amp*between(.45,1),y];
+          });
+          let d='M'+p(pts[0]);
+          for(let k=1;k<=count;k++){
+            const a=pts[k-1],b=pts[k],dy=b[1]-a[1];
+            d+='C'+p([a[0],a[1]+dy*.40])+' '+p([b[0],b[1]-dy*.40])+' '+p(b);
+          }
+          path(d,'none','currentColor',width);
+          const emissions=integer(3,5),lane=span/emissions;
+          for(let k=0;k<emissions;k++){
+            const y=-span/2+lane*(k+between(.36,.64)),x=baseline(y)+amp+width/2+between(7,11);
+            const len=between(14,29),dy=(y/span)*lane*.58+between(-lane*.13,lane*.13);
+            const end=[x+len,y+dy],stroke=between(2.1,3.4);
+            if(shapeRng()<.55)path('M'+p([x,y])+'Q'+p([x+len*.45,y+dy*between(.1,.8)])+' '+p(end),'none','currentColor',stroke);
+            else path('M'+p([x,y])+'L'+p(end),'none','currentColor',stroke);
+            circle(end[0]+between(6,10),end[1]+dy*.18,between(1.1,2.3),'currentColor','none');
+          }
           break;
         }
         case 'wobble': {
-          const width = between(14, 24);
-          const height = between(13, 28);
-          const tilt = between(7, 40) + n(-3, 3);
-          const separation = between(10, 28);
-          for (const side of [-1, 1]) {
-            const x = (side * separation) / 2;
-            const y = side * 4;
-            const rx = width * (side === 1 ? 0.72 : 1);
-            const ry = height * (side === 1 ? 0.8 : 1);
-            glyphBits.push(`<g transform="translate(${fmt(x)} ${y}) rotate(${fmt(side * tilt)})">`);
-            path(
-              `M${fmt(-rx)} 0C${fmt(-rx)} ${fmt(-ry)} ${fmt(rx)} ${fmt(-ry * 1.25)} ${fmt(rx)} 0C${fmt(rx)} ${fmt(ry)} ${fmt(-rx * 0.85)} ${fmt(ry * 1.1)} ${fmt(-rx)} 0Z`,
-            );
-            glyphBits.push('</g>');
+          // Separate lanes on a shared convex arc, with independent lengths.
+          const count=integer(2,4),span=between(51,85),gap=between(9,14),bow=between(0,25),lean=between(-.18,.18);
+          const width=between(2.7,4.5),base=y=>bow*(1-(2*y/span)**2)+lean*y;
+          const p=q=>q.map(fmt).join(' '),ends=[];
+          for(let k=0;k<count;k++){
+            const offset=(k-(count-1)/2)*gap,lo=-span/2+between(0,span*.29),hi=span/2-between(0,span*.29);
+            const delta=between(-gap*.09,gap*.09),x=y=>base(y)+offset+delta*(2*y/span);
+            const a=[x(lo),lo],b=[x(hi),hi],mid=(lo+hi)/2;
+            const c=[2*x(mid)-(a[0]+b[0])/2,mid];
+            path('M'+p(a)+'Q'+p(c)+' '+p(b),'none','currentColor',width*between(.85,1.1));
+            ends.push([a,b]);
+          }
+          const dots=integer(1,3),used=new Set();
+          for(let k=0;k<dots;k++){
+            const available=ends.flatMap((pair,i)=>pair.map((q,j)=>({q,i,j}))).filter(({i,j})=>!used.has(i*2+j));
+            const {q,i,j}=available[integer(0,available.length-1)];used.add(i*2+j);
+            const y=(j?Math.max(...ends.map(e=>e[1][1])):Math.min(...ends.map(e=>e[0][1])))+(j?1:-1)*between(5,10);
+            circle(q[0]+between(-1,1),y,between(1.3,2.1),'currentColor','none');
           }
           break;
         }
@@ -6404,6 +6537,7 @@
     const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
     const doodle = category === 'suffix' && svg.includes('data-trait="Doodle"');
     const puffin = category === 'suffix' && svg.includes('data-trait="Puffin"');
+    const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Tizzy|Uproar|Vizzle|Wobble)"/.test(svg);
     const loopOrV = category === 'suffix' && /data-trait="(?:Nuzzle|Quibble|Razzle)"/.test(svg);
     const finalFamily = category === 'family' &&
       /data-trait="(?:Hollow|Murmur|Rhyme|Tizzy|Myrrh|Quark|Velour|Skald|Umber|Wrack)"/.test(svg);
@@ -6421,6 +6555,7 @@
         const weight = jingle ? (thumbnail ? 0.72 : 1.05)
           : lobber ? fmt(thumbnail ? width * 0.27 : width * 0.55)
           : puffin ? fmt(thumbnail ? 0.65 : width * 0.62)
+          : finalDrawnSuffix ? fmt(thumbnail ? Math.max(.7,width*.24) : width*.52)
           : loopOrV ? fmt(thumbnail ? Math.max(0.75, width * 0.23) : width * 0.48)
           : doodle ? fmt(thumbnail ? width * 0.075 : width * 0.14)
           : boldSuffix ? fmt(thumbnail ? width * 0.27 : width * 0.52)

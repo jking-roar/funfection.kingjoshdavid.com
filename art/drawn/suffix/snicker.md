@@ -9,6 +9,7 @@ Catalog position: 21/50
 - A short compact zigzag or wavy mouth-like stroke with two small detached dots reading as eyes or punctuation.
 - The mouth may rise, dip or kink; keep it compact.
 - Vary bend count, stroke length and dot placement.
+- Both ends of the mouth turn outward/upward above its interior zigzag.
 - Keep dots close to the stroke without rigid alignment.
 - Preserve the sketch orientation: dots generally face outward and the mouth is closer to the virus body.
 - More restrained and compact than Giggle.

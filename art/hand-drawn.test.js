@@ -565,3 +565,115 @@ test('Puffin interior geometry varies structurally, not just by affine scaling',
   assert.ok(styles.has('MC')&&styles.has('MQQ')&&styles.has('MLLL')&&styles.has('MLML'));
   assert.ok(stems.size>100);
 });
+
+test('final five drawn suffixes preserve sketch structure and orientation', () => {
+  for (const suffix of ['Snicker','Tizzy','Uproar','Vizzle','Wobble']) {
+    const shapes=new Set(),counts=new Set();
+    for(const family of ['Bramble','Bloom','Fable','Tizzy','Wobble'])for(let i=0;i<40;i++){
+      const recipe={family,prefix:'Brisk',suffix,seed:String(i)};
+      for(const thumbnail of [false,true]){
+        const svg=art.render(recipe,catalog,{thumbnail});
+        assert.equal(svg,art.render(recipe,catalog,{thumbnail}));
+        assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+        for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+          const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+          const dots=[...m[1].matchAll(/<circle\b[^>]*>/g)].map(p=>p[0]);
+          const label=suffix+' '+family+' '+i+' thumbnail='+thumbnail;
+          assert.ok(Math.abs(+m[0].match(/data-rotation="([^"]+)"/)[1])<=5,label);
+          assert.ok(paths.every(d=>(d.match(/M/g)||[]).length===1),label);
+          shapes.add(paths.join('|'));counts.add(paths.length);
+          if(suffix==='Snicker'){
+            assert.equal(paths.length,1,label);assert.equal(dots.length,2,label);
+            const outer=Math.max(...paths[0].match(/-?\d+(?:\.\d+)?/g).map(Number).filter((_,k)=>k%2===0));
+            for(const dot of dots)assert.ok(+dot.match(/cx="([^"]+)"/)[1]>outer,label);
+          }else if(suffix==='Tizzy'){
+            assert.equal(paths.length,1,label);assert.equal(dots.length,0,label);
+            assert.ok((paths[0].match(/[LQ]/g)||[]).length>=5,label);
+          }else if(suffix==='Uproar'){
+            assert.ok(paths.length===4||paths.length===5,label);assert.equal(dots.length,3,label);
+            assert.match(paths[0],/Z$/);assert.equal((paths[0].match(/C/g)||[]).length,9,label);
+            const accent=dots[0].match(/fill="([^"]+)"/)[1];
+            assert.notEqual(accent,'currentColor');
+            assert.ok(dots.every(d=>d.includes('fill="'+accent+'"')),label);
+          }else if(suffix==='Vizzle'){
+            assert.ok(paths.length>=4&&paths.length<=6,label);assert.equal(dots.length,paths.length-1,label);
+            for(let j=1;j<paths.length;j++){
+              const coords=paths[j].match(/-?\d+(?:\.\d+)?/g).map(Number);
+              assert.ok(coords.at(-2)>coords[0],label);
+              assert.ok(+dots[j-1].match(/cx="([^"]+)"/)[1]>coords.at(-2),label);
+            }
+          }else{
+            assert.ok(paths.length>=2&&paths.length<=4,label);assert.ok(dots.length>=1&&dots.length<=3,label);
+            assert.ok(paths.every(d=>/^M[^MQ]+Q[^MQ]+$/.test(d)),label);
+          }
+          assert.ok(paths.slice(suffix==='Uproar'?1:0).every(d=>!/[Zz]/.test(d)),label);
+        }
+      }
+    }
+    assert.ok(shapes.size>100,suffix+' geometry variation');
+    if(suffix==='Vizzle'||suffix==='Wobble')assert.equal(counts.size,3);
+  }
+});
+
+test('Snicker arms, Tizzy radial taper and Uproar outward-only bolts',()=>{
+  for(const suffix of ['Snicker','Tizzy','Uproar'])for(const family of ['Bramble','Bloom','Fable','Tizzy','Wobble'])for(let i=0;i<80;i++){
+    const svg=art.render({family,prefix:'Brisk',suffix,seed:String(i)},catalog);
+    for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+      const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+      const points=d=>{const a=d.match(/-?\d+(?:\.\d+)?/g).map(Number);return Array.from({length:a.length/2},(_,j)=>a.slice(j*2,j*2+2));};
+      const p=points(paths[0]),label=suffix+' '+family+' '+i;
+      if(suffix==='Snicker'){
+        assert.ok(p[0][0]>p[1][0]&&p.at(-1)[0]>p.at(-2)[0],label+' arms');
+        const bends=[...paths[0].matchAll(/Q(-?[\d.]+) /g)].map(m=>+m[1]);
+        assert.ok(Math.min(p[0][0],p.at(-1)[0])>=Math.max(...bends)+7.9,label+' height');
+      }else if(suffix==='Tizzy'){
+        assert.ok(p[0][0]<0&&p.at(-1)[0]>0,label+' axis');
+        assert.ok(p.every((q,k)=>!k||q[0]>=p[k-1][0]),label+' progression '+paths[0]);
+        assert.ok(Math.abs(p.at(-1)[1])>Math.abs(p[0][1])+7,label+' taper');
+      }else{
+        for(const d of paths.slice(1)){
+          const q=points(d);
+          assert.ok(q.every((v,k)=>v[0]>0&&(!k||v[0]>q[k-1][0])),label+' bolt');
+        }
+      }
+    }
+  }
+});
+
+test('Uproar bolts cross the actual filled silhouette on every seed',()=>{
+  const numbers=d=>d.match(/-?\d+(?:\.\d+)?/g).map(Number);
+  const inside=(q,poly)=>{
+    let hit=false;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const [x,y]=poly[i],[u,v]=poly[j];
+      if((y>q[1])!==(v>q[1])&&q[0]<(u-x)*(q[1]-y)/(v-y)+x)hit=!hit;
+    }
+    return hit;
+  };
+  for(const family of ['Bramble','Bloom','Fable','Tizzy','Wobble'])for(let i=0;i<120;i++){
+    const svg=art.render({family,prefix:'Brisk',suffix:'Uproar',seed:String(i)},catalog);
+    for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+      const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+      const poly=[];
+      let a;
+      for(const [,cmd,args] of paths[0].matchAll(/([MC])([^MCZ]+)/g)){
+        const n=numbers(args);
+        if(cmd==='M'){a=n;poly.push(a);continue;}
+        const b=n.slice(0,2),c=n.slice(2,4),d=n.slice(4,6);
+        for(let j=1;j<=100;j++){
+          const t=j/100,u=1-t;
+          poly.push(a.map((x,k)=>u*u*u*x+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]));
+        }
+        a=d;
+      }
+      for(const bolt of paths.slice(1)){
+        const n=numbers(bolt),start=n.slice(0,2),end=n.slice(-2),label=family+' '+i+' '+bolt;
+        assert.ok(inside(start,poly),label+' root inside');
+        assert.ok(!inside(end,poly),label+' end outside');
+        assert.ok(start[0]>0&&end[0]>start[0],label+' outward');
+        const second=n.slice(2,4);
+        assert.ok(inside(start.map((v,k)=>(v+second[k])/2),poly),label+' interior segment');
+      }
+    }
+  }
+});
