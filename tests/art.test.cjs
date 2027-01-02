@@ -1247,6 +1247,7 @@ test('Flitter varies curvature and arrangement without touching neighboring mark
     const glyphs = [...svg.matchAll(/data-adornment-radius="[^"]+"[^>]*>([^]*?)<\/g>/g)];
     assert.ok(glyphs.length);
     for (const [, glyph] of glyphs) {
+      assert.doesNotMatch(glyph, /vector-effect="non-scaling-stroke"/);
       const strokes = [...glyph.matchAll(/<path d="([^"]+)"[^>]*stroke-width="([^"]+)"/g)].map(([, d, w]) => {
         const commands = [...d.matchAll(/([MC])([^MC]+)/g)].map(([, c, p]) =>
           [c, p.trim().split(/\s+/).map(Number)]);
