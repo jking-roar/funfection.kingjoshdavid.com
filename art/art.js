@@ -5099,34 +5099,45 @@
       const integer = (min, max) => Math.floor(between(min, max + 1));
       switch (kind) {
         case 'sneeze': {
-          const count=integer(4,10), strokes=integer(4,8), spread=between(17,34);
-          const drift=between(-.45,.45), scattered=shapeRng()<.4;
-          const dots=[];
-          for(let k=0;k<count;k++){
-            let x,y,r;
-            for(let attempt=0;attempt<20;attempt++){
-              x=between(scattered?-19:0,38);y=between(-spread,spread)+drift*x;r=between(1.8,4);
-              if(dots.every(p=>Math.hypot(x-p.x,y-p.y)>r+p.r+1))break;
+          // Draw the lines along one swept fan. Particles occupy irregular
+          // pockets between adjacent trails instead of filling the whole fan.
+          const count = integer(4, 6), spread = between(0.001, 0.004);
+          const drift = between(-0.30, 0.30), bend = between(-0.006, 0.006);
+          const offsets = [0];
+          for (let k = 1; k < count; k++) offsets.push(offsets[k - 1] + between(12, 17));
+          const center = offsets.at(-1) / 2;
+          const lanes = offsets.map(offset => offset - center);
+          const y = (x, lane) => drift * x + bend * x * x + lane * (1 + spread * x);
+          const slope = (x, lane) => drift + 2 * bend * x + lane * spread;
+
+          const pockets = integer(2, 3), first = integer(0, count - 1 - pockets);
+          const pocketStart = between(-4, 17);
+          let front = -Infinity;
+          for (let k = first; k < first + pockets; k++) {
+            const particles = integer(2, 3);
+            let x = pocketStart + between(-10, 8);
+            for (let n = 0; n < particles; n++) {
+              const lane = lanes[k] + (lanes[k + 1] - lanes[k]) * between(0.43, 0.57);
+              const radius = between(1.7, 3.4);
+              circle(x, y(x, lane), radius, 'currentColor', 'none');
+              front = Math.max(front, x + radius);
+              x += between(9, 14);
             }
-            if(dots.some(p=>Math.hypot(x-p.x,y-p.y)<=r+p.r+1))continue;
-            dots.push({x,y,r});circle(x,y,r,'currentColor','none');
           }
-          const outermost=Math.max(0,...dots.map(p=>p.x+p.r));
-          const longCount=integer(1,3);
-          for(let k=0;k<strokes;k++){
-            for(let attempt=0;attempt<30;attempt++){
-              const x=between(-39,scattered?20:-3),y=between(-spread,spread);
-              const a=drift+y*between(.005,.025)+between(-.4,.4);
-              const dx=k<longCount?outermost+between(2,12)-x:between(8,30)*Math.cos(a);
-              const dy=dx*Math.tan(a), cx=x+dx*.5,cy=y+dy*.5+between(-3,3);
-              // Sample the actual quadratic rather than its chord so dots remain detached.
-              if(dots.some(p=>Array.from({length:25},(_,j)=>j/24).some(t=>{
-                const u=1-t,px=u*u*x+2*u*t*cx+t*t*(x+dx),py=u*u*y+2*u*t*cy+t*t*(y+dy);
-                return Math.hypot(p.x-px,p.y-py)<p.r+3;
-              })))continue;
-              path(`M${x} ${y}Q${cx} ${cy} ${x+dx} ${y+dy}`,'none','currentColor',between(1.5,3));
-              break;
-            }
+
+          // One or two longer strokes reach beyond the outward particles.
+          // Shorter, staggered traces keep the spray from reading as a grid.
+          const long = integer(first, first + pockets);
+          const paired = shapeRng() < 0.45;
+          for (const [k, lane] of lanes.entries()) {
+            const start = between(-44, -13);
+            const end = k === long || (paired && k === long + 1)
+              ? front + between(5, 12)
+              : start + between(14, 40);
+            const middle = (start + end) / 2;
+            const controlY = y(start, lane) + slope(start, lane) * (middle - start);
+            path(`M${fmt(start)} ${fmt(y(start, lane))}Q${fmt(middle)} ${fmt(controlY)} ${fmt(end)} ${fmt(y(end, lane))}`,
+              'none', 'currentColor', between(1.5, 3));
           }
           break;
         }
