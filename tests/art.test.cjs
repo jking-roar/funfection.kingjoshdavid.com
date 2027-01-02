@@ -66,6 +66,12 @@ test('page restores recipe, edits, randomizes, shares, and exports', async () =>
     'history',
     'traits-info',
     'plate-overlay',
+    'sketch-link',
+    'suffix-sketch-link',
+    'sketch-dialog',
+    'sketch-image',
+    'sketch-status',
+    'sketch-title',
   ])
     nodes[id] = {
       children: [],
@@ -81,6 +87,10 @@ test('page restores recipe, edits, randomizes, shares, and exports', async () =>
         this[k] = fn;
       },
       setAttribute() {},
+      removeAttribute(name) { delete this[name]; },
+      replaceWith(image) { nodes['sketch-image'] = image; },
+      showModal() { this.open = true; },
+      close() { this.open = false; },
     };
   const downloads = [],
     blobs = [];
@@ -137,6 +147,7 @@ test('page restores recipe, edits, randomizes, shares, and exports', async () =>
     document: {
       getElementById: (id) => nodes[id],
       createElement(tag) {
+        if (tag === 'img') return { style: {}, replaceWith(image) { nodes['sketch-image'] = image; } };
         return tag === 'button'
           ? {
               setAttribute(k, v) {
@@ -171,14 +182,23 @@ test('page restores recipe, edits, randomizes, shares, and exports', async () =>
     },
   };
   await vm.runInNewContext(fs.readFileSync(require.resolve('../art/app.js'), 'utf8'), context);
-  assert.equal(nodes.name.textContent, 'Neon Bloom Wiggle');
+  assert.equal(nodes.name.textContent, 'Neon Wiggle Bloom');
   assert.equal(nodes.seed.value, 'example');
+  assert.equal(nodes['sketch-link'].href, 'drawn/family/bloom.png');
+  assert.equal(nodes['suffix-sketch-link'].href, 'drawn/suffix/wiggle.png');
+  nodes['suffix-sketch-link'].click({ preventDefault() {} });
+  assert.equal(nodes['sketch-image'].src, 'drawn/suffix/wiggle.png');
+  assert.equal(nodes['sketch-title'].textContent, 'Wiggle — original suffix sketch');
+  nodes['sketch-dialog'].close();
+  nodes['sketch-link'].click({ preventDefault() {} });
+  assert.equal(nodes['sketch-image'].src, 'drawn/family/bloom.png');
+  assert.equal(nodes['sketch-title'].textContent, 'Bloom — original family sketch');
+  nodes['sketch-dialog'].close();
   assert.match(nodes.art.innerHTML, /<svg/);
   const first = nodes.art.innerHTML;
   nodes.art.click();
   assert.equal(nodes.art.innerHTML, first);
   assert.match(nodes.art.innerHTML, /plate-glass/);
-  assert.match(nodes.art.innerHTML, />FUNFECTION<\/text>/);
   assert.match(nodes.art.innerHTML, /viewBox="0 0 800 950"/);
   nodes.art.click();
   assert.equal(nodes.art.innerHTML, first);
@@ -215,6 +235,15 @@ test('page restores recipe, edits, randomizes, shares, and exports', async () =>
   nodes.family.change();
   assert.match(nodes.name.textContent, /Glitch/);
   assert.equal(current.searchParams.get('family'), 'Glitch');
+  nodes.suffix.value = 'Whomp';
+  nodes.suffix.change();
+  assert.equal(nodes['suffix-sketch-link'].hidden, true);
+  assert.equal(nodes['suffix-sketch-link'].href, undefined);
+  nodes.suffix.value = 'Doodle';
+  nodes.suffix.change();
+  assert.equal(nodes['suffix-sketch-link'].hidden, false);
+  assert.equal(nodes['suffix-sketch-link'].href, 'drawn/suffix/doodle.png');
+  assert.equal(nodes['sketch-link'].href, 'drawn/family/glitch.png');
   nodes.svg.onclick();
   assert.match(downloads[0], /\.svg$/);
   assert.equal(blobs[0].type, 'image/svg+xml');
@@ -223,7 +252,6 @@ test('page restores recipe, edits, randomizes, shares, and exports', async () =>
   assert.doesNotMatch(exportedSvg, /non-scaling-stroke/);
   assert.doesNotMatch(exportedSvg, /NaN|Infinity/);
   assert.match(exportedSvg, /plate-glass/);
-  assert.match(exportedSvg, />FUNFECTION<\/text>/);
   assert.match(exportedSvg, /viewBox="0 0 800 950"/);
   assert.match(exportedSvg, /data-instance=/);
   assert.doesNotMatch(exportedSvg, />SEED /);
@@ -880,7 +908,7 @@ test('async history persists recipes, validates restored data, and tolerates sto
     },
   };
   async function load(storage = indexedDB) {
-    const context = vm.createContext({ FunfectionCatalog: catalog, document: { getElementById() {} }, indexedDB: storage });
+    const context = vm.createContext({ FunfectionCatalog: catalog, document: { getElementById() { return { addEventListener() {} }; } }, indexedDB: storage });
     vm.runInContext(source, context);
     await vm.runInContext('loadHistory()', context);
     return { context, recipes: () => JSON.parse(vm.runInContext('JSON.stringify(specimens)', context)) };

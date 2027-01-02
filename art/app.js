@@ -8,8 +8,16 @@ const fields = Object.fromEntries(
 let svgText = '',
   recipe,
   enlarged = false;
-const sketchFiles = new Set(["aether.png","axon.png","bloom.png","bramble.png","byway.png","cinder.png","cwm.png","djin.png","drizzle.png","echo.png","eddy.png","ember.png","fable.png","fjord.png","glimmer.png","glitch.png","gyoza.png","hollow.png","hyrax.png","ibex.png","icicle.png","jowl.png","jumble.png","kindle.png","krait.png","lattice.png","lyric.png","mirth.png","murmur.png","myrrh.png","nexus.png","nimbus.png","oracle.png","oxbow.png","pollen.png","pulse.png","pylon.png","quark.png","quiver.png","rhyme.png","ripple.png","skald.png","spark.png","sprocket.png","tangle.png","tizzy.png","umber.png","uvula.png","velour.png","voxel.png","wobble.png","wrack.png","xebec.png","xyloid.png","yolk.png","yonder.png","zephyr.png","zymic.png"]);
-const sketchLink = document.getElementById('sketch-link');
+const familySketchFiles = new Set(["aether.png","axon.png","bloom.png","bramble.png","byway.png","cinder.png","cwm.png","djin.png","drizzle.png","echo.png","eddy.png","ember.png","fable.png","fjord.png","glimmer.png","glitch.png","gyoza.png","hollow.png","hyrax.png","ibex.png","icicle.png","jowl.png","jumble.png","kindle.png","krait.png","lattice.png","lyric.png","mirth.png","murmur.png","myrrh.png","nexus.png","nimbus.png","oracle.png","oxbow.png","pollen.png","pulse.png","pylon.png","quark.png","quiver.png","rhyme.png","ripple.png","skald.png","spark.png","sprocket.png","tangle.png","tizzy.png","umber.png","uvula.png","velour.png","voxel.png","wobble.png","wrack.png","xebec.png","xyloid.png","yolk.png","yonder.png","zephyr.png","zymic.png"]);
+const suffixSketchFiles = new Set([
+  "sneezle.png", "wiggle.png", "giggle.png", "whisper.png", "bouncer.png", "fizzle.png", "bumble.png", "crackle.png",
+  "doodle.png", "flitter.png", "glimpse.png", "hiccup.png", "jingle.png", "kabloo.png", "lobber.png", "mizzle.png", "nuzzle.png",
+  "puffin.png", "quibble.png", "razzle.png", "snicker.png", "tizzy.png", "uproar.png", "vizzle.png", "wobble.png",
+]);
+const sketchLinks = {
+  family: { link: document.getElementById('sketch-link'), files: familySketchFiles },
+  suffix: { link: document.getElementById('suffix-sketch-link'), files: suffixSketchFiles },
+};
 const sketchDialog = document.getElementById('sketch-dialog');
 let sketchImage = document.getElementById('sketch-image');
 const sketchStatus = document.getElementById('sketch-status');
@@ -23,13 +31,14 @@ function resetSketch() {
   sketchImage = fresh;
   sketchStatus.textContent = '';
 }
-sketchLink.addEventListener('click', (event) => {
+function openSketch(event, category, link) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   resetSketch();
   const image = sketchImage;
   sketchStatus.textContent = 'Loading sketch…';
-  image.alt = recipe.family + ' original hand-drawn sketch';
+  const name = recipe[category];
+  image.alt = `${name} original ${category} sketch`;
   image.onload = () => {
     if (image !== sketchImage) return;
     image.style.display = '';
@@ -39,10 +48,13 @@ sketchLink.addEventListener('click', (event) => {
     if (image !== sketchImage) return;
     sketchStatus.textContent = 'Could not load sketch. Close and try again.';
   };
-  image.src = sketchLink.href;
-  document.getElementById('sketch-title').textContent = recipe.family + ' — original sketch';
+  image.src = link.href;
+  document.getElementById('sketch-title').textContent = `${name} — original ${category} sketch`;
   sketchDialog.showModal();
-});
+}
+for (const [category, { link }] of Object.entries(sketchLinks)) {
+  link.addEventListener('click', (event) => openSketch(event, category, link));
+}
 sketchDialog.addEventListener('click', (event) => {
   if (event.target === sketchDialog) sketchDialog.close();
 });
@@ -138,7 +150,7 @@ function showHistory() {
 function draw() {
   clearTimeout(seedTimer);
   seedTimer = undefined;
-  if (recipe?.family !== fields.family.value) {
+  if (recipe?.family !== fields.family.value || recipe?.suffix !== fields.suffix.value) {
     if (sketchDialog.open) sketchDialog.close();
     resetSketch();
   }
@@ -152,10 +164,12 @@ function draw() {
   }
   showHistory();
   document.getElementById('art').innerHTML = FunfectionPlate.compose(recipe, svgText);
-  const sketchFile = recipe.family.toLowerCase() + '.png';
-  sketchLink.hidden = !sketchFiles.has(sketchFile);
-  if (!sketchLink.hidden) sketchLink.href = 'drawn/family/' + sketchFile;
-  else sketchLink.removeAttribute('href');
+  for (const [category, { link, files }] of Object.entries(sketchLinks)) {
+    const filename = recipe[category].toLowerCase() + '.png';
+    link.hidden = !files.has(filename);
+    if (link.hidden) link.removeAttribute('href');
+    else link.href = `drawn/${category}/${filename}`;
+  }
   const name = [recipe.prefix, recipe.suffix, recipe.family].join(' ');
   document.getElementById('art').setAttribute('aria-label', name + ' abstract artwork');
   document.getElementById('name').textContent = name;
