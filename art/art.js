@@ -6569,7 +6569,7 @@
     const jingle = category === 'suffix' && svg.includes('data-trait="Jingle"');
     const doodle = category === 'suffix' && svg.includes('data-trait="Doodle"');
     const puffin = category === 'suffix' && svg.includes('data-trait="Puffin"');
-    const thinDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Uproar|Vizzle)"/.test(svg);
+    const thinDrawnSuffix = category === 'suffix' && /data-trait="(?:Snicker|Uproar|Vizzle|Whisper)"/.test(svg);
     const finalDrawnSuffix = category === 'suffix' && /data-trait="(?:Tizzy|Wobble)"/.test(svg);
     const nuzzle = category === 'suffix' && svg.includes('data-trait="Nuzzle"');
     const razzle = category === 'suffix' && svg.includes('data-trait="Razzle"');
