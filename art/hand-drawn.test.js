@@ -565,3 +565,52 @@ test('Puffin interior geometry varies structurally, not just by affine scaling',
   assert.ok(styles.has('MC')&&styles.has('MQQ')&&styles.has('MLLL')&&styles.has('MLML'));
   assert.ok(stems.size>100);
 });
+
+test('final five drawn suffixes preserve sketch structure and orientation', () => {
+  for (const suffix of ['Snicker','Tizzy','Uproar','Vizzle','Wobble']) {
+    const shapes=new Set(),counts=new Set();
+    for(const family of ['Bramble','Bloom','Fable','Tizzy','Wobble'])for(let i=0;i<40;i++){
+      const recipe={family,prefix:'Brisk',suffix,seed:String(i)};
+      for(const thumbnail of [false,true]){
+        const svg=art.render(recipe,catalog,{thumbnail});
+        assert.equal(svg,art.render(recipe,catalog,{thumbnail}));
+        assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+        for(const m of svg.matchAll(/<g data-adornment-radius="[^"]+"[^>]*>([\s\S]*?)<\/g>/g)){
+          const paths=[...m[1].matchAll(/<path d="([^"]+)"/g)].map(p=>p[1]);
+          const dots=[...m[1].matchAll(/<circle\b[^>]*>/g)].map(p=>p[0]);
+          const label=suffix+' '+family+' '+i+' thumbnail='+thumbnail;
+          assert.ok(Math.abs(+m[0].match(/data-rotation="([^"]+)"/)[1])<=5,label);
+          assert.ok(paths.every(d=>(d.match(/M/g)||[]).length===1),label);
+          shapes.add(paths.join('|'));counts.add(paths.length);
+          if(suffix==='Snicker'){
+            assert.equal(paths.length,1,label);assert.equal(dots.length,2,label);
+            const outer=Math.max(...paths[0].match(/-?\d+(?:\.\d+)?/g).map(Number).filter((_,k)=>k%2===0));
+            for(const dot of dots)assert.ok(+dot.match(/cx="([^"]+)"/)[1]>outer,label);
+          }else if(suffix==='Tizzy'){
+            assert.equal(paths.length,1,label);assert.equal(dots.length,0,label);
+            assert.ok((paths[0].match(/[LQ]/g)||[]).length>=5,label);
+          }else if(suffix==='Uproar'){
+            assert.ok(paths.length===4||paths.length===5,label);assert.equal(dots.length,3,label);
+            assert.match(paths[0],/Z$/);assert.equal((paths[0].match(/C/g)||[]).length,9,label);
+            const accent=dots[0].match(/fill="([^"]+)"/)[1];
+            assert.notEqual(accent,'currentColor');
+            assert.ok(dots.every(d=>d.includes('fill="'+accent+'"')),label);
+          }else if(suffix==='Vizzle'){
+            assert.ok(paths.length>=4&&paths.length<=6,label);assert.equal(dots.length,paths.length-1,label);
+            for(let j=1;j<paths.length;j++){
+              const coords=paths[j].match(/-?\d+(?:\.\d+)?/g).map(Number);
+              assert.ok(coords.at(-2)>coords[0],label);
+              assert.ok(+dots[j-1].match(/cx="([^"]+)"/)[1]>coords.at(-2),label);
+            }
+          }else{
+            assert.ok(paths.length>=2&&paths.length<=4,label);assert.ok(dots.length>=1&&dots.length<=3,label);
+            assert.ok(paths.every(d=>/^M[^MQ]+Q[^MQ]+$/.test(d)),label);
+          }
+          assert.ok(paths.slice(suffix==='Uproar'?1:0).every(d=>!/[Zz]/.test(d)),label);
+        }
+      }
+    }
+    assert.ok(shapes.size>100,suffix+' geometry variation');
+    if(suffix==='Vizzle'||suffix==='Wobble')assert.equal(counts.size,3);
+  }
+});
