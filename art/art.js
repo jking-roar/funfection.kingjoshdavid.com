@@ -5229,23 +5229,39 @@
           const widths=Array.from({length:steps},()=>between(.45,1.6)),total=widths.reduce((a,b)=>a+b,0);
           let x=-span/2,y=between(-4,4),d=`M${x} ${y}`;
           const accentLimit = x + 25, baseEnvelope = [y];
+          let tipDx, tipDy;
           for(let k=0;k<steps;k++){
             const dx=span*widths[k]/total,ny=drift*(x+dx)+between(-amp*.4,amp*.4),side=k%2?1:-1;
             const bend=side*amp*between(.45,1.4),corner=between(.12,.48);
+            tipDx = dx * corner;
+            tipDy = -bend;
             if(x<=accentLimit)baseEnvelope.push(y+bend,ny+bend,ny);
             d+=`C${x+dx*corner} ${y+bend} ${x+dx*(1-corner)} ${ny+bend} ${x+dx} ${ny}`;
             x+=dx;y=ny;
           }
           path(d,'none','currentColor',between(2.5,4));
-          for(const side of [-1,1]){
-            const edge=side<0?Math.min(...baseEnvelope):Math.max(...baseEnvelope);
-            const ay=edge+side*between(7,10),ax=-span/2+between(-6,2),len=between(13,22);
-            path(`M${ax} ${ay}Q${ax+len*between(.25,.65)} ${ay+side*between(3,8)} ${ax+len} ${ay+side*between(1,4)}`,'none','currentColor',between(2.4,3.6));
+          const hookSide = shapeRng() < .5 ? -1 : 1;
+          for (const side of [-1, 1]) {
+            const edge = side < 0 ? Math.min(...baseEnvelope) : Math.max(...baseEnvelope);
+            const ay = edge + side * between(7, 10), ax = -span / 2 + between(-6, 2);
+            const hook = side === hookSide;
+            const len = hook ? between(8, 13) : between(16, 22);
+            const rise = hook ? between(6, 11) : between(2, 5);
+            const p = (along, away) => `${fmt(ax + along)} ${fmt(ay + side * away)}`;
+            const reverseHook = hook && shapeRng() < .5;
+            const start = reverseHook ? rise : 0, end = reverseHook ? 0 : rise;
+            path('M'+p(0,start)+'C'+p(len*(hook ? .55 : .28),start)
+              +' '+p(len*(hook ? .88 : .62),hook ? end*.30+start*.70 : end+2)
+              +' '+p(len,end),'none','currentColor',between(2.4,3.6));
           }
-          // Continue the outer end of the primary contour with detached breath dots.
-          const count=integer(1,3), dotGap=between(5,8), firstGap=between(5,8);
-          const direction=between(-.35,.35)+drift*.5;
-          for(let k=0;k<count;k++)circle(x+firstGap+k*dotGap,y+direction*(firstGap+k*dotGap)+between(-1.8,1.8),between(1.1,2.2),'currentColor','none');
+          // Follow the final cubic's exit tangent in the same frame as the contour.
+          const tipLength = Math.hypot(tipDx, tipDy);
+          const count = integer(1,3), dotGap = between(5,8), firstGap = between(5,8);
+          for (let k = 0; k < count; k++) {
+            const distance = firstGap + k * dotGap;
+            circle(x + tipDx / tipLength * distance, y + tipDy / tipLength * distance,
+              between(1.1,2.2),'currentColor','none');
+          }
           break;
         }
         case 'bounce': {

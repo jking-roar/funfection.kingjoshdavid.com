@@ -9,9 +9,9 @@ Catalog position: 4/50
 - Minimal, delicate face-like profiles suggesting quiet speech.
 - Main stroke is a soft, wavy or gently angular contour, like a whispering mouth or side profile.
 - Two small detached strokes flank the base, one on either side of the main contour.
-- A few tiny dots may trail away like faint particles or soft sound.
+- A few tiny dots continue along the angle of the main contour at its tip.
 - Keep each motif sparse and light rather than busy.
-- Vary the curvature and lengths of the base strokes.
+- Pair a short hook with a longer, shallow sweep at the base. Vary their curvature and which side the hook is on.
 - Faces can be partial and abstract as long as they read as subdued whispering forms.
 
 ## Orientation and placement
