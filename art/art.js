@@ -5355,21 +5355,28 @@
           const side = shapeRng() < 0.5 ? -1 : 1;
           let d;
           if (form < 0.42) {
-            const count = shapeRng() < 0.76 ? 2 : 1;
-            let anchorX = count === 2 ? -39 : -19;
+            // The sketches include an uneven pair, a broad cupped pair, and a
+            // single loop with a long return. Keep the crossings open in each.
+            const layout = integer(0, 2);
+            const reaches = [
+              [between(22, 27), between(36, 42)],
+              [between(30, 38), between(26, 32)],
+              [between(37, 46)],
+            ][layout];
+            let anchorX = reaches.length === 2 ? -39 : -19;
             let anchorY = side * between(-18, 3);
-            let cursorX = anchorX - between(25, 36), cursorY = anchorY + side * between(18, 33);
+            const leadDepth = layout === 1 ? between(39, 55) : between(19, 34);
+            let cursorX = anchorX - between(23, 35), cursorY = anchorY + side * leadDepth;
             let slope = -side * between(0.12, 0.48);
             d = 'M' + point(cursorX, cursorY);
-            for (let k = 0; k < count; k++) {
-              const loopSide = k === 0 || shapeRng() < 0.74 ? side : -side;
+            for (const [k, reach] of reaches.entries()) {
+              const loopSide = k === 1 && layout === 0 ? -side : side;
               const crossing = between(47, 82);
               const approachAngle = (k === 0 ? -side : side) * between(18, 38);
               // Keep both passes moving along the meander even at steep crossings.
               const heading = loopSide * Math.max(loopSide * approachAngle, crossing - 72);
               const pitch = Math.tan(heading * Math.PI / 180);
-              const reach = count === 2 ? between(25, 34) : between(31, 43);
-              const loft = loopSide * reach * between(0.29, 0.35) * (1 + pitch * pitch);
+              const loft = loopSide * reach * between(0.36, 0.42) * (1 + pitch * pitch);
               const [returnDx, returnDy] = polar(heading - loopSide * crossing, 1);
               const normal = pitch * returnDx - returnDy;
               const returnLength = Math.min(between(5.5, 8.5), Math.abs(loft * 0.62 / normal));
@@ -5408,14 +5415,15 @@
               cursorX = anchorX + exitX;
               cursorY = localY(exitX, exitY);
               slope = pitch + (exitY - exitControlY) / exitHandle;
-              anchorX = cursorX + between(24, 33);
-              anchorY = cursorY + side * between(3, 18);
+              anchorX = cursorX + between(16, 26);
+              anchorY = cursorY + side * (layout === 1 ? between(19, 36) : between(-7, 10));
             }
-            const tail = between(24, 36);
+            const tail = layout === 2 ? between(33, 47) : between(22, 33);
             const tailHandle = between(0.62, 0.78);
             const tailBend = side * between(18, 32);
             const tailEnd = cursorX + tail * between(0.90, 1.08);
-            const tailRise = side * between(14, 25) + slope * tail * 0.28;
+            const tailRise = side * (layout === 0 ? between(-17, -9) : between(22, 38))
+              + slope * tail * 0.28;
             d += 'C' + point(cursorX + tail / 3, cursorY + slope * tail / 3)
               + ' ' + point(cursorX + tail * tailHandle, cursorY + tailRise + (tailBend - tailRise) * 0.35)
               + ' ' + point(tailEnd, cursorY + tailRise);
@@ -5470,7 +5478,7 @@
             d += 'Q' + along(length * 0.60, -between(21, 33)) + ' ' + along(fold, -between(6, 17));
             d += 'Q' + along(fold - 7, -between(5, 13)) + ' ' + along(length * between(0.24, 0.41), -between(19, 32));
           }
-          path(d, 'none', 'currentColor', form < 0.42 ? width * 0.78 : width);
+          path(d, 'none', 'currentColor', width);
           break;
         }
         case 'flutter': {
